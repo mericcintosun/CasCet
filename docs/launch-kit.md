@@ -33,7 +33,7 @@ README badges.
 ## X (Twitter)
 
 **Bio (160 chars):**
-> Stripe for MCP on Casper. Charge AI agents per tool call over x402 — and settle the multi-hop payment chains nobody else does. Payments that cascade. ⛓️
+> Let your AI agent pay, without losing control. Pay-per-call MCP tools on Casper over x402, within spending limits you set.
 
 **Location:** `Casper` · **Link:** https://cascet.vercel.app
 

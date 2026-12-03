@@ -10,9 +10,9 @@ import { MobileMenuButton, MobileMenuItem, MobileMenuPanel, useMobileMenu } from
 import { cn } from "@/lib/utils";
 
 const NAV = [
+  { href: "#limits", label: "Limits" },
   { href: "#how", label: "How it works" },
   { href: "#start", label: "Get started" },
-  { href: "#cascade", label: "Cascade" },
   { href: "#agent", label: "Agent" },
   { href: "/playground", label: "Playground" },
   { href: "#roadmap", label: "Roadmap" },

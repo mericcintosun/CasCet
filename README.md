@@ -2,7 +2,9 @@
 
 # CasCet
 
-**Turn any MCP server into a paid service — per-tool x402 micropayments with cascading agent-to-agent payment chains, settled instantly on Casper.**
+**Let your AI agent pay, without losing control.**
+
+Pay-per-call MCP tools on Casper over x402, within spending limits you set: which sellers, which tokens, how much per call and per session.
 
 Casper Agentic Buildathon 2026 · Casper Innovation Track · **finalist**
 
@@ -12,7 +14,7 @@ Casper Agentic Buildathon 2026 · Casper Innovation Track · **finalist**
 
 [Architecture](#architecture) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Contracts](#on-chain-layer) · [Roadmap](#roadmap--long-term-plan)
 
-[**Watch the demo (2:43)**](https://youtu.be/ZwHakuOdfiw) · [**Live site**](https://cascet.vercel.app) · [X](https://x.com/cascet_xyz) · [GitHub](https://github.com/mericcintosun/CasCet) · [Issues](https://github.com/mericcintosun/CasCet/issues)
+[**Watch the demo (2:43)**](https://youtu.be/ZwHakuOdfiw) · [**Live site**](https://cascet.vercel.app) · [Status](https://cascet.vercel.app/status) · [X](https://x.com/cascet_xyz) · [GitHub](https://github.com/mericcintosun/CasCet) · [Issues](https://github.com/mericcintosun/CasCet/issues)
 
 [![@cascet/cli](https://img.shields.io/npm/v/%40cascet%2Fcli?label=%40cascet%2Fcli&color=a3e635)](https://www.npmjs.com/package/@cascet/cli) · [![@cascet/gateway](https://img.shields.io/npm/v/%40cascet%2Fgateway?label=%40cascet%2Fgateway&color=2dd4bf)](https://www.npmjs.com/package/@cascet/gateway) · [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
@@ -28,18 +30,49 @@ x402 (HTTP 402 "Payment Required") fixes the payment primitive. But every x402 t
 
 ## What CasCet does
 
-CasCet is the **monetization layer for MCP on Casper** — think *Stripe for MCP servers* — plus the piece no one has shipped: **composable, multi-hop (cascading) payments**.
+CasCet lets AI agents **pay for MCP tools on Casper, one call at a time over x402, within spending limits the buyer sets**. Sellers put a price on each tool. Buyers decide who their agent may pay, in which token, and how much per call and per session. A payment request outside those limits is refused before anything is signed.
 
 1. **Wrap** — `cascet wrap` puts a paywall in front of any existing MCP server. Set a price per tool; agents pay per call in CEP-18 over x402; you keep the tool code unchanged.
 2. **Connect** — `cascet connect` is a stdio bridge so any MCP host (Claude Code, Claude Desktop, Cursor) can call paid servers, answering 402 challenges automatically within the sellers, tokens, networks and budget you allow.
 3. **Cascade** — when a paid tool itself buys from other paid tools, CasCet composes the payments into a chain, links every hop to its parent, and can anchor every receipt on-chain (`anchoring` in the gateway config). The `CascadeController` contract below adds an on-chain budget cap and revenue attribution for the whole tree; today it is a standalone primitive, proven on mainnet but not yet wired into the gateway.
 4. **See it** — a live dashboard and on-chain explorer show revenue, receipts (with cspr.live settlement links) and the cascading payment graph, both rebuilt straight from the on-chain `ReceiptRegistry`.
 
+### Spending limits: the buyer stays in control
+
+`cascet connect` will not start without four limits, and it checks every payment
+request against them before it signs:
+
+| Limit | Setting | What is refused |
+|---|---|---|
+| Who the agent may pay | `CASCET_ALLOWED_PAYTO` | a request that names any other seller |
+| In which token | `CASCET_ALLOWED_ASSETS` | a request to pay in any other token |
+| How much per call | `CASCET_MAX_PER_CALL` | a price above it |
+| How much per session | `CASCET_MAX_SESSION` | any payment once the session total for that token is used up |
+
+When a rule fails the bridge does not sign, and the agent gets an error instead of a
+charge (`payment refused: price 2000000000 exceeds the per-call budget 1000000000`).
+
+What these limits are, and are not:
+
+- They are enforced by the bridge on the buyer's machine, not by a contract.
+- The session total counts signed authorizations and resets when the bridge restarts.
+- The hard ceiling is the token balance of the key the agent uses, so fund it with
+  only what you are willing to spend.
+- They can be switched off on purpose (`--allow-any-seller`, `--allow-unlimited-budget`).
+
+All settings are in [`packages/cli/README.md`](packages/cli/README.md), and
+[cascet.vercel.app/connect](https://cascet.vercel.app/connect) builds the command for you.
+
+A public test gateway on Casper Testnet runs at `https://cascet.mericcintosun.com/mcp`
+(it is the one listed in the MCP Registry). It sells Casper DeFi data tools for test
+tokens, and [cascet.vercel.app/status](https://cascet.vercel.app/status) shows whether
+it is up.
+
 ### The primitive: budget-bounded cascades with recursive attribution
 
-CasCet's headline isn't "agents pay per call" — it's a new machine-to-machine
-primitive that only makes sense once payments compose into trees. The
-**`CascadeController`** contract turns a cascade into a programmable supply chain:
+The limits above live in the buyer's bridge. The **`CascadeController`** contract is
+the on-chain version of the same idea, for payments that compose into trees. It turns
+a cascade into a programmable supply chain:
 
 - **On-chain budget tree.** An agent opens a cascade with **one deposit that caps
   the whole call tree**. Every hop is paid out of it and the contract *refuses*
@@ -113,7 +146,7 @@ This is not a portable pattern dressed in Casper branding — it leans on things
 - **On-chain revenue splits** via an Odra contract — a server's earnings can be split between co-authors at the contract level (Casper's native multi-party model), not by trusting an off-chain ledger.
 - **Predictable fees** — agents can budget spending because gas is predictable.
 
-> **Positioning (honest):** paid-MCP is a proven pattern off-Casper (MCPay, xpay, Cloudflare). Casper shipped native x402 in June 2026 and has **no** MCP monetization layer yet. CasCet brings it first — **and** ships the first composable multi-hop payment chains with on-chain revenue splits.
+> **Positioning (honest):** paid MCP is a proven pattern off Casper (MCPay, xpay, Cloudflare), and Casper has had native x402 since June 2026. CasCet's focus is the buyer's control: an agent pays only the sellers and tokens its owner allowed, within per-call and per-session limits. The on-chain version of that limit, a budget for a whole chain of payments, is built and proven on mainnet but is not part of the live payment flow yet.
 
 ---
 
