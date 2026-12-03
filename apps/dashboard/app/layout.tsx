@@ -5,9 +5,12 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { SITE_URL as SITE } from "@/lib/site";
 import "./globals.css";
 
-const TITLE = "CasCet · Payments that cascade";
+const TITLE = "CasCet · Agent payments, under control";
 const DESCRIPTION =
-  "The monetization layer for MCP on Casper. Turn any MCP server into a paid service with per-tool x402 micropayments, plus composable, budget-bounded cascading payments settled on-chain.";
+  "CasCet lets AI agents pay for MCP tools on Casper, one call at a time over x402, within spending limits you set: which sellers, which tokens, how much per call and per session.";
+const SHARE_DESCRIPTION =
+  "Let your AI agent pay, without losing control. Pay-per-call MCP tools on Casper over x402, within limits you set.";
+const SHARE_IMAGE_ALT = "CasCet: let your AI agent pay, without losing control";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -23,6 +26,8 @@ export const metadata: Metadata = {
     "AI agents",
     "agentic payments",
     "micropayments",
+    "spending limits",
+    "agent budgets",
     "machine-to-machine",
     "CEP-18",
     "DeFi",
@@ -52,18 +57,16 @@ export const metadata: Metadata = {
     url: SITE,
     siteName: "CasCet",
     title: TITLE,
-    description:
-      "Stripe for MCP on Casper: per-tool x402 micropayments with composable, budget-bounded agent-to-agent payment chains.",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "CasCet · Payments that cascade" }],
+    description: SHARE_DESCRIPTION,
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: SHARE_IMAGE_ALT }],
   },
   twitter: {
     card: "summary_large_image",
     site: "@cascet_xyz",
     creator: "@cascet_xyz",
     title: TITLE,
-    description:
-      "Stripe for MCP on Casper: per-tool x402 micropayments with cascading agent-to-agent chains.",
-    images: ["/og.png"],
+    description: SHARE_DESCRIPTION,
+    images: [{ url: "/og.png", alt: SHARE_IMAGE_ALT }],
   },
 };
 

@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "CasCet · Payments that cascade",
+    name: "CasCet · Agent payments, under control",
     short_name: "CasCet",
     description:
-      "The monetization layer for MCP on Casper: per-tool x402 micropayments with composable, budget-bounded cascading payments settled on-chain.",
+      "Let AI agents pay for MCP tools on Casper, one call at a time over x402, within spending limits you set.",
     start_url: "/",
     display: "standalone",
     background_color: "#0b0d12",

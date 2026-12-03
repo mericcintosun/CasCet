@@ -13,10 +13,10 @@ export function CinematicIntro() {
       videoClassName="absolute left-0 top-0 h-[120%] w-full object-cover object-top"
       captions={[
         <p key="c1" className="text-balance text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
-          Thousands of AI tools. <span className="text-muted-foreground">Almost all of them free.</span>
+          AI agents can pay for tools now. <span className="text-muted-foreground">One call at a time.</span>
         </p>,
         <p key="c2" className="text-balance text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
-          Because nobody could charge an agent <span className="text-gradient">per call.</span>
+          But would you hand an agent <span className="text-gradient">your wallet?</span>
         </p>,
         <div key="c3" className="flex flex-col items-center gap-4">
           <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/15 p-3 text-primary ring-1 ring-primary/25">
@@ -25,7 +25,7 @@ export function CinematicIntro() {
           <span className="font-mono text-xs uppercase tracking-[0.3em] text-muted-foreground">Introducing</span>
           <span className="text-6xl font-semibold tracking-tight lg:text-8xl">CasCet</span>
           <span className="max-w-md text-balance text-base text-muted-foreground lg:text-lg">
-            Payments that cascade. x402 micropayments for MCP on Casper.
+            Let your AI agent pay, without losing control. Pay-per-call MCP tools on Casper.
           </span>
         </div>,
       ]}

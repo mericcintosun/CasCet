@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Coins,
+  Gauge,
   GitBranch,
   Github,
   Lock,
@@ -13,10 +14,12 @@ import {
   Receipt,
   ShieldCheck,
   Sparkles,
+  UserCheck,
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Logo, LogoMark } from "@/components/logo";
 import { MarketingHeader } from "@/components/landing/marketing-header";
@@ -50,11 +53,40 @@ const CONTRACTS = [
   { name: "Cep18X402", note: "payment token with transfer_with_authorization; its package is unlocked, so the owner key can upgrade it", hash: "8dd4f1aafde3895bee3b8155f0ebb14b1c82c4effe895dfb06ea50f9bc35be41" },
 ];
 
-const STATS = [
-  { k: "mainnet", v: "contracts + x402 settlement live" },
-  { k: "x402", v: "real settlement, no mock" },
-  { k: "N-hop", v: "cascading payments" },
-  { k: "1", v: "autonomous LLM buyer" },
+const STATS: { k: string; v: string; href?: string }[] = [
+  { k: "4", v: "limits you set: seller, token, per call, per session" },
+  { k: "0", v: "custody: payments go straight from buyer to seller" },
+  { k: "testnet", v: "public gateway you can call today", href: "/status" },
+  { k: "mainnet", v: "contracts live, x402 settlement proven" },
+];
+
+// The four limits `cascet connect` requires before it starts (packages/cli/src/connect-config.ts) and
+// checks before it signs (packages/client/src/policy.ts).
+const LIMITS = [
+  {
+    icon: UserCheck,
+    title: "Who it may pay",
+    env: "CASCET_ALLOWED_PAYTO",
+    body: "A list of seller accounts. A payment request that names anyone else is refused.",
+  },
+  {
+    icon: Coins,
+    title: "In which token",
+    env: "CASCET_ALLOWED_ASSETS",
+    body: "A list of tokens. A request to pay in any other token is refused.",
+  },
+  {
+    icon: Gauge,
+    title: "How much per call",
+    env: "CASCET_MAX_PER_CALL",
+    body: "The most a single tool call may cost. A higher price is refused.",
+  },
+  {
+    icon: Wallet,
+    title: "How much per session",
+    env: "CASCET_MAX_SESSION",
+    body: "The total the agent may spend per token while the bridge runs. Once it is used up, every further payment is refused.",
+  },
 ];
 
 export default function LandingPage() {
@@ -63,6 +95,7 @@ export default function LandingPage() {
       <MarketingHeader />
       <CinematicIntro />
       <Hero />
+      <Limits />
       <HowItWorks />
       <GetStartedSection />
       <CascadePrimitive />
@@ -101,28 +134,29 @@ function Hero() {
             <span className="flex h-5 w-5 items-center justify-center rounded text-primary">
               <LogoMark />
             </span>
-            <span className="font-mono text-[11px]">Casper Agentic Buildathon 2026</span>
+            <span className="font-mono text-[11px]">Casper Agentic Buildathon 2026 · finalist</span>
           </Badge>
 
-          <h1 className="text-balance text-5xl font-semibold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
-            Payments that <span className="text-gradient">cascade</span>.
+          <h1 className="text-balance text-4xl font-semibold leading-[1.06] tracking-tight sm:text-5xl md:text-6xl">
+            Let your AI agent pay, <span className="text-gradient">without losing control</span>.
           </h1>
 
           <p className="mt-6 max-w-xl text-pretty text-lg leading-relaxed text-muted-foreground">
-            CasCet is the monetization layer for MCP on Casper, the <span className="text-foreground">Stripe for MCP servers</span>.
-            Charge AI agents per tool call over x402, and settle the <span className="text-foreground">multi-hop payment chains</span> no
-            one else does, on-chain and in seconds.
+            CasCet lets AI agents pay for MCP tools on Casper, one call at a time over x402. You decide{" "}
+            <span className="text-foreground">who the agent may pay, in which token, and how much</span> per call and per
+            session. Anything outside those limits is refused{" "}
+            <span className="text-foreground">before a payment is signed</span>.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Button asChild size="lg" className="gap-2">
-              <Link href="/dashboard">
-                Launch the live dashboard <ArrowRight className="h-4 w-4" />
+              <Link href="/connect">
+                Set your agent&apos;s limits <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline" className="gap-2">
-              <Link href="#cascade">
-                See the primitive <GitBranch className="h-4 w-4" />
+              <Link href="/build">
+                Sell your MCP tools <Coins className="h-4 w-4" />
               </Link>
             </Button>
             <Button asChild size="lg" variant="ghost" className="gap-2 text-muted-foreground">
@@ -136,7 +170,15 @@ function Hero() {
             {STATS.map(s => (
               <div key={s.v}>
                 <dt className="font-mono text-2xl font-semibold text-primary">{s.k}</dt>
-                <dd className="mt-1 text-xs leading-tight text-muted-foreground">{s.v}</dd>
+                <dd className="mt-1 text-xs leading-tight text-muted-foreground">
+                  {s.href ? (
+                    <Link href={s.href} className="underline decoration-border underline-offset-4 hover:text-foreground">
+                      {s.v}
+                    </Link>
+                  ) : (
+                    s.v
+                  )}
+                </dd>
               </div>
             ))}
           </dl>
@@ -150,10 +192,132 @@ function Hero() {
   );
 }
 
+/* ── Spending limits (the buyer's four rules) ──────────────────────────── */
+function Limits() {
+  return (
+    <Section id="limits" eyebrow="Spending limits" title="Four limits, checked before every payment">
+      <Reveal>
+        <p className="-mt-6 mb-10 max-w-2xl text-pretty leading-relaxed text-muted-foreground">
+          <span className="font-mono text-foreground">cascet connect</span> sits between your agent and the paid tools it
+          calls. When a tool asks for payment, the bridge checks the request against your rules first. If one rule fails it
+          does not sign, and the agent gets an error instead of a charge.
+        </p>
+      </Reveal>
+
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {LIMITS.map((l, i) => (
+          <li key={l.env} className="min-w-0">
+            <Reveal delay={(i % 4) * 60} className="h-full">
+              <Card className="h-full">
+                <CardHeader>
+                  <span className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20">
+                    <l.icon className="h-[18px] w-[18px]" aria-hidden />
+                  </span>
+                  <CardTitle className="text-base">
+                    <h3>{l.title}</h3>
+                  </CardTitle>
+                  <CardDescription className="break-all font-mono text-[11px]">{l.env}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{l.body}</p>
+                </CardContent>
+              </Card>
+            </Reveal>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Reveal className="min-w-0">
+          <RefusalCard />
+        </Reveal>
+        <Reveal delay={120} className="min-w-0">
+          <Card className="h-full">
+            <CardHeader>
+              <CardTitle className="text-base">
+                <h3>Where these limits live</h3>
+              </CardTitle>
+              <CardDescription>What they do, and what they do not do yet.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-3 text-sm leading-relaxed text-muted-foreground">
+                {[
+                  <>
+                    The bridge will not start without all four, unless you switch them off on purpose with a flag.
+                  </>,
+                  <>
+                    They are enforced by the bridge on your machine, before it signs.{" "}
+                    <span className="text-foreground">A contract does not enforce them yet.</span>
+                  </>,
+                  <>
+                    The session total counts every payment the bridge has signed since it started. It starts again when the
+                    bridge restarts.
+                  </>,
+                  <>
+                    The hard ceiling is the balance of the key you give the agent, so{" "}
+                    <span className="text-foreground">fund it with only what you are willing to spend</span>.
+                  </>,
+                  <>
+                    Also built in: it pays on Casper Testnet only until you add mainnet, refuses a payment authorization that
+                    would stay valid for more than 15 minutes, and refuses a tool whose definition changed since you first
+                    used it.
+                  </>,
+                ].map((item, i) => (
+                  <li key={i} className="flex gap-2.5">
+                    <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-primary/60" aria-hidden />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+              <Button asChild variant="outline" size="sm" className="mt-6 gap-2">
+                <Link href="/connect">
+                  Set your limits <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+        </Reveal>
+      </div>
+    </Section>
+  );
+}
+
+/** What the agent gets back when a price is over the per-call limit: the bridge's real refusal text. */
+function RefusalCard() {
+  return (
+    <div className="h-full overflow-hidden rounded-xl border border-white/10 bg-[hsl(228_16%_7%)] font-mono text-[13px] leading-relaxed shadow-xl">
+      <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-3">
+        <span className="h-3 w-3 rounded-full bg-destructive/70" />
+        <span className="h-3 w-3 rounded-full bg-warning/70" />
+        <span className="h-3 w-3 rounded-full bg-success/70" />
+        <span className="ml-2 text-xs text-white/60">a price above your limit</span>
+      </div>
+      <pre className="overflow-x-auto p-5 text-white/80">
+        <code>
+          <span className="text-white/60"># your rules (1000000000 = 1 token)</span>
+          {"\n"}CASCET_MAX_PER_CALL=<span className="text-[#C6F94E]">1000000000</span>
+          {"\n"}CASCET_MAX_SESSION=<span className="text-[#C6F94E]">5000000000</span>
+          {"\n\n"}
+          <span className="text-white/60"># a tool asks for 2 tokens</span>
+          {"\n"}
+          <span className="text-amber-300">← 402 Payment Required</span>
+          <span className="text-white/60"> · amount: 2000000000</span>
+          {"\n\n"}
+          <span className="text-red-400">✗ payment refused:</span> price 2000000000 exceeds{"\n"}
+          {"  "}the per-call budget 1000000000
+          {"\n\n"}
+          <span className="text-emerald-400">✓ nothing was signed</span>{" "}
+          <span className="text-white/60">· nothing left the wallet</span>
+        </code>
+      </pre>
+    </div>
+  );
+}
+
 /* ── How it works (interactive stepper) ────────────────────────────────── */
 function HowItWorks() {
   return (
-    <Section id="how" eyebrow="How it works" title="From free tool to paid, composable service">
+    <Section id="how" eyebrow="How it works" title="Sellers set a price. Buyers set a limit.">
       <Reveal>
         <Steps />
       </Reveal>
@@ -188,15 +352,16 @@ function CascadePrimitive() {
       <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-6 py-24 lg:grid-cols-2">
         <Reveal className="min-w-0">
           <Badge variant="outline" className="mb-5 border-primary/30 font-mono text-[11px] text-primary">
-            the primitive
+            next: the limit, on-chain
           </Badge>
           <h2 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
-            Budget-bounded cascades with recursive attribution
+            One budget for a whole chain of agents
           </h2>
           <p className="mt-5 text-pretty leading-relaxed text-muted-foreground">
-            The headline isn&apos;t &ldquo;agents pay per call&rdquo;. It&apos;s a machine-to-machine primitive that only
-            makes sense once payments compose into trees. The <span className="font-mono text-foreground">CascadeController</span>{" "}
-            contract turns a cascade into a programmable supply chain.
+            Today the limit lives in the buyer&apos;s bridge. The <span className="font-mono text-foreground">CascadeController</span>{" "}
+            contract moves it on-chain: when a tool your agent pays goes on to pay other tools, one deposit caps the whole
+            chain. It is built and proven on Casper mainnet. It is{" "}
+            <span className="text-foreground">not part of the live payment flow yet, and it has not been audited</span>.
           </p>
           <ul className="mt-7 space-y-5">
             <Feat icon={Wallet} title="On-chain budget tree">
@@ -442,12 +607,20 @@ function Contracts() {
 function Faq() {
   const items = [
     {
+      q: "How do the spending limits work?",
+      a: "Before the buyer's bridge (cascet connect) signs a payment, it checks the request against four rules you set: which sellers it may pay, in which tokens, the most per call, and the most per session for each token. If one rule fails, it does not sign and the agent gets an error instead of a charge. The bridge refuses to start without these rules unless you switch them off on purpose.",
+    },
+    {
+      q: "Can the agent spend more than its limit?",
+      a: "Not through the bridge: it refuses to sign anything outside your rules. Three things to know. The limits live in the bridge on your machine, not in a contract, so anyone who holds the key can sign without them: keep the key with the bridge only. The session total starts again when the bridge restarts. And the hard ceiling is the token balance of the key you give the agent, so fund it with only what you are willing to spend.",
+    },
+    {
       q: "What exactly is x402?",
       a: "The HTTP 402 \"Payment Required\" status turned into a real protocol: a server answers a request with a payment challenge, the client signs an on-chain authorization and retries, and the server settles it. CasCet applies it per MCP tool call, in CEP-18 on Casper.",
     },
     {
       q: "Why does \"cascading\" matter?",
-      a: "Real agent tools compose. A portfolio analyzer internally buys a price feed and an RWA feed, each a paid service. CasCet links every hop of that payment chain to its parent and can cap and split the whole tree on-chain. Point-to-point x402 can't express that.",
+      a: "Real agent tools compose. A portfolio analyzer internally buys a price feed and an RWA feed, each a paid service. CasCet links every hop of that payment chain to its parent. The CascadeController contract can cap and split the whole tree on-chain; it is proven on mainnet but not part of the live payment flow yet. Point-to-point x402 can't express that.",
     },
     {
       q: "Is this actually on-chain, or a mock?",
@@ -595,15 +768,16 @@ function FinalCta() {
             <LogoMark className="h-6 w-6" />
           </div>
           <h2 className="text-balance text-4xl font-semibold tracking-tight sm:text-5xl">
-            The trust layer for the <span className="text-gradient">agent economy</span>
+            Give your agent a budget, <span className="text-gradient">not your wallet</span>
           </h2>
           <p className="mx-auto mt-5 max-w-xl text-pretty leading-relaxed text-muted-foreground">
-            Machine-to-machine commerce needs payments that compose. CasCet ships that primitive first, on Casper.
+            Choose who it may pay, in which token and how much. Then let it buy the tools it needs, one call at a time, on
+            Casper.
           </p>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
             <Button asChild size="lg" className="gap-2">
-              <Link href="/dashboard">
-                Explore the live dashboard <ArrowRight className="h-4 w-4" />
+              <Link href="/connect">
+                Set your agent&apos;s limits <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline" className="gap-2">
@@ -647,9 +821,9 @@ function Footer() {
       <div className="mx-auto max-w-6xl px-6 py-12">
         <div className="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
           <div className="max-w-xs">
-            <Logo subtitle="Payments that cascade" />
+            <Logo subtitle="Agent payments, under control" />
             <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-              The monetization layer for MCP on Casper. Follow the build.
+              Paid MCP tools on Casper, with spending limits for the agents that buy them.
             </p>
             <div className="mt-5 flex items-center gap-2">
               {socials.map(s => (
@@ -666,8 +840,14 @@ function Footer() {
             </div>
           </div>
           <div className="grid grid-cols-2 gap-x-12 gap-y-2 text-sm sm:grid-cols-3">
-            <FooterCol title="Product" links={[["Dashboard", "/dashboard"], ["Playground", "/playground"], ["Explorer", "/explorer"]]} />
-            <FooterCol title="Learn" links={[["How it works", "#how"], ["The primitive", "#cascade"], ["Roadmap", "#roadmap"]]} />
+            <FooterCol
+              title="Product"
+              links={[["Dashboard", "/dashboard"], ["Playground", "/playground"], ["Explorer", "/explorer"], ["Status", "/status"]]}
+            />
+            <FooterCol
+              title="Learn"
+              links={[["Spending limits", "#limits"], ["How it works", "#how"], ["On-chain budgets", "#cascade"], ["Roadmap", "#roadmap"]]}
+            />
             <FooterCol
               title="Build"
               links={[
