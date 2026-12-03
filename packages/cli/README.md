@@ -1,12 +1,13 @@
 # @cascet/cli
 
-**Turn any MCP server into a paid service — per-tool [x402](https://www.x402.org)
-micropayments settled on [Casper](https://casper.network), with cascading
-agent-to-agent payment chains.**
+**Let your AI agent pay, without losing control: pay-per-call MCP tools over
+[x402](https://www.x402.org), settled on [Casper](https://casper.network), within
+spending limits you set.**
 
-The CLI for [CasCet](https://cascet.vercel.app) — *Stripe for MCP servers*. Wrap a
-server so agents pay per tool call, or connect any MCP host to paid servers so it
-answers `402` challenges automatically, within spending limits you set.
+The CLI for [CasCet](https://cascet.vercel.app). Wrap a server so agents pay per tool
+call, or connect any MCP host to paid servers so it answers `402` challenges
+automatically, but only for the sellers and tokens you allow and within your per-call
+and per-session limits.
 
 ```bash
 npx @cascet/cli init                       # write a starter cascet.config.json

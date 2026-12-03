@@ -1,6 +1,7 @@
 # Contributing to CasCet
 
-Thanks for your interest in CasCet, the monetization layer for MCP on Casper.
+Thanks for your interest in CasCet: pay-per-call MCP tools on Casper, with spending
+limits for the agents that buy them.
 This guide covers how to build the project, run the tests, and open a pull
 request.
 
