@@ -61,12 +61,16 @@ which gateways and docs must point at the new hashes.
   tag `2.9.0` points at the 2.8.2 commit, so do not build from git.
 - `REGISTRY_VERSION` 1.2.0 → 2.0.0, because `transfer_ownership` changed meaning.
 - `Cargo.lock` is tracked so builds are reproducible (L44). Updated in the lock:
-  h2, rustls, rustls-webpki and tokio (host-side CLI only, RUSTSEC fixes) and
-  spin 0.9.8 (yanked) → 0.9.9. Still open: RUSTSEC-2026-0387 in crypto-bigint
-  0.5.5, which comes in through casper-types and needs an upstream release, and
-  the yanked clipboard-win 5.4.1 (Windows-only, through odra-cli and
-  rustyline), whose fixed releases 5.4.2 and 5.4.3 date from 2026-10-23 and
-  are still too new to take.
+  h2, rustls, rustls-webpki and tokio (host-side CLI only, RUSTSEC fixes),
+  url 2.5.8 → 2.5.9 with form_urlencoded 1.2.2 → 1.2.3 (host-side CLI only,
+  RUSTSEC-2026-0592) and spin 0.9.8 (yanked) → 0.9.9. Still open:
+  RUSTSEC-2026-0387 in crypto-bigint 0.5.5 and RUSTSEC-2026-0620 in
+  curve25519-dalek 4.1.3, which both come in through casper-types and need an
+  upstream release, and the yanked clipboard-win 5.4.1 (Windows-only, through
+  odra-cli and rustyline), whose fixed releases 5.4.2 and 5.4.3 date from
+  2026-10-23 and are still too new to take. RUSTSEC-2026-0620 is a bug in the
+  AVX-512 backend, which only x86_64 host builds on a nightly compiler can
+  use; the wasm contracts are not affected.
 - The wasm artifacts built on 2026-07-22, minutes before the mainnet deploy
   run last wrote `resources/casper-contracts.toml`, are reproduced byte for
   byte from commit `4e00541` with the Odra 2.8.2 lock. The README lists their
