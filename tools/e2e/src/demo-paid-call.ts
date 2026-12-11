@@ -1,4 +1,5 @@
-import type { CascetConfig } from "@cascet/core";
+import { randomBytes } from "node:crypto";
+import { RECEIPTS_TOKEN_ENV, type CascetConfig } from "@cascet/core";
 import { longestPaidCallMs, settlementNodeUrl, type AnchoringHealth } from "@cascet/gateway";
 import type { FetchLike, PaidMcpHttpClientOptions, PayingFetch, PayingFetchOptions } from "@cascet/client";
 import { ANCHOR_WAIT_MS, waitForAnchor, type AnchorWaitDeps } from "./demo-anchor.js";
@@ -31,6 +32,31 @@ export interface DemoReceipt {
   txHash?: string;
   anchoredTxHash?: string;
   note?: string;
+}
+
+/**
+ * How a demo reads its own gateways' receipts. GET /receipts is off unless a
+ * gateway sets `receipts.expose: "token"`; the demos do, with a token made
+ * for the run that only the demo knows.
+ */
+export interface DemoReceiptsAccess {
+  /** The bearer token: CASCET_RECEIPTS_TOKEN of the demo's gateways. */
+  token: string;
+  /** The environment to start a demo gateway with (startGateway's `env`): `env` plus the token. */
+  env: Record<string, string | undefined>;
+}
+
+/** A fresh receipts token for this run's gateways, on top of `env` (default: the process's own). */
+export function demoReceiptsAccess(env: Readonly<Record<string, string | undefined>> = process.env): DemoReceiptsAccess {
+  const token = randomBytes(32).toString("hex");
+  return { token, env: { ...env, [RECEIPTS_TOKEN_ENV]: token } };
+}
+
+/** GET <base>/receipts of a gateway that exposes them to `token`. */
+export async function fetchReceipts<R = DemoReceipt>(base: string, token: string, fetchImpl: typeof fetch = fetch): Promise<R[]> {
+  const response = await fetchImpl(`${base}/receipts`, { headers: { authorization: `Bearer ${token}` } });
+  if (!response.ok) throw new Error(`GET ${base}/receipts answered HTTP ${response.status}`);
+  return ((await response.json()) as { receipts: R[] }).receipts;
 }
 
 /**

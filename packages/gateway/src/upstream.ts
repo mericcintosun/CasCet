@@ -9,7 +9,7 @@ import {
   type CallToolResult,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { Upstream } from "@cascet/core";
+import { isLoopbackHostname, type Upstream } from "@cascet/core";
 import { errorMessage, log, logSafe } from "./log.js";
 import { GATEWAY_VERSION } from "./version.js";
 
@@ -25,7 +25,13 @@ export function upstreamEnvironment(upstreamEnv: Record<string, string> | undefi
   return { ...getDefaultEnvironment(), ...(upstreamEnv ?? {}) };
 }
 
-/** Create the client transport for the configured upstream. */
+/**
+ * Create the client transport for the configured upstream. Pass `upstream`
+ * with its `${NAME}` references resolved (startGateway does): values are sent
+ * as written. `upstream.headers` go with every request of an http upstream,
+ * only over https or to this machine, and a redirect is followed only within
+ * the upstream's origin, so they never reach another host.
+ */
 export function createUpstreamTransport(upstream: Upstream): Transport {
   if (upstream.type === "stdio") {
     return new StdioClientTransport({
@@ -36,7 +42,12 @@ export function createUpstreamTransport(upstream: Upstream): Transport {
       stderr: "inherit",
     });
   }
-  return new StreamableHTTPClientTransport(new URL(upstream.url));
+  const url = new URL(upstream.url);
+  const headers = upstream.headers ?? {};
+  if (Object.keys(headers).length > 0 && url.protocol !== "https:" && !isLoopbackHostname(url.hostname)) {
+    throw new Error(`upstream.headers are only sent over https or to this machine: use an https:// upstream.url instead of ${url.protocol}//${url.host}`);
+  }
+  return new StreamableHTTPClientTransport(url, { requestInit: { headers }, redirectPolicy: "same-origin" });
 }
 
 /** Upper bound on tools/list pages, so a misbehaving upstream cannot keep the gateway paging forever. */

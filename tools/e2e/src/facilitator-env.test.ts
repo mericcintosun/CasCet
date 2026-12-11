@@ -4,7 +4,9 @@ import { describe, test } from "node:test";
 import {
   facilitatorOptionsFromEnv,
   FacilitatorConfigError,
+  KNOWN_TOKEN_NAMES,
   NETWORKS,
+  OFFICIAL_WCSPR,
   ownerAccountsFor,
   readFacilitatorEnv,
   resolveNetwork,
@@ -20,6 +22,10 @@ const FEE_PAYER = "ab".repeat(32);
 const SELLER = `00${"5e".repeat(32)}`;
 /** Official Wrapped CSPR on testnet (cep3009-value). */
 const WCSPR = "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e";
+/** Official Wrapped CSPR on mainnet (cep3009-value; on-chain name read 2026-12-11). */
+const WCSPR_MAINNET = "8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6";
+/** What every mainnet facilitator must name: the sellers it settles to and the tokens it settles. */
+const MAINNET_PARTIES = { CASCET_SELLER_ACCOUNT_HASH: SELLER, CASCET_ALLOWED_ASSETS: `hash-${WCSPR_MAINNET}` };
 
 describe("key-role separation rules (M07)", () => {
   test("account hashes are normalized from every accepted form", () => {
@@ -58,7 +64,7 @@ describe("key-role separation rules (M07)", () => {
         CASCET_FACILITATOR_TOKEN: TOKEN,
         CASCET_FACILITATOR_STATE_FILE: STATE,
         CASCET_OWNER_ACCOUNT_HASH: NEW_OWNER,
-        CASCET_SELLER_ACCOUNT_HASH: SELLER,
+        ...MAINNET_PARTIES,
       },
       ROOT,
     );
@@ -114,23 +120,38 @@ describe("facilitator environment", () => {
     assert.throws(() => readFacilitatorEnv({ CASCET_NETWORK: "casper:casper", CASCET_FACILITATOR_KEY: "/k.pem" }, ROOT), /CASCET_FACILITATOR_TOKEN/);
   });
 
-  test("mainnet defaults: CasCet token with its known name, deployer as owner and seller, gas limit per style", () => {
+  test("mainnet has no default seller or token: both must be named, never the deployer or CasCet's token", () => {
+    const keys = { CASCET_NETWORK: "casper:casper", CASCET_FACILITATOR_KEY: "/secure/fee.pem", CASCET_FACILITATOR_TOKEN: TOKEN, CASCET_FACILITATOR_STATE_FILE: STATE };
+    const sellerRule = /CASCET_SELLER_ACCOUNT_HASH is required on mainnet: set it to the payTo account hash of each gateway/;
+    const assetRule = /CASCET_ALLOWED_ASSETS is required on mainnet: .*official Wrapped CSPR \(hash-8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6\)/;
+    assert.throws(() => readFacilitatorEnv(keys, ROOT), sellerRule);
+    assert.throws(() => readFacilitatorEnv({ ...keys, CASCET_SELLER_ACCOUNT_HASH: " , " }, ROOT), sellerRule);
+    assert.throws(() => readFacilitatorEnv({ ...keys, CASCET_ALLOWED_ASSETS: `hash-${WCSPR_MAINNET}` }, ROOT), sellerRule);
+    assert.throws(() => readFacilitatorEnv({ ...keys, CASCET_SELLER_ACCOUNT_HASH: SELLER }, ROOT), assetRule);
+    assert.throws(() => readFacilitatorEnv({ ...keys, CASCET_SELLER_ACCOUNT_HASH: SELLER, CASCET_ALLOWED_ASSETS: "," }, ROOT), assetRule);
+    for (const missing of [keys, { ...keys, CASCET_SELLER_ACCOUNT_HASH: SELLER }]) {
+      assert.throws(() => readFacilitatorEnv(missing, ROOT), FacilitatorConfigError);
+    }
+  });
+
+  test("mainnet defaults once the seller and the token are named: known name, deployer as owner, gas limit per style", () => {
     const cfg = readFacilitatorEnv(
       {
         CASCET_NETWORK: "casper:casper",
         CASCET_FACILITATOR_KEY: "/secure/fee.pem",
         CASCET_FACILITATOR_TOKEN: TOKEN,
         CASCET_FACILITATOR_STATE_FILE: STATE,
+        ...MAINNET_PARTIES,
       },
       ROOT,
     );
     assert.equal(cfg.rpcUrl, "https://node.mainnet.casper.network/rpc");
-    assert.deepEqual(cfg.allowedAssets, [NETWORKS["casper:casper"].token]);
-    assert.deepEqual(cfg.allowedPayTo, [DEPLOYER]);
+    assert.deepEqual(cfg.allowedAssets, [WCSPR_MAINNET]);
+    assert.deepEqual(cfg.allowedPayTo, [SELLER]);
     assert.deepEqual(cfg.ownerAccountHashes, [DEPLOYER.slice(2)]);
-    // No limit configured: the facilitator applies the style's default (4 CSPR for CasCet's token) at start-up.
+    // No limit configured: the facilitator applies the style's default (2.5 CSPR for Wrapped CSPR) at start-up.
     assert.equal(cfg.paymentMotes, undefined);
-    assert.deepEqual(cfg.assets, [{ packageHash: NETWORKS["casper:casper"].token, name: "CasCet X402 Token", version: "1" }]);
+    assert.deepEqual(cfg.assets, [{ packageHash: WCSPR_MAINNET, name: "Wrapped CSPR", version: "1" }]);
     assert.equal(cfg.dailyGasCapMotes, 500_000_000_000n);
     assert.equal(cfg.settleWaitMs, 60_000);
     assert.equal(cfg.preflight, true);
@@ -140,7 +161,18 @@ describe("facilitator environment", () => {
     assert.equal(cfg.port, 4501);
     assert.equal(cfg.stateFile, STATE);
     assert.equal(cfg.maxRequestsPerIpPerMinute, 600);
-    assert.ok(cfg.warnings.some(w => w.includes("CASCET_SELLER_ACCOUNT_HASH")));
+    assert.ok(!cfg.warnings.some(w => w.includes("CASCET_SELLER_ACCOUNT_HASH")));
+  });
+
+  test("the official Wrapped CSPR is known on both networks, by its on-chain name", () => {
+    assert.equal(OFFICIAL_WCSPR["casper:casper"], WCSPR_MAINNET);
+    assert.equal(OFFICIAL_WCSPR["casper:casper-test"], WCSPR);
+    assert.equal(KNOWN_TOKEN_NAMES["casper:casper"][WCSPR_MAINNET], "Wrapped CSPR");
+    assert.equal(KNOWN_TOKEN_NAMES["casper:casper-test"][WCSPR], "Wrapped CSPR");
+    // Testnet keeps its defaults: the demo seller and CasCet's test token.
+    const testnet = readFacilitatorEnv({}, ROOT);
+    assert.deepEqual(testnet.allowedPayTo, [NETWORKS["casper:casper-test"].defaultSeller]);
+    assert.deepEqual(testnet.allowedAssets, [NETWORKS["casper:casper-test"].token]);
   });
 
   test("explicit roles, assets and limits are parsed and normalized", () => {
@@ -178,9 +210,16 @@ describe("facilitator environment", () => {
     assert.equal(readFacilitatorEnv({ HOST: "0.0.0.0" }, ROOT).host, "127.0.0.1");
   });
 
-  test("the EIP-712 domain name is pinned for the CasCet token; the preflight is required on mainnet", () => {
-    const mainnet = { CASCET_NETWORK: "casper:casper", CASCET_FACILITATOR_KEY: "/k.pem", CASCET_FACILITATOR_TOKEN: TOKEN, CASCET_FACILITATOR_STATE_FILE: STATE };
-    assert.equal(readFacilitatorEnv(mainnet, ROOT).tokenName, "CasCet X402 Token");
+  test("the EIP-712 domain name is pinned for the tokens CasCet knows; the preflight is required on mainnet", () => {
+    const mainnet = {
+      CASCET_NETWORK: "casper:casper",
+      CASCET_FACILITATOR_KEY: "/k.pem",
+      CASCET_FACILITATOR_TOKEN: TOKEN,
+      CASCET_FACILITATOR_STATE_FILE: STATE,
+      ...MAINNET_PARTIES,
+    };
+    assert.equal(readFacilitatorEnv(mainnet, ROOT).tokenName, "Wrapped CSPR");
+    assert.equal(readFacilitatorEnv({ CASCET_ALLOWED_ASSETS: WCSPR }, ROOT).tokenName, "Wrapped CSPR");
     assert.equal(readFacilitatorEnv({}, ROOT).tokenName, "CasCet X402 Token");
     assert.equal(readFacilitatorEnv({ CASCET_TOKEN_NAME: "Other Token" }, ROOT).tokenName, "Other Token");
     assert.throws(() => readFacilitatorEnv({ ...mainnet, CASCET_PREFLIGHT: "off" }, ROOT), /refused on mainnet/);
@@ -327,7 +366,13 @@ describe("facilitator environment", () => {
     assert.equal(readFacilitatorEnv({}, ROOT).rpcUrl, NETWORKS["casper:casper-test"].rpcUrl);
 
     // The default mainnet endpoint is load-balanced: say so.
-    const mainnet = { CASCET_NETWORK: "casper:casper", CASCET_FACILITATOR_KEY: "/k.pem", CASCET_FACILITATOR_TOKEN: TOKEN, CASCET_FACILITATOR_STATE_FILE: STATE };
+    const mainnet = {
+      CASCET_NETWORK: "casper:casper",
+      CASCET_FACILITATOR_KEY: "/k.pem",
+      CASCET_FACILITATOR_TOKEN: TOKEN,
+      CASCET_FACILITATOR_STATE_FILE: STATE,
+      ...MAINNET_PARTIES,
+    };
     const lb = readFacilitatorEnv(mainnet, ROOT);
     assert.equal(lb.rpcUrl, NETWORKS["casper:casper"].rpcUrl);
     assert.ok(lb.warnings.some(w => w.includes("load-balanced")));
@@ -346,7 +391,7 @@ describe("facilitator environment", () => {
   });
 
   test("CASCET_FACILITATOR_STATE_FILE: required on mainnet, a path (made absolute) or none; optional on testnet (F11)", () => {
-    const mainnet = { CASCET_NETWORK: "casper:casper", CASCET_FACILITATOR_KEY: "/k.pem", CASCET_FACILITATOR_TOKEN: TOKEN };
+    const mainnet = { CASCET_NETWORK: "casper:casper", CASCET_FACILITATOR_KEY: "/k.pem", CASCET_FACILITATOR_TOKEN: TOKEN, ...MAINNET_PARTIES };
     assert.throws(() => readFacilitatorEnv(mainnet, ROOT), /CASCET_FACILITATOR_STATE_FILE is required on mainnet: .*none to run without one/);
     assert.throws(() => readFacilitatorEnv({ ...mainnet, CASCET_FACILITATOR_STATE_FILE: "  " }, ROOT), /required on mainnet/);
     assert.equal(readFacilitatorEnv({ ...mainnet, CASCET_FACILITATOR_STATE_FILE: ` ${STATE} ` }, ROOT).stateFile, STATE);

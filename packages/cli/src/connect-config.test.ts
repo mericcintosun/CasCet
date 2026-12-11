@@ -1,5 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { checkGatewayUrl, DEFAULT_CONNECT_TIMEOUT_MS, resolveConnectConfig, type ConnectInputs } from "./connect-config.js";
 import { checkArgs, CONNECT_FLAGS, parseArgs } from "./args.js";
 
@@ -58,6 +61,7 @@ describe("resolveConnectConfig", () => {
     assert.equal(cfg.bridge.timeoutMs, DEFAULT_CONNECT_TIMEOUT_MS);
     assert.equal(cfg.bridge.toolPins.path, "/home/agent/.cascet/tool-pins.json");
     assert.deepEqual(cfg.notices, []);
+    assert.match(cfg.summary, /\| budget per-call=1000000000, per-run=5000000000 \(per asset\) \|/, "a session is one bridge run");
   });
 
   it("requires both allowlists unless --allow-any-seller or CASCET_ALLOW_ANY_SELLER=1 (M02)", () => {
@@ -156,6 +160,36 @@ describe("resolveConnectConfig", () => {
       () => resolveConnectConfig(inputs({}, [`--accept-tool-changes=${DIGEST_A},latest`])),
       /--accept-tool-changes: "latest" is not a sha256 digest/,
     );
+  });
+});
+
+describe("resolveConnectConfig key file warnings (PRODUCT-12)", () => {
+  it("warns at start-up when the key is inside the working directory and open to group or others", { skip: process.platform === "win32" }, () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "cascet-connect-key-")));
+    try {
+      const home = join(root, "home");
+      const project = join(root, "project");
+      mkdirSync(home);
+      mkdirSync(project);
+      const key = join(project, "agent.pem");
+      writeFileSync(key, "not a key\n");
+      chmodSync(key, 0o644);
+      const real = (env: Record<string, string>) => ({ ...inputs(env), cwd: project, home, exists: undefined });
+
+      assert.deepEqual(resolveConnectConfig(real({ CASCET_KEY_PATH: "./agent.pem" })).notices, [
+        `[cascet] WARNING: CASCET_KEY_PATH: the key file ${key} is inside the working directory ${project}, where a coding ` +
+          "agent or a commit can reach it; move it to a folder outside every project (for example ~/.cascet/) and point to it " +
+          "with an absolute path",
+        `[cascet] WARNING: CASCET_KEY_PATH: the key file ${key} is readable by group or others (mode 0644); run: chmod 600 ${key}`,
+      ]);
+
+      chmodSync(key, 0o600);
+      const moved = join(home, "agent.pem");
+      renameSync(key, moved);
+      assert.deepEqual(resolveConnectConfig(real({ CASCET_KEY_PATH: moved })).notices, [], "outside the project, owner only");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 

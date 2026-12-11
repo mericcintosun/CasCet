@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { cascetConfigSchema, type CascetConfig } from "@cascet/core";
 import { startGateway } from "@cascet/gateway";
 import { createPayingFetch, PaidMcpHttpClient } from "@cascet/client";
+import { demoReceiptsAccess, fetchReceipts } from "./demo-paid-call.js";
 import { startRealFacilitator } from "./real-facilitator.js";
 
 /**
@@ -42,7 +43,8 @@ const anchoring = {
   gasMotes: 5_000_000_000,
 };
 
-const asset = { packageHash: X402_TOKEN, name: "CasCet X402 Token", symbol: "WCSPR", decimals: 9, version: "1", tokensPerUsd: 50 };
+// CasCet's x402 test token (CX402), not Wrapped CSPR.
+const asset = { packageHash: X402_TOKEN, name: "CasCet X402 Token", symbol: "CX402", decimals: 9, version: "1", tokensPerUsd: 50 };
 
 // get_defi_yields computes a live staking APY when it has a cspr.cloud token. Pass the
 // token on explicitly: a gateway need not forward its own environment to the upstream.
@@ -73,6 +75,7 @@ const dataConfig: CascetConfig = cascetConfigSchema.parse({
       get_defi_yields: { price: "$0.02" },
     },
   },
+  receipts: { expose: "token" },
   port: 4402,
 });
 
@@ -101,6 +104,7 @@ const analystConfig: CascetConfig = cascetConfigSchema.parse({
   eventsUrl: DASHBOARD_INGEST || undefined,
   anchoring,
   pricing: { tools: { analyze_portfolio: { price: "$0.10" } } },
+  receipts: { expose: "token" },
   port: 4403,
 });
 
@@ -114,8 +118,10 @@ const facilitator = await startRealFacilitator({
   allowedPayTo: [SELLER_DATA_ACCOUNT_HASH, SELLER_ANALYST_ACCOUNT_HASH],
   allowedAssets: [X402_TOKEN],
 });
-const dataGateway = await startGateway(dataConfig);
-const analystGateway = await startGateway(analystConfig);
+// Both gateways expose their receipts to this run only, which checks the cascade with them.
+const RECEIPTS = demoReceiptsAccess();
+const dataGateway = await startGateway(dataConfig, { env: RECEIPTS.env });
+const analystGateway = await startGateway(analystConfig, { env: RECEIPTS.env });
 
 console.log("\n──────── agent starts buying (real on-chain settlement) ────────\n");
 
@@ -147,12 +153,9 @@ const text = (result.content as Array<{ type: string; text?: string }>).find(c =
 console.log(`\n[agent] analysis received (root payment ${paymentId}):\n${text}\n`);
 
 // ---- Assert the cascade actually linked up -----------------------------------
-const dataReceipts = ((await (await fetch("http://localhost:4402/receipts")).json()) as {
-  receipts: Array<{ id: string; parentId?: string; tool: string; status: string; txHash?: string }>;
-}).receipts;
-const analystReceipts = ((await (await fetch("http://localhost:4403/receipts")).json()) as {
-  receipts: Array<{ id: string; parentId?: string; tool: string; status: string; txHash?: string }>;
-}).receipts;
+type CascadeReceipt = { id: string; parentId?: string; tool: string; status: string; txHash?: string };
+const dataReceipts = await fetchReceipts<CascadeReceipt>("http://localhost:4402", RECEIPTS.token);
+const analystReceipts = await fetchReceipts<CascadeReceipt>("http://localhost:4403", RECEIPTS.token);
 
 const rootReceipt = analystReceipts.find(r => r.tool === "analyze_portfolio" && r.status === "settled");
 const children = dataReceipts.filter(r => r.parentId === rootReceipt?.id);

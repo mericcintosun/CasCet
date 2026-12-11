@@ -13,7 +13,7 @@
   "asset": {
     "packageHash": "hash-cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3",
     "name": "CasCet X402 Token",
-    "symbol": "WCSPR",
+    "symbol": "CX402",
     "decimals": 9,
     "version": "1",
     "tokensPerUsd": 50

@@ -10,7 +10,7 @@ import { createCasperRpc, startGateway, TokenProbe } from "@cascet/gateway";
 import { createPayingFetch, PaidMcpHttpClient } from "@cascet/client";
 import { formatAmount, formatCspr } from "./amounts.js";
 import { ANCHOR_WAIT_MS, waitForAnchor } from "./demo-anchor.js";
-import { paidCallTimeoutMs } from "./demo-paid-call.js";
+import { demoReceiptsAccess, fetchReceipts, paidCallTimeoutMs } from "./demo-paid-call.js";
 import {
   assertAssetAllowed,
   demoConfiguredLimit,
@@ -94,9 +94,11 @@ interface ReceiptJson {
   note?: string;
 }
 
+/** The gateway exposes its receipts to this run only (receipts.expose "token"). */
+const RECEIPTS = demoReceiptsAccess();
+
 async function listReceipts(): Promise<ReceiptJson[]> {
-  const body = (await (await fetch("http://localhost:4402/receipts")).json()) as { receipts: ReceiptJson[] };
-  return body.receipts;
+  return fetchReceipts<ReceiptJson>("http://localhost:4402", RECEIPTS.token);
 }
 
 async function receiptById(id: string): Promise<ReceiptJson | undefined> {
@@ -199,12 +201,13 @@ async function main(): Promise<number> {
       chainName: "casper-test",
     },
     pricing: { tools: { [TOOL]: { price: PRICE } } },
+    receipts: { expose: "token" },
     port: 4402,
   });
 
   // Beyond the gateway's longest paid call: a buyer that gives up first may be charged without the result.
   const callTimeoutMs = paidCallTimeoutMs(dataConfig);
-  const gateway = await startGateway(dataConfig);
+  const gateway = await startGateway(dataConfig, { env: RECEIPTS.env });
   let code = 1;
   try {
     console.log("\n──────── real x402 payment (buyer holds the token on-chain) ────────\n");
