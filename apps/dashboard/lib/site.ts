@@ -54,11 +54,9 @@ export const ONCHAIN_DOC_URL = `${GITHUB_URL}/blob/main/docs/onchain.md`;
 // ── Owner decisions not yet confirmed ────────────────────────────────────
 // Always use these constants; never copy their text into a page.
 
-/**
- * D4 partner contact channel and reply time: default = recommendation, confirm before merge.
- * A placeholder until the owner picks an email alias or a booking link; render the link with
- * SmartLink (components/links.tsx) so a mailto: or /path value works without a page edit.
- */
+// A placeholder until the owner picks an email alias or a booking link. Render the link with
+// SmartLink (components/links.tsx), so a mailto: or /path value works without a page edit.
+/** D4 partner contact channel and reply time: default = recommendation, confirm before merge. */
 export const PARTNER_CONTACT = {
   label: "Become a design partner",
   href: "https://x.com/cascet_xyz",
