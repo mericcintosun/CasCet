@@ -97,8 +97,10 @@ test("no homepage text uses a banned phrase or a timed claim", () => {
   const texts = strings(home);
   assert.ok(texts.length > 40, "the scan found the copy");
   for (const text of texts) {
-    for (const phrase of [...BANNED_PHRASES, "five minutes", "5 minutes", "audited by"]) {
+    for (const phrase of [...BANNED_PHRASES, "audited by"]) {
       assert.ok(!text.toLowerCase().includes(phrase.toLowerCase()), `"${text}" contains "${phrase}"`);
     }
+    // "five minutes" waits for a timed run on a clean machine (B14).
+    assert.doesNotMatch(text, /\b(five|5)[ -]minutes?\b/i);
   }
 });
