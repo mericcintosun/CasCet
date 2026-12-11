@@ -61,6 +61,7 @@ describe("resolveConnectConfig", () => {
     assert.equal(cfg.bridge.timeoutMs, DEFAULT_CONNECT_TIMEOUT_MS);
     assert.equal(cfg.bridge.toolPins.path, "/home/agent/.cascet/tool-pins.json");
     assert.deepEqual(cfg.notices, []);
+    assert.match(cfg.summary, /\| budget per-call=1000000000, per-run=5000000000 \(per asset\) \|/, "a session is one bridge run");
   });
 
   it("requires both allowlists unless --allow-any-seller or CASCET_ALLOW_ANY_SELLER=1 (M02)", () => {

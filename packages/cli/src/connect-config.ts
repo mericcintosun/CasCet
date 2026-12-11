@@ -165,7 +165,7 @@ export function resolveConnectConfig(input: ConnectInputs): ConnectConfig {
     `[cascet] bridge up → ${url} | key ${keyPath} | networks ${networks.join(", ")} | ` +
     `payTo ${allowedPayTo ? `${allowedPayTo.length} allowlisted` : "ANY"} | assets ${allowedAssets ? `${allowedAssets.length} allowlisted` : "ANY"} | ` +
     (preferStyles ? `prefer ${preferStyles.join(" > ")} | ` : "") +
-    `budget per-call=${maxPerCallRaw ?? "unlimited"}, session=${maxSessionRaw ?? "unlimited"} (per asset) | ` +
+    `budget per-call=${maxPerCallRaw ?? "unlimited"}, per-run=${maxSessionRaw ?? "unlimited"} (per asset) | ` +
     `timeout ${timeoutMs} ms | tool pins ${pinsPath}` +
     (acceptDigests.length > 0 ? ` (accepting ${acceptDigests.length} reviewed definition(s))` : "");
 

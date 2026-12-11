@@ -144,14 +144,16 @@ usage:
   cascet --version | --help
 
 connect env vars:
-  CASCET_KEY_PATH                 PEM private key of the paying wallet (required; prefer an absolute path)
+  CASCET_KEY_PATH                 PEM private key of the paying wallet (required): an absolute path outside
+                                  your projects, chmod 600 (connect warns otherwise)
   CASCET_KEY_ALGO                 ed25519 | secp256k1 (default ed25519)
   CASCET_NETWORK                  comma-separated CAIP-2 networks to pay on (default casper:casper-test;
                                   add casper:casper for mainnet)
   CASCET_ALLOWED_PAYTO            comma-separated payTo account hashes to pay (required*)
   CASCET_ALLOWED_ASSETS           comma-separated CEP-18 package hashes to pay in (required*)
   CASCET_MAX_PER_CALL             largest single payment, raw token units (required**)
-  CASCET_MAX_SESSION              session total per token, raw token units (required**)
+  CASCET_MAX_SESSION              total per token for one bridge run (it starts again when the bridge
+                                  restarts), raw token units (required**)
   CASCET_PREFER_STYLES            comma-separated authorization styles in order of preference
                                   (cep3009-value, legacy-amount) when a gateway offers several tokens;
                                   only orders the options the allowlists and budgets accept
@@ -162,7 +164,7 @@ connect env vars:
 
 connect flags:
   --allow-any-seller              * run without the payTo/asset allowlists (not recommended)
-  --allow-unlimited-budget        ** run without the per-call/session limits (not recommended)
+  --allow-unlimited-budget        ** run without the per-call/per-run limits (not recommended)
   --accept-tool-changes=<sha256>[,<sha256>...]
                                   pin the reviewed tool definitions (or gateway instructions) with these
                                   digests, as printed in the quarantine warning; other changes stay quarantined
