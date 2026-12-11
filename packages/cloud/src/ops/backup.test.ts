@@ -39,7 +39,8 @@ describe("backup", () => {
     const recipient = backupKeygen(identity);
     const out = join(dir, "sealed");
     const result = await createBackup({ dataDir: cloud.dataDir, out, recipientHex: recipient });
-    assert.equal(result.manifest.ledgerEntries, 4);
+    assert.equal(result.manifest.ledgerEntries, 5);
+    assert.equal(result.manifest.ledgerHead?.seq, 5);
     assert.equal(result.manifest.integrity, "ok");
     assert.deepEqual(result.manifest.files.map(f => f.name).sort(), ["billing/receipts.jsonl", "cloud.db", "tenants/demo/receipts.jsonl"]);
     const files = listAll(out).sort();
@@ -56,7 +57,7 @@ describe("backup", () => {
     }
 
     const check = restoreCheck({ inDir: out, identityPath: identity });
-    assert.equal(check.ledgerEntries, 4);
+    assert.equal(check.ledgerEntries, 5);
     assert.equal(check.integrity, "ok");
 
     // Through the CLI entry, into an explicit empty dir.
@@ -85,7 +86,21 @@ describe("backup", () => {
     const files = listAll(out).sort();
     assert.deepEqual(files, ["billing/receipts.jsonl", "cloud.db", "manifest.json", "tenants/demo/receipts.jsonl"]);
     assert.ok(!files.some(f => /kek|\.pem$/.test(f)));
-    assert.equal(restoreCheck({ inDir: out }).ledgerEntries, 4);
+    assert.equal(restoreCheck({ inDir: out }).ledgerEntries, 5);
+  });
+
+  it("restore-check --previous refuses a ledger that does not contain the older backup's head", async () => {
+    const older = join(dir, "older");
+    await createBackup({ dataDir: cloud.dataDir, out: older });
+    cloud.ctx.ledger.recordPayment({ receipt: fakeSettledReceipt({ tool: "credit_small" }), sku: "credit_small" });
+    const newer = join(dir, "newer");
+    await createBackup({ dataDir: cloud.dataDir, out: newer });
+    assert.ok(restoreCheck({ inDir: newer, previousManifest: join(older, "manifest.json") }).ledgerEntries > 5);
+    // A manifest whose head is not in this ledger (a rewritten chain) is refused.
+    const fake = JSON.parse(readFileSync(join(older, "manifest.json"), "utf8")) as { ledgerHead: { seq: number; entryHash: string } };
+    fake.ledgerHead.entryHash = "0".repeat(64);
+    writeFileSync(join(dir, "fake-manifest.json"), JSON.stringify(fake));
+    assert.throws(() => restoreCheck({ inDir: newer, previousManifest: join(dir, "fake-manifest.json") }), /ledger was rewritten/);
   });
 
   it("refuses a non-empty out dir", async () => {

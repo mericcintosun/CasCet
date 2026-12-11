@@ -57,7 +57,7 @@ async function main(argv: string[]): Promise<number> {
       const db = openDb(join(config.dataDir, "cloud.db"));
       try {
         const result = createLedger(db, { graceDays: config.lapse.graceDays, suspendDays: config.lapse.suspendDays }).verifyChain();
-        console.log(result.ok ? `ledger ok: ${result.entries} entries` : `LEDGER BROKEN at seq ${result.badSeq}`);
+        console.log(result.ok ? `ledger ok: ${result.entries} entries` : `LEDGER BROKEN at seq ${result.badSeq}${result.reason ? `: ${result.reason}` : ""}`);
         return result.ok ? 0 : 2;
       } finally {
         db.close();

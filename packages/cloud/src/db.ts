@@ -9,7 +9,10 @@ CREATE TABLE accounts(id TEXT PRIMARY KEY, created_at TEXT NOT NULL, label TEXT)
 CREATE TABLE account_keys(account_hash TEXT PRIMARY KEY, public_key TEXT UNIQUE, account_id TEXT NOT NULL REFERENCES accounts(id),
   added_at TEXT NOT NULL) STRICT;
 CREATE TABLE auth_challenges(nonce TEXT PRIMARY KEY, public_key TEXT NOT NULL, issued_at TEXT NOT NULL, expires_at TEXT NOT NULL,
-  used_at TEXT) STRICT;
+  used_at TEXT, ip TEXT) STRICT;
+CREATE INDEX auth_challenges_open ON auth_challenges(public_key, ip, expires_at);
+CREATE TABLE agent_nonces(nonce TEXT PRIMARY KEY, expires_at INTEGER NOT NULL) STRICT;
+CREATE INDEX agent_nonces_expiry ON agent_nonces(expires_at);
 CREATE TABLE sessions(token_sha256 TEXT PRIMARY KEY, account_id TEXT NOT NULL, public_key TEXT NOT NULL, created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL, revoked_at TEXT) STRICT;
 CREATE TABLE payments(payment_id TEXT PRIMARY KEY, account_id TEXT NOT NULL, sku TEXT NOT NULL, network TEXT NOT NULL,
@@ -22,15 +25,17 @@ CREATE TABLE orders(id TEXT PRIMARY KEY, account_id TEXT NOT NULL, sku TEXT NOT 
   CHECK(status IN ('awaiting_intake','intake_received','in_progress','delivered','closed','refunded')), hours_total INTEGER NOT NULL
   DEFAULT 0, hours_used INTEGER NOT NULL DEFAULT 0, intake_json TEXT, admin_note TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;
 CREATE TABLE ledger_entries(seq INTEGER PRIMARY KEY, created_at TEXT NOT NULL, account_id TEXT, kind TEXT NOT NULL CHECK(kind IN
-  ('payment','credit_topup','usage_fee','refund','adjustment')), ref TEXT NOT NULL, sku TEXT, network TEXT, asset TEXT,
+  ('payment','credit_topup','usage_fee','refund','adjustment','entitlement')), ref TEXT NOT NULL, sku TEXT, network TEXT, asset TEXT,
   amount_raw TEXT NOT NULL DEFAULT '0', usd_nano INTEGER NOT NULL DEFAULT 0, credit_delta_nano INTEGER NOT NULL DEFAULT 0,
   tx_hash TEXT, ref_tx_hash TEXT, note TEXT, prev_hash TEXT NOT NULL, entry_hash TEXT NOT NULL UNIQUE, UNIQUE(kind, ref)) STRICT;
 CREATE TRIGGER ledger_no_update BEFORE UPDATE ON ledger_entries BEGIN SELECT RAISE(ABORT,'ledger is append-only'); END;
 CREATE TRIGGER ledger_no_delete BEFORE DELETE ON ledger_entries BEGIN SELECT RAISE(ABORT,'ledger is append-only'); END;
 CREATE TABLE gateways(id TEXT PRIMARY KEY, account_id TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
-  network TEXT NOT NULL, upstream_url TEXT NOT NULL, upstream_headers_json TEXT NOT NULL DEFAULT '{}', pay_to TEXT NOT NULL UNIQUE,
+  network TEXT NOT NULL, upstream_url TEXT NOT NULL, upstream_headers_json TEXT NOT NULL DEFAULT '{}', pay_to TEXT NOT NULL,
   tools_json TEXT NOT NULL DEFAULT '{}', free_tools_json TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL CHECK(status IN
   ('draft','approved','active','paused','deleted')), approved_by TEXT, last_error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;
+-- A payTo belongs to one live gateway; drafts do not reserve it (so a draft cannot block anyone).
+CREATE UNIQUE INDEX gateways_payto_live ON gateways(pay_to) WHERE status IN ('approved','active','paused');
 CREATE TABLE gateway_secrets(gateway_id TEXT NOT NULL, name TEXT NOT NULL, version INTEGER NOT NULL, dek_wrapped BLOB NOT NULL,
   iv BLOB NOT NULL, tag BLOB NOT NULL, ciphertext BLOB NOT NULL, fingerprint TEXT NOT NULL, set_at TEXT NOT NULL,
   PRIMARY KEY(gateway_id, name)) STRICT;
@@ -44,7 +49,8 @@ CREATE TABLE team_members(team_id TEXT NOT NULL, public_key TEXT NOT NULL, role 
   added_at TEXT NOT NULL, PRIMARY KEY(team_id, public_key)) STRICT;
 CREATE TABLE team_invites(code_sha256 TEXT PRIMARY KEY, team_id TEXT NOT NULL, label TEXT, expires_at TEXT NOT NULL, used_at TEXT) STRICT;
 CREATE TABLE team_agents(team_id TEXT NOT NULL, public_key TEXT NOT NULL, account_hash TEXT NOT NULL, label TEXT,
-  state TEXT NOT NULL CHECK(state IN ('active','revoked')), joined_at TEXT NOT NULL, last_seen_at TEXT, PRIMARY KEY(team_id, public_key)) STRICT;
+  state TEXT NOT NULL CHECK(state IN ('active','revoked')), joined_at TEXT NOT NULL, last_seen_at TEXT, revoked_at TEXT,
+  PRIMARY KEY(team_id, public_key)) STRICT;
 CREATE TABLE team_policies(team_id TEXT NOT NULL, version INTEGER NOT NULL, policy_json TEXT NOT NULL, signer_key TEXT NOT NULL,
   signature TEXT NOT NULL, expires_at TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(team_id, version)) STRICT;
 CREATE TABLE approvals(id TEXT PRIMARY KEY, team_id TEXT NOT NULL, agent_key TEXT NOT NULL, request_json TEXT NOT NULL,
@@ -56,8 +62,12 @@ CREATE TABLE grants(id TEXT PRIMARY KEY, approval_id TEXT NOT NULL UNIQUE, team_
 CREATE TABLE spend_reports(team_id TEXT NOT NULL, agent_key TEXT NOT NULL, nonce TEXT NOT NULL, payer TEXT NOT NULL, pay_to TEXT NOT NULL,
   asset TEXT NOT NULL, network TEXT NOT NULL, amount_raw TEXT NOT NULL, valid_before TEXT, tool TEXT, gateway_origin TEXT,
   payment_id TEXT, tx_hash TEXT, created_at TEXT NOT NULL, PRIMARY KEY(team_id, nonce)) STRICT;
+CREATE INDEX spend_reports_by_agent ON spend_reports(team_id, agent_key, created_at);
+CREATE INDEX spend_reports_by_age ON spend_reports(created_at);
+CREATE INDEX approvals_pending ON approvals(team_id, agent_key, status);
 CREATE TABLE audit_log(id INTEGER PRIMARY KEY, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT,
   detail_json TEXT) STRICT;
+CREATE INDEX audit_by_actor ON audit_log(actor, action, at);
 `;
 
 export const SCHEMA_VERSION = 1;

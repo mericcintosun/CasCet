@@ -47,6 +47,8 @@ export interface BackupManifest {
   createdAt: string;
   integrity: string;
   ledgerEntries: number;
+  /** The last ledger entry: a later backup must contain it unchanged (restore-check --previous). */
+  ledgerHead?: { seq: number; entryHash: string } | null;
   sealedTo: string | null;
   files: ManifestFile[];
 }
@@ -152,14 +154,24 @@ function receiptFiles(dataDir: string): string[] {
   return found.filter(name => name.endsWith(".jsonl") && SAFE_NAME.test(name)).sort();
 }
 
-function checkDbFile(path: string): { integrity: string; entries: number } {
+function checkDbFile(
+  path: string,
+  previousHead?: { seq: number; entryHash: string } | null,
+): { integrity: string; entries: number; head: { seq: number; entryHash: string } | null } {
   const db = openDb(path);
   try {
     const integrity = db.integrityCheck();
     const chain = createLedger(db, { graceDays: 7, suspendDays: 30 }).verifyChain();
     if (integrity !== "ok") throw new Error(`integrity check failed: ${integrity.slice(0, 300)}`);
-    if (!chain.ok) throw new Error(`ledger chain broken at seq ${chain.badSeq}`);
-    return { integrity, entries: chain.entries };
+    if (!chain.ok) throw new Error(`ledger chain broken at seq ${chain.badSeq}${chain.reason ? `: ${chain.reason}` : ""}`);
+    if (previousHead) {
+      // The chain is unkeyed: only an older copy of its head shows that it was not rewritten.
+      const row = db.sql.prepare("SELECT entry_hash FROM ledger_entries WHERE seq = ?").get(previousHead.seq) as { entry_hash: string } | undefined;
+      if (row?.entry_hash !== previousHead.entryHash) {
+        throw new Error(`the ledger was rewritten: entry ${previousHead.seq} of the previous backup is ${row ? "different" : "missing"} here`);
+      }
+    }
+    return { integrity, entries: chain.entries, head: chain.head ?? null };
   } finally {
     db.close();
     for (const extra of ["-wal", "-shm"]) rmSync(`${path}${extra}`, { force: true });
@@ -185,7 +197,7 @@ export async function createBackup(opts: { dataDir: string; out: string; recipie
   try {
     // The live chain first: never back up a broken ledger silently.
     const chain = createLedger(live, { graceDays: 7, suspendDays: 30 }).verifyChain();
-    if (!chain.ok) throw new Error(`ledger chain broken at seq ${chain.badSeq}; not backing up`);
+    if (!chain.ok) throw new Error(`ledger chain broken at seq ${chain.badSeq}${chain.reason ? ` (${chain.reason})` : ""}; not backing up`);
     await live.backupTo(join(opts.out, DB_FILE));
   } finally {
     live.close();
@@ -210,6 +222,7 @@ export async function createBackup(opts: { dataDir: string; out: string; recipie
     createdAt: (opts.now ?? new Date()).toISOString(),
     integrity: check.integrity,
     ledgerEntries: check.entries,
+    ledgerHead: check.head,
     sealedTo: recipient ? recipient.toString("hex") : null,
     files,
   };
@@ -242,7 +255,7 @@ export interface RestoreCheckResult {
  * `out` is not given), check every sha256, the database integrity and the
  * ledger chain.
  */
-export function restoreCheck(opts: { inDir: string; identityPath?: string; out?: string }): RestoreCheckResult {
+export function restoreCheck(opts: { inDir: string; identityPath?: string; out?: string; previousManifest?: string }): RestoreCheckResult {
   const present: string[] = [];
   walk(opts.inDir, opts.inDir, present);
   const sealed = present.some(name => name.endsWith(SEALED_SUFFIX));
@@ -270,7 +283,24 @@ export function restoreCheck(opts: { inDir: string; identityPath?: string; out?:
       mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
       writeFileSync(target, data, { mode: 0o600 });
     }
-    const check = checkDbFile(join(work, DB_FILE));
+    let previousHead: BackupManifest["ledgerHead"] = null;
+    if (opts.previousManifest) {
+      const raw = readFileSync(opts.previousManifest);
+      const text = opts.previousManifest.endsWith(SEALED_SUFFIX)
+        ? (() => {
+            if (!identity) throw new Error("--previous is sealed: pass --identity too");
+            return unseal(identity, raw, MANIFEST).toString("utf8");
+          })()
+        : raw.toString("utf8");
+      const previous = JSON.parse(text) as BackupManifest;
+      if (previous.format !== BACKUP_FORMAT) throw new Error("--previous is not a CasCet Cloud backup manifest");
+      previousHead = previous.ledgerHead ?? null;
+      if (previous.ledgerEntries > 0 && !previousHead) throw new Error("--previous has no ledgerHead (made by an older version)");
+    }
+    const check = checkDbFile(join(work, DB_FILE), previousHead);
+    if (manifest.ledgerHead !== undefined && JSON.stringify(manifest.ledgerHead) !== JSON.stringify(check.head)) {
+      throw new Error("the ledger head does not match the manifest");
+    }
     if (check.entries !== manifest.ledgerEntries) {
       throw new Error(`ledger has ${check.entries} entries, the manifest says ${manifest.ledgerEntries}`);
     }
@@ -283,13 +313,13 @@ export function restoreCheck(opts: { inDir: string; identityPath?: string; out?:
 // --- CLI entry ---
 
 export const BACKUP_USAGE = `cascet-cloud backup --out=<empty dir> (--data-dir=<dir> | --config=<path>) [--recipient=<x25519 public key hex>]
-cascet-cloud backup --restore-check --in=<dir> [--identity=<x25519 key file>] [--out=<empty dir>]
+cascet-cloud backup --restore-check --in=<dir> [--identity=<x25519 key file>] [--out=<empty dir>] [--previous=<older manifest.json[.sealed]>]
 cascet-cloud backup --keygen --identity=<new file>     (on the owner's machine; prints the public key)
 env: CASCET_CLOUD_BACKUP_RECIPIENT (same as --recipient), CASCET_CLOUD_CONFIG`;
 
 function flags(argv: string[]): Map<string, string | undefined> {
   const map = new Map<string, string | undefined>();
-  const known = new Set(["--out", "--in", "--data-dir", "--config", "--recipient", "--identity", "--restore-check", "--keygen"]);
+  const known = new Set(["--out", "--in", "--data-dir", "--config", "--recipient", "--identity", "--restore-check", "--keygen", "--previous"]);
   for (const arg of argv) {
     const eq = arg.indexOf("=");
     const name = eq === -1 ? arg : arg.slice(0, eq);
@@ -313,7 +343,7 @@ export async function runBackup(argv: string[], env: NodeJS.ProcessEnv = process
     return;
   }
   if (f.has("--restore-check")) {
-    const result = restoreCheck({ inDir: need("--in"), identityPath: f.get("--identity"), out: f.get("--out") });
+    const result = restoreCheck({ inDir: need("--in"), identityPath: f.get("--identity"), out: f.get("--out"), previousManifest: f.get("--previous") });
     print(
       `restore check ok: ${result.manifest.files.length} files, integrity ${result.integrity}, ledger ${result.ledgerEntries} entries (backup of ${result.manifest.createdAt})`,
     );

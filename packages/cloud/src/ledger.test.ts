@@ -9,6 +9,12 @@ import { createLedger, type Ledger } from "./ledger.js";
 import { fakeSettledReceipt, throwawayKey } from "./testing.js";
 
 const DAY = 86_400_000;
+
+/** verifyChain without the head (it changes with every entry). */
+function chainOk(ledger: Ledger): { ok: boolean; entries?: number } {
+  const r = ledger.verifyChain();
+  return r.ok ? { ok: true, entries: r.entries } : { ok: false };
+}
 const dirs: string[] = [];
 after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
 
@@ -125,7 +131,50 @@ describe("ledger", () => {
     ledger.recordRefund({ paymentId: small.paymentId, txHash: "bb".repeat(32), note: "test refund" });
     ledger.recordRefund({ paymentId: small.paymentId, txHash: "bb".repeat(32), note: "test refund" });
     assert.equal(ledger.creditBalanceNano(account), 49_999_000n);
-    assert.deepEqual(ledger.verifyChain(), { ok: true, entries: 6 });
+    assert.deepEqual(chainOk(ledger), { ok: true, entries: 6 });
+    db.close();
+  });
+
+  it("refund ends the subscription and shifts the queued period", () => {
+    let t = new Date("2027-04-01T00:00:00Z");
+    const { db, ledger } = fresh(() => t);
+    const payer = `00${"ab".repeat(32)}`;
+    const first = ledger.recordPayment({ receipt: fakeSettledReceipt({ payer }), sku: "team_month" });
+    const second = ledger.recordPayment({ receipt: fakeSettledReceipt({ payer }), sku: "team_month" });
+    const id = first.accountId;
+    assert.equal(ledger.entitlementState(id, "team").endsAt, "2027-05-31T00:00:00.000Z");
+    // Ten days in, the first month is refunded: it ends now, the queued one moves up by the 20 unused days.
+    t = new Date("2027-04-11T00:00:00Z");
+    ledger.recordRefund({ paymentId: first.paymentId, txHash: "cd".repeat(32), note: "refund" });
+    const rows = db.sql.prepare("SELECT ref, starts_at, ends_at FROM entitlements ORDER BY id").all() as Array<{ ref: string; starts_at: string; ends_at: string }>;
+    assert.deepEqual(
+      rows.map(r => [r.ref, r.starts_at, r.ends_at]),
+      [
+        [first.paymentId, "2027-04-01T00:00:00.000Z", "2027-04-11T00:00:00.000Z"],
+        [second.paymentId, "2027-04-11T00:00:00.000Z", "2027-05-11T00:00:00.000Z"],
+      ],
+    );
+    assert.deepEqual(ledger.entitlementState(id, "team"), { state: "active", endsAt: "2027-05-11T00:00:00.000Z", source: "paid" });
+    // Refunding the queued month too: nothing is left, and the plan is in grace from now.
+    ledger.recordRefund({ paymentId: second.paymentId, txHash: "ce".repeat(32), note: "refund" });
+    assert.equal(ledger.entitlementState(id, "team").state, "grace");
+    assert.equal(chainOk(ledger).ok, true);
+    db.close();
+  });
+
+  it("a pilot grant moves an overlapping paid period to after the pilot, keeping its unused days", () => {
+    let t = new Date("2027-01-05T00:00:00Z");
+    const { db, ledger } = fresh(() => t);
+    const payer = `00${"ac".repeat(32)}`;
+    const paid = ledger.recordPayment({ receipt: fakeSettledReceipt({ payer }), sku: "hosted_gateway_month" });
+    t = new Date("2027-01-15T00:00:00Z");
+    ledger.grantPeriod({ accountId: paid.accountId, product: "hosted_gateway", source: "pilot", until: "2027-03-31T00:00:00Z", ref: "admin:pilot-x" });
+    const row = db.sql.prepare("SELECT starts_at, ends_at FROM entitlements WHERE ref = ?").get(paid.paymentId) as { starts_at: string; ends_at: string };
+    // 20 of the 30 paid days were unused: they start when the pilot ends.
+    assert.deepEqual([row.starts_at, row.ends_at], ["2027-03-31T00:00:00.000Z", "2027-04-20T00:00:00.000Z"]);
+    assert.equal(ledger.entitlementState(paid.accountId, "hosted_gateway").state, "pilot");
+    assert.equal(ledger.entitlementState(paid.accountId, "hosted_gateway", new Date("2027-04-10T00:00:00Z")).state, "active");
+    assert.equal(chainOk(ledger).ok, true);
     db.close();
   });
 
@@ -173,7 +222,7 @@ describe("ledger", () => {
   it("verifyChain detects tampering", () => {
     const { db, ledger, path } = fresh();
     for (let i = 0; i < 3; i++) ledger.recordPayment({ receipt: fakeSettledReceipt(), sku: "credit_small" });
-    assert.deepEqual(ledger.verifyChain(), { ok: true, entries: 6 });
+    assert.deepEqual(chainOk(ledger), { ok: true, entries: 6 });
     db.close();
     const copy = join(path, "..", "tampered.db");
     copyFileSync(path, copy);
@@ -184,5 +233,16 @@ describe("ledger", () => {
     const tampered = openDb(copy);
     assert.deepEqual(createLedger(tampered, { graceDays: 7, suspendDays: 30 }).verifyChain(), { ok: false, badSeq: 4 });
     tampered.close();
+  });
+
+  it("verifyChain detects an entitlement changed outside the ledger", () => {
+    const { db, ledger } = fresh();
+    ledger.recordPayment({ receipt: fakeSettledReceipt(), sku: "hosted_gateway_month" });
+    assert.equal(chainOk(ledger).ok, true);
+    db.sql.prepare("UPDATE entitlements SET ends_at = '2099-01-01T00:00:00.000Z'").run();
+    const result = ledger.verifyChain();
+    assert.equal(result.ok, false);
+    assert.match(result.ok ? "" : String(result.reason), /changed outside the ledger/);
+    db.close();
   });
 });

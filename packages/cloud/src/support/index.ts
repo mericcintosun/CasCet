@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Request } from "express";
 import { normalizePublicKey } from "../auth.js";
-import type { Product } from "../catalog.js";
+import { CATALOG, isSku, type Product } from "../catalog.js";
 import { CloudHttpError, type CloudContext, type CloudModule } from "../context.js";
 import { nanoToUsd } from "../money.js";
 import { IntakeError, parseIntake, refuseSecrets } from "./intake.js";
@@ -228,7 +228,16 @@ export function supportRoutes(ctx: CloudContext): Router {
       ctx.audit(actor(req), "admin.refund", paymentId, { txHash, note, order: linked?.id ?? null });
       return linked?.id;
     });
-    res.json({ paymentId, txHash, refunded: true, order: order ?? null });
+    // A refunded subscription ends now; show where the account stands after it.
+    const paid = sql.prepare("SELECT account_id, sku FROM payments WHERE payment_id = ?").get(paymentId) as { account_id: string; sku: string };
+    const product = isSku(paid.sku) ? CATALOG[paid.sku].product : undefined;
+    res.json({
+      paymentId,
+      txHash,
+      refunded: true,
+      order: order ?? null,
+      ...(product ? { product, entitlement: ctx.ledger.entitlementState(paid.account_id, product, ctx.now()) } : {}),
+    });
   });
 
   router.get("/v1/admin/accounts", admin, (_req, res) => {

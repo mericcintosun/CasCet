@@ -41,7 +41,8 @@ export interface Ledger {
   /** false if this receipt was already charged. */
   chargeUsageFee(i: { accountId: string; receiptId: string; feeNano: bigint; refTxHash?: string }): boolean;
   recordRefund(i: { paymentId: string; txHash: string; note: string }): void;
-  verifyChain(): { ok: true; entries: number } | { ok: false; badSeq: number };
+  /** The hash chain, and every entitlements row against its latest chained 'entitlement' entry. */
+  verifyChain(): { ok: true; entries: number; head?: { seq: number; entryHash: string } } | { ok: false; badSeq: number; reason?: string };
 }
 
 export interface LedgerOptions {
@@ -53,7 +54,22 @@ export interface LedgerOptions {
 export const GENESIS_HASH = "0".repeat(64);
 const DAY_MS = 86_400_000;
 
-type EntryKind = "payment" | "credit_topup" | "usage_fee" | "refund" | "adjustment";
+type EntryKind = "payment" | "credit_topup" | "usage_fee" | "refund" | "adjustment" | "entitlement";
+
+interface EntitlementRow {
+  id: number;
+  account_id: string;
+  product: Product;
+  source: string;
+  starts_at: string;
+  ends_at: string;
+  ref: string;
+}
+
+/** The chained facts of an entitlement period (the note of an 'entitlement' entry). */
+function entitlementNote(row: Pick<EntitlementRow, "ref" | "product" | "source" | "starts_at" | "ends_at">): string {
+  return canonicalJson({ ref: row.ref, product: row.product, source: row.source, startsAt: row.starts_at, endsAt: row.ends_at });
+}
 
 interface EntryInput {
   account_id: string | null;
@@ -169,6 +185,40 @@ export function createLedger(db: CloudDb, opts: LedgerOptions): Ledger {
     return id;
   }
 
+  /**
+   * Every write to `entitlements` goes through these two, inside the caller's
+   * transaction, and appends an 'entitlement' entry with the new period, so an
+   * UPDATE made outside this code shows up in verifyChain.
+   */
+  function chainEntitlement(row: EntitlementRow): void {
+    append({ account_id: row.account_id, kind: "entitlement", ref: `${row.ref}#${newId("e")}`, note: entitlementNote(row) });
+  }
+
+  function insertEntitlement(i: { accountId: string; product: Product; source: string; startsAt: string; endsAt: string; ref: string }): boolean {
+    return db.tx(() => {
+      const out = sql
+        .prepare(
+          "INSERT INTO entitlements(account_id, product, source, starts_at, ends_at, ref, created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(ref) DO NOTHING",
+        )
+        .run(i.accountId, i.product, i.source, i.startsAt, i.endsAt, i.ref, now().toISOString());
+      if (Number(out.changes) !== 1) return false;
+      chainEntitlement(sql.prepare("SELECT * FROM entitlements WHERE ref = ?").get(i.ref) as unknown as EntitlementRow);
+      return true;
+    });
+  }
+
+  function setPeriod(id: number, startsMs: number, endsMs: number): void {
+    sql.prepare("UPDATE entitlements SET starts_at = ?, ends_at = ? WHERE id = ?").run(new Date(startsMs).toISOString(), new Date(endsMs).toISOString(), id);
+    chainEntitlement(sql.prepare("SELECT * FROM entitlements WHERE id = ?").get(id) as unknown as EntitlementRow);
+  }
+
+  /** Paid periods of an account and product that have not ended, in order. */
+  function openPaidRows(accountId: string, product: Product, afterIso: string): EntitlementRow[] {
+    return sql
+      .prepare("SELECT * FROM entitlements WHERE account_id = ? AND product = ? AND source = 'paid' AND ends_at > ? ORDER BY starts_at, id")
+      .all(accountId, product, afterIso) as unknown as EntitlementRow[];
+  }
+
   function currentEnd(accountId: string, product: Product): string | undefined {
     const row = sql.prepare("SELECT MAX(ends_at) AS end FROM entitlements WHERE account_id = ? AND product = ?").get(accountId, product) as
       | { end: string | null }
@@ -260,9 +310,7 @@ export function createLedger(db: CloudDb, opts: LedgerOptions): Ledger {
           const startMs = Math.max(at.getTime(), end ? Date.parse(end) : 0);
           const startsAt = new Date(startMs).toISOString();
           const endsAt = new Date(startMs + entry.days * DAY_MS).toISOString();
-          sql
-            .prepare("INSERT INTO entitlements(account_id, product, source, starts_at, ends_at, ref, created_at) VALUES (?,?,?,?,?,?,?)")
-            .run(accountId, entry.product, "paid", startsAt, endsAt, receipt.id, at.toISOString());
+          insertEntitlement({ accountId, product: entry.product, source: "paid", startsAt, endsAt, ref: receipt.id });
         }
         if (entry.orderHours !== undefined) {
           sql
@@ -301,12 +349,26 @@ export function createLedger(db: CloudDb, opts: LedgerOptions): Ledger {
 
     grantPeriod({ accountId, product, source, until, ref }) {
       if (!Number.isFinite(Date.parse(until))) throw new Error("until must be an ISO date");
-      const at = now().toISOString();
-      sql
-        .prepare(
-          "INSERT INTO entitlements(account_id, product, source, starts_at, ends_at, ref, created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(ref) DO NOTHING",
-        )
-        .run(accountId, product, source, at, new Date(Date.parse(until)).toISOString(), ref, at);
+      const at = now();
+      const untilMs = Date.parse(until);
+      db.tx(() => {
+        const created = insertEntitlement({ accountId, product, source, startsAt: at.toISOString(), endsAt: new Date(untilMs).toISOString(), ref });
+        if (!created || source !== "pilot") return;
+        // The pilot is free: a paid period it overlaps moves to after the pilot, keeping
+        // the days not used yet, so nobody pays for pilot days.
+        let cursor = untilMs;
+        for (const row of openPaidRows(accountId, product, at.toISOString())) {
+          const startMs = Date.parse(row.starts_at);
+          const endMs = Date.parse(row.ends_at);
+          if (startMs >= cursor) {
+            cursor = Math.max(cursor, endMs);
+            continue;
+          }
+          const remaining = endMs - Math.max(startMs, at.getTime());
+          setPeriod(row.id, cursor, cursor + remaining);
+          cursor += remaining;
+        }
+      });
     },
 
     entitlementState(accountId, product, at = now()) {
@@ -363,6 +425,27 @@ export function createLedger(db: CloudDb, opts: LedgerOptions): Ledger {
         const credit = sql.prepare("SELECT credit_delta_nano FROM ledger_entries WHERE kind = 'credit_topup' AND ref = ?").get(paymentId) as
           | { credit_delta_nano: number | bigint }
           | undefined;
+        // A refunded subscription ends now (or never starts), and the periods queued after it move up.
+        const ent = sql.prepare("SELECT * FROM entitlements WHERE ref = ?").get(paymentId) as unknown as EntitlementRow | undefined;
+        if (ent) {
+          const nowMs = now().getTime();
+          const startMs = Date.parse(ent.starts_at);
+          const endMs = Date.parse(ent.ends_at);
+          let removed = 0;
+          if (startMs >= nowMs) {
+            removed = endMs - startMs;
+            setPeriod(ent.id, startMs, startMs);
+          } else if (endMs > nowMs) {
+            removed = endMs - nowMs;
+            setPeriod(ent.id, startMs, nowMs);
+          }
+          if (removed > 0) {
+            const later = (openPaidRows(ent.account_id, ent.product, new Date(nowMs).toISOString()) as EntitlementRow[]).filter(
+              r => r.id !== ent.id && Date.parse(r.starts_at) >= endMs,
+            );
+            for (const r of later) setPeriod(r.id, Date.parse(r.starts_at) - removed, Date.parse(r.ends_at) - removed);
+          }
+        }
         append({
           account_id: payment.account_id,
           kind: "refund",
@@ -385,13 +468,33 @@ export function createLedger(db: CloudDb, opts: LedgerOptions): Ledger {
       stmt.setReadBigInts(true);
       let prev = GENESIS_HASH;
       let count = 0;
+      let lastSeq = 0;
+      /** entitlement ref → its latest chained period (account + note). */
+      const chained = new Map<string, string>();
       for (const row of stmt.iterate() as Iterable<Record<string, unknown>>) {
         const seq = Number(row.seq);
         if (row.prev_hash !== prev || entryHash(prev, row) !== row.entry_hash) return { ok: false, badSeq: seq };
         prev = String(row.entry_hash);
+        lastSeq = seq;
         count++;
+        if (row.kind === "entitlement") {
+          try {
+            const note = JSON.parse(String(row.note)) as { ref?: unknown };
+            chained.set(String(note.ref), `${String(row.account_id)}|${String(row.note)}`);
+          } catch {
+            return { ok: false, badSeq: seq, reason: "unreadable entitlement entry" };
+          }
+        }
       }
-      return { ok: true, entries: count };
+      const rows = sql.prepare("SELECT * FROM entitlements ORDER BY id").all() as unknown as EntitlementRow[];
+      for (const row of rows) {
+        if (chained.get(row.ref) !== `${row.account_id}|${entitlementNote(row)}`) {
+          return { ok: false, badSeq: 0, reason: `entitlement ${row.ref} does not match its ledger entry (changed outside the ledger)` };
+        }
+        chained.delete(row.ref);
+      }
+      if (chained.size > 0) return { ok: false, badSeq: 0, reason: `entitlement ${[...chained.keys()][0]} is in the ledger but missing from entitlements` };
+      return { ok: true, entries: count, ...(count > 0 ? { head: { seq: lastSeq, entryHash: prev } } : {}) };
     },
   };
   return ledger;
