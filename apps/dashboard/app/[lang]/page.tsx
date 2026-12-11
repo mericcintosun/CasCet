@@ -1,10 +1,21 @@
 import type { Metadata } from "next";
+import { HomeIntro } from "@/components/pages/home/intro";
+import { Closing, ForSellers, HomeFaqSection, HowItWorks, Limits, TryIt } from "@/components/pages/home/sections";
+import { getGatewayPrices } from "@/lib/gateway-prices";
+import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways";
+import { homeView } from "@/lib/home-view";
 import { readLang } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { pageMetadata } from "@/lib/i18n/metadata";
 
-/** Home ("/" and "/tr"). Placeholder of the bilingual shell: the home page builder replaces the body. */
+/**
+ * Home ("/" and "/tr"): the old cinematic intro with beat 1 as the hero, then five sections and the closing
+ * band, all from lib/home-view.ts in the page's language. Live data: the public test gateway's prices, read
+ * here on the server (rebuilt every `revalidate` seconds, the same as PRICES_REVALIDATE_SECONDS; null when the
+ * gateway cannot be read), and its state, which the price card's badge asks /api/status for in the browser.
+ */
 export const dynamicParams = false;
+export const revalidate = 120;
 
 type PageParams = { params: Promise<{ lang: string }> };
 
@@ -15,11 +26,17 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
 }
 
 export default async function HomePage({ params }: PageParams) {
-  const d = getDictionary(await readLang(params));
+  const lang = await readLang(params);
+  const view = homeView(lang, await getGatewayPrices(PUBLIC_TEST_GATEWAY));
   return (
-    <section className="mx-auto max-w-6xl px-6 py-24">
-      <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">{d.common.facts.statusLine}</p>
-      <h1 className="mt-3 max-w-3xl text-balance text-4xl font-semibold tracking-tight sm:text-5xl">{d.home.heading}</h1>
-    </section>
+    <>
+      <HomeIntro view={view} />
+      <HowItWorks view={view} />
+      <Limits view={view} />
+      <TryIt view={view} />
+      <ForSellers view={view} />
+      <HomeFaqSection view={view} />
+      <Closing view={view} />
+    </>
   );
 }
