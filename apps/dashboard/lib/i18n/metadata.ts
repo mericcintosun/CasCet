@@ -4,8 +4,14 @@ import { LANGS, OG_LOCALE, type Lang } from "./config";
 import { getDictionary } from "./dictionaries";
 import { languageAlternates, localizedHref } from "./paths";
 
-/** The share image of every page and language (public/og.png). */
-export const SHARE_IMAGE = { url: "/og.png", width: 1200, height: 630 } as const;
+/**
+ * The share image of each language, used by every page of that language: the hero headline over the brand's
+ * branches render. public/og.png and public/og-tr.png, rendered by scripts/render-og.mjs.
+ */
+export const SHARE_IMAGES: Record<Lang, { url: string; width: number; height: number }> = {
+  en: { url: "/og.png", width: 1200, height: 630 },
+  tr: { url: "/og-tr.png", width: 1200, height: 630 },
+};
 
 /**
  * Site-wide metadata of one language, for app/[lang]/layout.tsx. No canonical here (L93: inherited by every
@@ -47,7 +53,7 @@ export function rootMetadata(lang: Lang): Metadata {
       locale: OG_LOCALE[lang],
       title: t.title,
       description: t.shareDescription,
-      images: [{ ...SHARE_IMAGE, alt: t.shareImageAlt }],
+      images: [{ ...SHARE_IMAGES[lang], alt: t.shareImageAlt }],
     },
     twitter: {
       card: "summary_large_image",
@@ -55,7 +61,7 @@ export function rootMetadata(lang: Lang): Metadata {
       creator: X_HANDLE,
       title: t.title,
       description: t.shareDescription,
-      images: [{ url: SHARE_IMAGE.url, alt: t.shareImageAlt }],
+      images: [{ url: SHARE_IMAGES[lang].url, alt: t.shareImageAlt }],
     },
   };
 }
@@ -99,7 +105,7 @@ export function pageMetadata({
       alternateLocale: LANGS.filter((other) => other !== lang).map((other) => OG_LOCALE[other]),
       title: shareTitle,
       description,
-      images: [{ ...SHARE_IMAGE, alt }],
+      images: [{ ...SHARE_IMAGES[lang], alt }],
     },
     twitter: {
       card: "summary_large_image",
@@ -107,7 +113,7 @@ export function pageMetadata({
       creator: X_HANDLE,
       title: shareTitle,
       description,
-      images: [{ url: SHARE_IMAGE.url, alt }],
+      images: [{ url: SHARE_IMAGES[lang].url, alt }],
     },
   };
 }

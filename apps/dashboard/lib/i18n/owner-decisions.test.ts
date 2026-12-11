@@ -15,12 +15,10 @@ const FORBIDDEN: readonly RegExp[] = [/\b2027\b/, /cascet_xyz/i];
 
 /**
  * Files the other v5 branches clean up (the addendum gives each page's files to its builder), keyed by path, with
- * the branch that cleans each one. A ratchet: an entry must still need its fix, so once a branch is merged this test
- * names the entries to delete, and the list can only shrink until it is empty.
+ * the branch that cleans each one. Delete an entry once its branch is merged (the list only shrinks; it is not
+ * enforced, so a merge order never breaks the gate).
  */
 const PENDING: Readonly<Record<string, string>> = {
-  "lib/i18n/en/home.ts": "feat/site-v5-home",
-  "lib/i18n/tr/home.ts": "feat/site-v5-home",
   "lib/i18n/en/connect.ts": "feat/site-v5-connect",
   "lib/i18n/tr/connect.ts": "feat/site-v5-connect",
   "lib/i18n/en/tools.ts": "feat/site-v5-tools",
@@ -49,12 +47,4 @@ test("no dictionary, lib module, component, route or share-image script names a 
   assert.ok(scanned.some(([path]) => path === "lib/i18n/en/common.ts"), "the scan reaches the dictionaries");
   const offenders = scanned.filter(([path, found]) => found.length > 0 && !(path in PENDING)).map(([path, found]) => `${path}: ${found.join(", ")}`);
   assert.deepEqual(offenders, []);
-});
-
-test("every PENDING entry still waits for its branch: delete the entries this test names", () => {
-  const found = new Map(scanned);
-  const clean = Object.entries(PENDING)
-    .filter(([path]) => (found.get(path) ?? []).length === 0)
-    .map(([path, branch]) => `${path} (${branch} is merged: delete this entry)`);
-  assert.deepEqual(clean, []);
 });

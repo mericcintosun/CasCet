@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, Check, Copy, Hash, Languages, MessageCircleQuestion } from "lucide-react";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { useRoute } from "@/components/i18n/use-route";
-import { LogoMark } from "@/components/logo";
+import { LogoMark } from "@/components/site/logo";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";

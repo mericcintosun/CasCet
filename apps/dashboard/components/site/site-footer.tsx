@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LanguageSwitch } from "@/components/i18n/language-switch";
 import { rich } from "@/components/i18n/rich";
 import { ExternalLink, SmartLink } from "@/components/links";
-import { Logo } from "@/components/logo";
+import { Logo } from "@/components/site/logo";
 import { CLI_VERSION } from "@/lib/connect-config";
 import type { Lang } from "@/lib/i18n/config";
 import type { CommonDictionary } from "@/lib/i18n/en/common";

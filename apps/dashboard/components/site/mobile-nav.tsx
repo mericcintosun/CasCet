@@ -8,7 +8,7 @@ import { useI18n } from "@/components/i18n/i18n-provider";
 import { LanguageSwitch } from "@/components/i18n/language-switch";
 import { useRoute } from "@/components/i18n/use-route";
 import { ExternalLink } from "@/components/links";
-import { Logo } from "@/components/logo";
+import { Logo } from "@/components/site/logo";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { CommonDictionary } from "@/lib/i18n/en/common";

@@ -6,7 +6,7 @@ import { useMotionValueEvent, useScroll } from "motion/react";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { LanguageSwitch } from "@/components/i18n/language-switch";
 import { ExternalLink } from "@/components/links";
-import { Logo } from "@/components/logo";
+import { Logo } from "@/components/site/logo";
 import { Button } from "@/components/ui/button";
 import type { CommonDictionary } from "@/lib/i18n/en/common";
 import { localizedHref } from "@/lib/i18n/paths";

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Github } from "lucide-react";
 import { Reveal } from "@/components/landing/reveal";
-import { LogoMark } from "@/components/logo";
+import { LogoMark } from "@/components/site/logo";
 import { XIcon } from "@/components/site/social-icons";
 import { GITHUB_URL, X_URL } from "@/lib/site";
 

@@ -6,7 +6,7 @@ import * as m from "motion/react-m";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { useRoute } from "@/components/i18n/use-route";
 import { ExternalLink } from "@/components/links";
-import { LogoMark } from "@/components/logo";
+import { LogoMark } from "@/components/site/logo";
 import {
   NavigationMenu,
   NavigationMenuContent,
