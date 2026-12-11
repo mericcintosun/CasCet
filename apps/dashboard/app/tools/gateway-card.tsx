@@ -72,17 +72,23 @@ function LiveChecksPanel({ gateway }: { gateway: Gateway }) {
           <h4 className="mt-6 text-sm font-semibold text-foreground">{TOOLS_COPY.checkYourself}</h4>
           <p className="mt-1 text-sm">{TOOLS_COPY.checkYourselfLead}</p>
           <div className="mt-3 space-y-4">
-            {checkCommands(gateway).map((command) => (
-              <div key={command.code} className="min-w-0">
-                <p className="mb-1.5 text-sm">{command.what}</p>
-                <div className="flex items-start gap-2">
-                  <pre className="min-w-0 flex-1 whitespace-pre-wrap rounded-md border bg-muted/40 p-3 font-mono text-xs leading-relaxed text-foreground [overflow-wrap:anywhere]">
-                    <code>{command.code}</code>
-                  </pre>
-                  <CopyButton text={command.code} className="shrink-0" />
+            {checkCommands(gateway).map((command, i) => {
+              // The copy buttons all say "Copy to clipboard"; the group's name says which command each one copies.
+              const whatId = `${gateway.id}-command-${i + 1}`;
+              return (
+                <div key={command.code} role="group" aria-labelledby={whatId} className="min-w-0">
+                  <p id={whatId} className="mb-1.5 text-sm">
+                    {command.what}
+                  </p>
+                  <div className="flex items-start gap-2">
+                    <pre className="min-w-0 flex-1 whitespace-pre-wrap rounded-md border bg-muted/40 p-3 font-mono text-xs leading-relaxed text-foreground [overflow-wrap:anywhere]">
+                      <code>{command.code}</code>
+                    </pre>
+                    <CopyButton text={command.code} className="shrink-0" />
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </AccordionContent>
       </AccordionItem>
