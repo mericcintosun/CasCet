@@ -212,7 +212,8 @@ export default async function SellPage() {
             {FAQ.map((item) => (
               <AccordionItem key={item.id} value={item.id}>
                 <AccordionTrigger>{item.question}</AccordionTrigger>
-                <AccordionContent>
+                {/* forceMount: every answer is in the server HTML, hidden until its item opens. */}
+                <AccordionContent forceMount>
                   <RichTextView text={item.answer} />
                 </AccordionContent>
               </AccordionItem>

@@ -37,7 +37,8 @@ export function FaqAccordion({ items, className }: { items: readonly FaqAccordio
       {items.map((item) => (
         <AccordionItem key={item.id} id={item.id} value={item.id}>
           <AccordionTrigger>{item.question}</AccordionTrigger>
-          <AccordionContent>{item.answer}</AccordionContent>
+          {/* forceMount: every answer is in the server HTML, hidden until its item opens. */}
+          <AccordionContent forceMount>{item.answer}</AccordionContent>
         </AccordionItem>
       ))}
     </Accordion>

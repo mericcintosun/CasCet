@@ -112,6 +112,11 @@ test("the 'Check it yourself' commands list the prices and call a paid tool the 
   );
   assert.ok(DISCOVERY.items.some((item) => item.resource === "https://cascet.mericcintosun.com/tools/get_cspr_market_data"));
   assert.deepEqual(checkCommands({ ...PUBLIC_TEST_GATEWAY, tools: [] }).length, 1);
+  // Each copy button says which command it copies.
+  assert.deepEqual(
+    commands.map((c) => c.label),
+    ["the price list command", "the unpaid call command"],
+  );
 });
 
 test("the notes under the live checks give the real timings", () => {

@@ -57,16 +57,73 @@ function facilitatorHowto(payTo: string | null, assetHash: string | null): strin
   return `${env.join(" ")} pnpm --filter @cascet/e2e facilitator`;
 }
 
-function Field({ id, label, hint, children }: { id: string; label: string; hint?: React.ReactNode; children: React.ReactNode }) {
+/** Props a Field hands to its control: the error and hint it describes, and whether it is invalid. */
+interface FieldA11y {
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
+}
+
+/**
+ * A labelled control with its error (when there is one) and its hint under it,
+ * both tied to the control with aria-describedby, as on /connect.
+ */
+function Field({
+  id,
+  label,
+  hint,
+  error,
+  children,
+}: {
+  id: string;
+  label: string;
+  hint?: React.ReactNode;
+  error?: string | null;
+  children: (a: FieldA11y) => React.ReactNode;
+}) {
+  const described = [error ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean).join(" ");
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id} className="text-xs text-muted-foreground">
         {label}
       </Label>
-      {children}
-      {hint && <p className="text-[11px] leading-snug text-muted-foreground">{hint}</p>}
+      {children({ "aria-describedby": described || undefined, "aria-invalid": error ? true : undefined })}
+      {error && (
+        <p id={`${id}-error`} className="text-[11px] leading-snug text-destructive">
+          {error}
+        </p>
+      )}
+      {hint && (
+        <p id={`${id}-hint`} className="text-[11px] leading-snug text-muted-foreground">
+          {hint}
+        </p>
+      )}
     </div>
   );
+}
+
+/** The form field an issue of the config belongs to, by its config path; null when no single field holds it. */
+function fieldOfPath(path: string): string | null {
+  const fields: Record<string, string> = {
+    name: "srv-name",
+    "upstream.command": "srv-cmd",
+    "upstream.url": "srv-url",
+    port: "port",
+    publicUrl: "public-url",
+    payTo: "pay-to",
+    "asset.packageHash": "asset-hash",
+    "asset.name": "asset-name",
+    "asset.symbol": "asset-symbol",
+    "asset.decimals": "asset-decimals",
+    "asset.tokensPerUsd": "rate",
+    "facilitator.url": "fac-url",
+    "facilitator.apiKey": "fac-key",
+    "pricing.default": "default-price",
+    "pricing.default.price": "default-price",
+  };
+  if (Object.hasOwn(fields, path)) return fields[path]!;
+  if (path.startsWith("upstream.args")) return "srv-args";
+  if (path.startsWith("pricing.freeTools")) return "free-tools";
+  return null;
 }
 
 /** Card titles are headings, one level below the accordion item that holds the form on /sell (an h3). */
@@ -141,6 +198,14 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
     return out;
   }, [payToIssue, asset, tokensPerUsd, s.tokensPerUsd, s.port, publicUrl, s.assetDecimals, s.tools, freeTools, config]);
 
+  // Each field shows its own issue under it; the list beside the config names every issue.
+  const errorFor = (fieldId: string): string | null => issues.find((iss) => fieldOfPath(iss.path) === fieldId)?.message ?? null;
+  // The issue of one tool row: its name listed twice, or a price the gateway cannot read.
+  const toolIssueOf = (name: string) => {
+    const n = name.trim();
+    return n ? (issues.find((iss) => iss.path === `pricing.tools.${n}` || iss.path.startsWith(`pricing.tools.${n}.`)) ?? null) : null;
+  };
+
   /** Per-call price in token units for each tool, when the price, the rate and the asset are valid. */
   const priceOf = React.useCallback(
     (price: string): bigint | null => {
@@ -202,8 +267,8 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
             <CardDescription>The MCP server you want to monetize. Its code stays unchanged.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Field id="srv-name" label="Name">
-              <Input id="srv-name" value={s.name} onChange={(e) => set("name", e.target.value)} placeholder="my-paid-mcp" />
+            <Field id="srv-name" label="Name" error={errorFor("srv-name")}>
+              {(a) => <Input id="srv-name" value={s.name} onChange={(e) => set("name", e.target.value)} placeholder="my-paid-mcp" {...a} />}
             </Field>
             <Tabs value={s.upstreamKind} onValueChange={(v) => set("upstreamKind", v as SetupForm["upstreamKind"])}>
               <TabsList aria-label="How the gateway reaches your MCP server">
@@ -212,17 +277,19 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
               </TabsList>
               <TabsContent value="stdio">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field id="srv-cmd" label="Command">
-                    <Input id="srv-cmd" value={s.command} onChange={(e) => set("command", e.target.value)} placeholder="node" />
+                  <Field id="srv-cmd" label="Command" error={errorFor("srv-cmd")}>
+                    {(a) => <Input id="srv-cmd" value={s.command} onChange={(e) => set("command", e.target.value)} placeholder="node" {...a} />}
                   </Field>
-                  <Field id="srv-args" label="Args" hint="space-separated">
-                    <Input id="srv-args" value={s.args} onChange={(e) => set("args", e.target.value)} placeholder="./server.js" />
+                  <Field id="srv-args" label="Args" hint="space-separated" error={errorFor("srv-args")}>
+                    {(a) => <Input id="srv-args" value={s.args} onChange={(e) => set("args", e.target.value)} placeholder="./server.js" {...a} />}
                   </Field>
                 </div>
               </TabsContent>
               <TabsContent value="http">
-                <Field id="srv-url" label="Upstream URL">
-                  <Input id="srv-url" value={s.url} onChange={(e) => set("url", e.target.value)} placeholder="http://localhost:8000/mcp" />
+                <Field id="srv-url" label="Upstream URL" error={errorFor("srv-url")}>
+                  {(a) => (
+                    <Input id="srv-url" value={s.url} onChange={(e) => set("url", e.target.value)} placeholder="http://localhost:8000/mcp" {...a} />
+                  )}
                 </Field>
               </TabsContent>
             </Tabs>
@@ -236,8 +303,8 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-[8rem_minmax(0,1fr)]">
-              <Field id="port" label="Gateway port">
-                <Input id="port" value={s.port} onChange={(e) => set("port", e.target.value)} inputMode="numeric" />
+              <Field id="port" label="Gateway port" error={errorFor("port")}>
+                {(a) => <Input id="port" value={s.port} onChange={(e) => set("port", e.target.value)} inputMode="numeric" {...a} />}
               </Field>
               <Field
                 id="public-url"
@@ -248,18 +315,21 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
                     run yours behind an HTTPS reverse proxy. It is written as <code>publicUrl</code> and used for the buyer link.
                   </>
                 }
+                error={errorFor("public-url")}
               >
-                <Input
-                  id="public-url"
-                  value={s.publicUrl}
-                  onChange={(e) => set("publicUrl", e.target.value)}
-                  placeholder="https://mcp.example.com"
-                  aria-invalid={!publicUrl.ok && !publicUrl.empty}
-                  inputMode="url"
-                  spellCheck={false}
-                  autoComplete="off"
-                  className="font-mono text-xs"
-                />
+                {(a) => (
+                  <Input
+                    id="public-url"
+                    value={s.publicUrl}
+                    onChange={(e) => set("publicUrl", e.target.value)}
+                    placeholder="https://mcp.example.com"
+                    inputMode="url"
+                    spellCheck={false}
+                    autoComplete="off"
+                    className="font-mono text-xs"
+                    {...a}
+                  />
+                )}
               </Field>
             </div>
           </CardContent>
@@ -282,17 +352,22 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
                   receive x402 payments yet.
                 </>
               }
+              // Empty at first, so its issue waits for input (the list names it); a public key's conversion has its own status box.
+              error={payee.kind === "public-key" || !s.payTo.trim() ? null : errorFor("pay-to")}
             >
-              <Input
-                id="pay-to"
-                value={s.payTo}
-                onChange={(e) => set("payTo", e.target.value)}
-                placeholder="00… account hash, or a 01… / 02… public key"
-                aria-invalid={payee.kind === "invalid" || payee.kind === "package" || Boolean(conversionFailure)}
-                spellCheck={false}
-                autoComplete="off"
-                className="font-mono text-xs"
-              />
+              {(a) => (
+                <Input
+                  id="pay-to"
+                  value={s.payTo}
+                  onChange={(e) => set("payTo", e.target.value)}
+                  placeholder="00… account hash, or a 01… / 02… public key"
+                  spellCheck={false}
+                  autoComplete="off"
+                  className="font-mono text-xs"
+                  {...a}
+                  aria-invalid={a["aria-invalid"] || Boolean(conversionFailure) || undefined}
+                />
+              )}
             </Field>
             {payee.kind === "public-key" && (
               <Alert variant={conversionFailure ? "destructive" : "default"} role="status">
@@ -368,27 +443,47 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
             </Tabs>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field id="asset-hash" label="Token package hash" hint="CEP-18 token with transfer_with_authorization">
-                <Input
-                  id="asset-hash"
-                  value={s.assetPackageHash}
-                  onChange={(e) => set("assetPackageHash", e.target.value)}
-                  placeholder="hash-…"
-                  aria-invalid={!asset.ok && !asset.empty}
-                  spellCheck={false}
-                  className="font-mono text-xs"
-                />
+              <Field
+                id="asset-hash"
+                label="Token package hash"
+                hint="CEP-18 token with transfer_with_authorization"
+                error={errorFor("asset-hash")}
+              >
+                {(a) => (
+                  <Input
+                    id="asset-hash"
+                    value={s.assetPackageHash}
+                    onChange={(e) => set("assetPackageHash", e.target.value)}
+                    placeholder="hash-…"
+                    spellCheck={false}
+                    className="font-mono text-xs"
+                    {...a}
+                  />
+                )}
               </Field>
-              <Field id="asset-name" label="Token name" hint="must match the token's on-chain name (signed in the authorization)">
-                <Input id="asset-name" value={s.assetName} onChange={(e) => set("assetName", e.target.value)} />
+              <Field
+                id="asset-name"
+                label="Token name"
+                hint="must match the token's on-chain name (signed in the authorization)"
+                error={errorFor("asset-name")}
+              >
+                {(a) => <Input id="asset-name" value={s.assetName} onChange={(e) => set("assetName", e.target.value)} {...a} />}
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-4">
-              <Field id="asset-symbol" label="Symbol">
-                <Input id="asset-symbol" value={s.assetSymbol} onChange={(e) => set("assetSymbol", e.target.value)} />
+              <Field id="asset-symbol" label="Symbol" error={errorFor("asset-symbol")}>
+                {(a) => <Input id="asset-symbol" value={s.assetSymbol} onChange={(e) => set("assetSymbol", e.target.value)} {...a} />}
               </Field>
-              <Field id="asset-decimals" label="Decimals">
-                <Input id="asset-decimals" value={s.assetDecimals} onChange={(e) => set("assetDecimals", e.target.value)} inputMode="numeric" />
+              <Field id="asset-decimals" label="Decimals" error={errorFor("asset-decimals")}>
+                {(a) => (
+                  <Input
+                    id="asset-decimals"
+                    value={s.assetDecimals}
+                    onChange={(e) => set("assetDecimals", e.target.value)}
+                    inputMode="numeric"
+                    {...a}
+                  />
+                )}
               </Field>
             </div>
             <Field
@@ -409,33 +504,48 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
                   ) : null}
                 </>
               }
+              error={errorFor("rate")}
             >
-              <Input
-                id="rate"
-                value={s.tokensPerUsd}
-                onChange={(e) => set("tokensPerUsd", e.target.value)}
-                inputMode="decimal"
-                placeholder="e.g. 585"
-                aria-invalid={tokensPerUsd === null}
-                className="sm:max-w-[12rem]"
-              />
+              {(a) => (
+                <Input
+                  id="rate"
+                  value={s.tokensPerUsd}
+                  onChange={(e) => set("tokensPerUsd", e.target.value)}
+                  inputMode="decimal"
+                  placeholder="e.g. 585"
+                  className="sm:max-w-[12rem]"
+                  {...a}
+                />
+              )}
             </Field>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field id="fac-url" label="Facilitator URL">
-                <Input id="fac-url" value={s.facilitatorUrl} onChange={(e) => set("facilitatorUrl", e.target.value)} spellCheck={false} />
+              <Field id="fac-url" label="Facilitator URL" error={errorFor("fac-url")}>
+                {(a) => (
+                  <Input
+                    id="fac-url"
+                    value={s.facilitatorUrl}
+                    onChange={(e) => set("facilitatorUrl", e.target.value)}
+                    spellCheck={false}
+                    {...a}
+                  />
+                )}
               </Field>
               <Field
                 id="fac-key"
                 label="Facilitator access token"
                 hint={s.settlement === "hosted" ? "your CSPR.cloud access token" : "only if your facilitator requires one"}
+                error={errorFor("fac-key")}
               >
-                <Input
-                  id="fac-key"
-                  value={s.facilitatorApiKey}
-                  onChange={(e) => set("facilitatorApiKey", e.target.value)}
-                  placeholder="optional"
-                  autoComplete="off"
-                />
+                {(a) => (
+                  <Input
+                    id="fac-key"
+                    value={s.facilitatorApiKey}
+                    onChange={(e) => set("facilitatorApiKey", e.target.value)}
+                    placeholder="optional"
+                    autoComplete="off"
+                    {...a}
+                  />
+                )}
               </Field>
             </div>
           </CardContent>
@@ -451,8 +561,8 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
                   unless you set a default price.
                 </CardDescription>
               </div>
-              <Button size="sm" variant="outline" onClick={addTool} className="shrink-0">
-                <Plus className="h-3.5 w-3.5" /> Tool
+              <Button type="button" size="sm" variant="outline" onClick={addTool} className="shrink-0">
+                <Plus aria-hidden className="h-3.5 w-3.5" /> Add tool
               </Button>
             </div>
           </CardHeader>
@@ -460,22 +570,58 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
             {s.tools.map((t, i) => {
               const raw = priceOf(t.price);
               const label = t.name.trim() || `tool ${i + 1}`;
+              const issue = toolIssueOf(t.name);
+              const onPrice = issue !== null && issue.path.endsWith(".price");
+              const errorId = `tool-${i}-error`;
+              const unitsId = `tool-${i}-units`;
+              const labelClass = "text-xs text-muted-foreground";
               return (
-                <div key={i} className="grid grid-cols-[minmax(0,1fr)_6rem_auto] gap-2">
-                  <Input value={t.name} onChange={(e) => setTool(i, { name: e.target.value })} placeholder="tool_name" aria-label={`Tool ${i + 1} name`} />
-                  <Input value={t.price} onChange={(e) => setTool(i, { price: e.target.value })} placeholder="$0.01" aria-label={`${label} price in USD`} />
-                  <Button size="icon" variant="ghost" onClick={() => removeTool(i)} aria-label={`Remove ${label}`}>
-                    <X className="h-4 w-4" />
-                  </Button>
-                  <Input
-                    value={t.description}
-                    onChange={(e) => setTool(i, { description: e.target.value })}
-                    placeholder="description (optional)"
-                    aria-label={`${label} description`}
-                    className="col-span-3"
-                  />
+                <div key={i} role="group" aria-label={`Tool ${i + 1}`} className="space-y-2 rounded-md border border-border/70 p-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] items-end gap-2">
+                    <div className="min-w-0 space-y-1.5">
+                      <Label htmlFor={`tool-${i}-name`} className={labelClass}>
+                        Tool name
+                      </Label>
+                      <Input
+                        id={`tool-${i}-name`}
+                        value={t.name}
+                        onChange={(e) => setTool(i, { name: e.target.value })}
+                        placeholder="tool_name"
+                        spellCheck={false}
+                        aria-invalid={issue !== null && !onPrice ? true : undefined}
+                        aria-describedby={issue !== null && !onPrice ? errorId : undefined}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`tool-${i}-price`} className={labelClass}>
+                        Price (USD)
+                      </Label>
+                      <Input
+                        id={`tool-${i}-price`}
+                        value={t.price}
+                        onChange={(e) => setTool(i, { price: e.target.value })}
+                        placeholder="$0.01"
+                        aria-invalid={onPrice ? true : undefined}
+                        aria-describedby={[onPrice ? errorId : null, raw !== null ? unitsId : null].filter(Boolean).join(" ") || undefined}
+                      />
+                    </div>
+                    <Button type="button" size="icon" variant="ghost" onClick={() => removeTool(i)} aria-label={`Remove ${label}`}>
+                      <X aria-hidden className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`tool-${i}-desc`} className={labelClass}>
+                      Description (optional)
+                    </Label>
+                    <Input id={`tool-${i}-desc`} value={t.description} onChange={(e) => setTool(i, { description: e.target.value })} />
+                  </div>
+                  {issue !== null && (
+                    <p id={errorId} className="text-[11px] leading-snug text-destructive">
+                      {issue.message}
+                    </p>
+                  )}
                   {raw !== null && (
-                    <p className="col-span-3 -mt-1 text-[11px] text-muted-foreground">
+                    <p id={unitsId} className="text-[11px] text-muted-foreground">
                       = {rawToTokens(raw, decimals)} {symbol} per call ({raw.toString()} raw units)
                     </p>
                   )}
@@ -483,11 +629,37 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
               );
             })}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field id="free-tools" label="Free tools" hint="comma-separated; visible and callable without payment">
-                <Input id="free-tools" value={s.freeTools} onChange={(e) => set("freeTools", e.target.value)} placeholder="e.g. ping, list_assets" />
+              <Field
+                id="free-tools"
+                label="Free tools"
+                hint="comma-separated; visible and callable without payment"
+                error={errorFor("free-tools")}
+              >
+                {(a) => (
+                  <Input
+                    id="free-tools"
+                    value={s.freeTools}
+                    onChange={(e) => set("freeTools", e.target.value)}
+                    placeholder="e.g. ping, list_assets"
+                    {...a}
+                  />
+                )}
               </Field>
-              <Field id="default-price" label="Default price" hint="charged for every other tool; blank keeps them hidden">
-                <Input id="default-price" value={s.defaultPrice} onChange={(e) => set("defaultPrice", e.target.value)} placeholder="e.g. $0.005" />
+              <Field
+                id="default-price"
+                label="Default price"
+                hint="charged for every other tool; blank keeps them hidden"
+                error={errorFor("default-price")}
+              >
+                {(a) => (
+                  <Input
+                    id="default-price"
+                    value={s.defaultPrice}
+                    onChange={(e) => set("defaultPrice", e.target.value)}
+                    placeholder="e.g. $0.005"
+                    {...a}
+                  />
+                )}
               </Field>
             </div>
           </CardContent>
@@ -516,41 +688,47 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
               {/* No copy or download while the payee is unresolved: a config must never leave this page with a
                   public key, an unconverted value or a contract package as its payTo (M01). */}
               <div className="absolute right-2 top-2 flex gap-1.5">
-                <CopyButton text={json} disabled={Boolean(payToIssue)} disabledReason="fix the payTo first" />
+                <CopyButton text={json} label="cascet.config.json" disabled={Boolean(payToIssue)} disabledReason="fix the payTo first" />
                 {payToIssue ? (
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="icon"
                     disabled
                     title="fix the payTo first"
-                    aria-label="Download cascet.config.json (unavailable: fix the payTo first)"
-                    className="inline-flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-md border border-border/70 bg-background/40 text-muted-foreground opacity-50"
+                    aria-label="Download cascet.config.json: not available, fix the payTo first"
+                    className="h-8 w-8"
                   >
-                    <Download className="h-4 w-4" />
-                  </button>
+                    <Download aria-hidden className="h-4 w-4" />
+                  </Button>
                 ) : (
-                  <a
-                    href={`data:application/json;charset=utf-8,${encodeURIComponent(json + "\n")}`}
-                    download="cascet.config.json"
-                    aria-label="Download cascet.config.json"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border/70 bg-background/40 text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
-                  >
-                    <Download className="h-4 w-4" />
-                  </a>
+                  <Button asChild variant="outline" size="icon" className="h-8 w-8">
+                    <a
+                      href={`data:application/json;charset=utf-8,${encodeURIComponent(json + "\n")}`}
+                      download="cascet.config.json"
+                      aria-label="Download cascet.config.json"
+                    >
+                      <Download aria-hidden className="h-4 w-4" />
+                    </a>
+                  </Button>
                 )}
               </div>
               <pre tabIndex={0} className="max-h-[22rem] overflow-auto rounded-lg border bg-background/50 p-3 pr-20 font-mono text-[11.5px] leading-relaxed tabular-nums">
                 {json}
               </pre>
             </div>
-            {issues.length > 0 && (
-              <ul className="space-y-1 text-[11px] text-destructive" aria-live="polite">
-                {issues.slice(0, 6).map((iss, i) => (
-                  <li key={i}>
-                    <span className="font-mono">{iss.path}</span>: {iss.message}
-                  </li>
-                ))}
-              </ul>
-            )}
+            {/* Always mounted, so the first issue to appear is announced too. */}
+            <div aria-live="polite">
+              {issues.length > 0 && (
+                <ul className="space-y-1 text-[11px] text-destructive">
+                  {issues.slice(0, 6).map((iss, i) => (
+                    <li key={i}>
+                      <span className="font-mono">{iss.path}</span>: {iss.message}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             {payTo && (
               <p className="text-[11px] text-muted-foreground">
                 Payments go to <span className="font-mono text-foreground">{shortHex(payTo, 10, 6)}</span>.
@@ -569,7 +747,7 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
                 <p className="text-xs text-muted-foreground">1. Start the self-hosted facilitator (CasCet checkout):</p>
                 <div className="relative">
                   <div className="absolute right-2 top-2">
-                    <CopyButton text={howto} />
+                    <CopyButton text={howto} label="the facilitator command" />
                   </div>
                   <pre tabIndex={0} className="overflow-x-auto rounded-lg border bg-background/50 p-3 pr-12 font-mono text-[11.5px] leading-relaxed">
                     {howto}
@@ -581,7 +759,7 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
               <p className="text-xs text-muted-foreground">{s.settlement === "self-hosted" ? "2. " : ""}Start the paid gateway:</p>
               <div className="relative">
                 <div className="absolute right-2 top-2">
-                  <CopyButton text={sellerCommands} />
+                  <CopyButton text={sellerCommands} label="the gateway commands" />
                 </div>
                 <pre tabIndex={0} className="overflow-x-auto rounded-lg border bg-background/50 p-3 pr-12 font-mono text-[11.5px] leading-relaxed">
                   {sellerCommands}

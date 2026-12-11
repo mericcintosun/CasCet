@@ -127,6 +127,13 @@ function GatewayCard({ prices }: { prices: GatewayPrices | null }) {
             shows them with its live checks.
           </p>
         )}
+        {rows && (
+          <p className="mt-3 text-sm">
+            <Link href={`/tools#${PUBLIC_TEST_GATEWAY.id}`} className="font-medium text-foreground underline underline-offset-4">
+              See its live checks
+            </Link>
+          </p>
+        )}
         {asOf && prices && (
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
             Prices per call as of <time dateTime={prices.asOf}>{asOf}</time>. Source: the gateway&apos;s{" "}

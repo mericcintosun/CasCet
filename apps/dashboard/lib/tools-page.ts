@@ -120,6 +120,8 @@ export function pricesAsOfText(prices: GatewayPrices | null): string {
 export interface CheckCommand {
   /** What the command shows. */
   what: string;
+  /** What its copy button copies, for screen readers: "Copy <label>". */
+  label: string;
   code: string;
 }
 
@@ -132,11 +134,12 @@ export function checkCommands(gateway: Gateway): CheckCommand[] {
   const origin = new URL(gateway.discoveryUrl).origin;
   const first = gateway.tools[0];
   return [
-    { what: "List the paid tools and their prices", code: `curl -s ${gateway.discoveryUrl}` },
+    { what: "List the paid tools and their prices", label: "the price list command", code: `curl -s ${gateway.discoveryUrl}` },
     ...(first
       ? [
           {
             what: "Call a paid tool without paying: prints 402",
+            label: "the unpaid call command",
             code: `curl -s -o /dev/null -w "%{http_code}\\n" -X POST ${origin}/tools/${encodeURIComponent(first.id)} -H "content-type: application/json" -d "{}"`,
           },
         ]

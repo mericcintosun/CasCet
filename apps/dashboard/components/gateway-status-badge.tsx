@@ -8,8 +8,12 @@ import { cn } from "@/lib/utils";
 /** How often the badge asks /api/status again while the tab is visible. */
 export const STATUS_POLL_MS = 60_000;
 
-const VIEW: Record<GatewayHealth | "checking", { text: string; variant: "secondary" | "success" | "warning" | "destructive" }> = {
+/** "checking" until the first answer; "unavailable" when no answer could be read at all. */
+type BadgeState = GatewayHealth | "checking" | "unavailable";
+
+const VIEW: Record<BadgeState, { text: string; variant: "secondary" | "success" | "warning" | "destructive" }> = {
   checking: { text: "Checking", variant: "secondary" },
+  unavailable: { text: "Status unavailable", variant: "secondary" },
   operational: { text: "Live", variant: "success" },
   degraded: { text: "Degraded", variant: "warning" },
   down: { text: "Down", variant: "destructive" },
@@ -27,12 +31,17 @@ export interface GatewayStatusBadgeProps {
  * until the first answer. It asks again every minute while the tab is visible,
  * so the page around it can stay static. The server render and the first
  * client render show "Checking"; the time is formatted on the client after
- * mount, in UTC, so hydration never mismatches. A failed request keeps the last
- * answer, because it says nothing about the gateway. Renders a <div>: place it
- * in a block context, not inside a <p>.
+ * mount, in UTC, so hydration never mismatches. A failed request (an HTTP
+ * error such as 429, a network error, a body that is not a report) keeps the
+ * last answer, because it says nothing about the gateway; with no answer yet,
+ * the badge says "Status unavailable" instead of checking forever.
+ *
+ * Only the state is a live region, so a screen reader hears a change of state,
+ * not every new check time. Renders a <div>: place it in a block context, not
+ * inside a <p>.
  */
 export function GatewayStatusBadge({ label = "Public test gateway", className }: GatewayStatusBadgeProps) {
-  const [health, setHealth] = React.useState<GatewayHealth | "checking">("checking");
+  const [health, setHealth] = React.useState<BadgeState>("checking");
   const [checkedAt, setCheckedAt] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -45,15 +54,21 @@ export function GatewayStatusBadge({ label = "Public test gateway", className }:
       controller?.abort();
       const current = new AbortController();
       controller = current;
+      // No answer could be read: say so once, but never hide an answer already shown.
+      const failed = () => {
+        if (active && !current.signal.aborted) setHealth((shown) => (shown === "checking" ? "unavailable" : shown));
+      };
       try {
         const res = await fetch("/api/status", { cache: "no-store", headers: { accept: "application/json" }, signal: current.signal });
-        if (!res.ok) return;
+        if (!res.ok) return failed();
         const summary = readStatusSummary(await res.json());
-        if (!active || current.signal.aborted || summary === null) return;
+        if (!active || current.signal.aborted) return;
+        if (summary === null) return failed();
         setHealth(summary.overall);
         setCheckedAt(summary.checkedAt);
       } catch {
-        // Network error, abort or invalid JSON: keep what is shown.
+        // Network error or invalid JSON; an abort (a newer request, or the page leaving) is not a failure.
+        failed();
       }
     };
 
@@ -75,9 +90,11 @@ export function GatewayStatusBadge({ label = "Public test gateway", className }:
 
   const view = VIEW[health];
   return (
-    <div role="status" aria-live="polite" aria-atomic="true" className={cn("inline-flex flex-wrap items-center gap-x-2 gap-y-1", className)}>
-      <span className="sr-only">{label}: </span>
-      <Badge variant={view.variant}>{view.text}</Badge>{" "}
+    <div className={cn("inline-flex flex-wrap items-center gap-x-2 gap-y-1", className)}>
+      <div role="status" aria-live="polite" aria-atomic="true" className="inline-flex">
+        <span className="sr-only">{label}: </span>
+        <Badge variant={view.variant}>{view.text}</Badge>
+      </div>{" "}
       {checkedAt && (
         <span className="text-xs text-muted-foreground">
           checked <time dateTime={checkedAt}>{formatUtcTime(checkedAt)}</time>

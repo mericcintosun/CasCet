@@ -53,7 +53,8 @@ function LiveChecksPanel({ gateway }: { gateway: Gateway }) {
   return (
     <Accordion type="single" collapsible className="mt-6 border-t">
       <AccordionItem value="live-checks" className="border-b-0">
-        <AccordionTrigger>{TOOLS_COPY.liveChecks}</AccordionTrigger>
+        {/* An h4 under the card's h3, so heading navigation keeps each gateway's checks inside its card. */}
+        <AccordionTrigger headingLevel={4}>{TOOLS_COPY.liveChecks}</AccordionTrigger>
         <AccordionContent className="pr-0">
           <LiveChecks rows={CHECK_ROWS} ttlMs={STATUS_TTL_MS} />
 
@@ -69,11 +70,11 @@ function LiveChecksPanel({ gateway }: { gateway: Gateway }) {
             </li>
           </ul>
 
-          <h4 className="mt-6 text-sm font-semibold text-foreground">{TOOLS_COPY.checkYourself}</h4>
+          <h5 className="mt-6 text-sm font-semibold text-foreground">{TOOLS_COPY.checkYourself}</h5>
           <p className="mt-1 text-sm">{TOOLS_COPY.checkYourselfLead}</p>
           <div className="mt-3 space-y-4">
             {checkCommands(gateway).map((command, i) => {
-              // The copy buttons all say "Copy to clipboard"; the group's name says which command each one copies.
+              // The group's name says what each command does; each copy button names its command.
               const whatId = `${gateway.id}-command-${i + 1}`;
               return (
                 <div key={command.code} role="group" aria-labelledby={whatId} className="min-w-0">
@@ -84,7 +85,7 @@ function LiveChecksPanel({ gateway }: { gateway: Gateway }) {
                     <pre className="min-w-0 flex-1 whitespace-pre-wrap rounded-md border bg-muted/40 p-3 font-mono text-xs leading-relaxed text-foreground [overflow-wrap:anywhere]">
                       <code>{command.code}</code>
                     </pre>
-                    <CopyButton text={command.code} className="shrink-0" />
+                    <CopyButton text={command.code} label={command.label} className="shrink-0" />
                   </div>
                 </div>
               );
