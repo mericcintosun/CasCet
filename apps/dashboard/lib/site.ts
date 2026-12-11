@@ -1,18 +1,31 @@
 /**
- * Site-wide constants: the origin, the routes, the navigation and the links
- * that several pages share. Pages read them from here instead of hard-coding
- * them, so one edit changes the whole site. Plain data with no imports, so
- * server and client components can both use this module.
+ * Site-wide constants: the origin, the routes, the navigation, the shared links
+ * and the wording that waits for an owner decision. Pages read them from here
+ * instead of hard-coding them, so one edit changes the whole site. Plain data
+ * with no imports, so server and client components can both use this module.
+ *
+ * Decision ids (D4, CHAIN-2, ...) are headings in AUDIT-2026-12-11.md.
  */
+
+// ── Origin and routes ────────────────────────────────────────────────────
 
 /** Public origin of the site, for metadata, robots.txt and the sitemap. */
 export const SITE_URL = "https://cascet.vercel.app";
 
-/** Every page, for the sitemap. */
-export const SITE_ROUTES = ["/", "/build", "/connect", "/dashboard", "/explorer", "/playground", "/status", "/withdraw"] as const;
+/** Every page, for the sitemap. Retired routes answer 308 (next.config.mjs) and are not listed. */
+export const SITE_ROUTES = ["/", "/connect", "/tools", "/sell"] as const;
+export type SiteRoute = (typeof SITE_ROUTES)[number];
 
-/** Approved tagline (2026-12-03): under the logo in the footer and in the default page title. */
+// ── Approved positioning (2026-12-03) ────────────────────────────────────
+
+/** The homepage H1. */
+export const HEADLINE = "Let your AI agent pay, without losing control.";
+/** Under the logo in the footer, and in the default page title. */
 export const TAGLINE = "Agent payments, under control";
+/** The closing band of the homepage. */
+export const CLOSING_LINE = "Give your agent a budget, not your wallet.";
+
+// ── Links ────────────────────────────────────────────────────────────────
 
 /** A link with its visible text. */
 export interface TextLink {
@@ -36,6 +49,9 @@ export const SECURITY_POLICY_URL = `${GITHUB_URL}/blob/main/SECURITY.md`;
 export const X402_MCP_SPEC_URL = `${GITHUB_URL}/blob/main/docs/x402-mcp-spec.md`;
 export const ONCHAIN_DOC_URL = `${GITHUB_URL}/blob/main/docs/onchain.md`;
 
+// ── Owner decisions not yet confirmed ────────────────────────────────────
+// Always use these constants; never copy their text into a page.
+
 /**
  * D4 partner contact channel and reply time: default = recommendation, confirm before merge.
  * A placeholder until the owner picks an email alias or a booking link; render the link with
@@ -47,6 +63,9 @@ export const PARTNER_CONTACT = {
   replyTime: "We reply within two business days.",
 } as const;
 
+/** D5 test-token channel (an issue form; the maintainer sends a small amount by hand): default = recommendation, confirm before merge. */
+export const TEST_TOKENS_URL = "https://github.com/mericcintosun/CasCet/issues/new?template=testnet_tokens.yml";
+
 /** D6 credential (cohort), null to hide it everywhere: default = recommendation, confirm before merge. */
 export const COHORT: TextLink | null = { text: "Casper Forward · Cohort 1", href: "https://forward.casper.network/teams" };
 /** D6 credential (buildathon result, DoraHacks winners page, no prize amount), null to hide it: default = recommendation, confirm before merge. */
@@ -54,6 +73,43 @@ export const BUILDATHON: TextLink | null = {
   text: "2nd place, Casper Agentic Buildathon 2026",
   href: "https://dorahacks.io/hackathon/casper-agentic-buildathon-finals/winner",
 };
+
+/** D7 the only public wording on fees; nothing about future fees or a take-rate anywhere: default = recommendation, confirm before merge. */
+export const FEE_LINE =
+  "CasCet is free, open-source software (Apache-2.0) and takes no fee. Payments go straight from the buyer to the seller.";
+
+/** D7 offer wording: how many design partners the site names (whether "three" is public is pending): default = recommendation, confirm before merge. */
+export const PARTNER_COUNT_TEXT = "three";
+
+/** CHAIN-2 mainnet wording until the first official Wrapped CSPR payment on mainnet is recorded in docs/onchain.md: default = recommendation, confirm before merge. */
+export const MAINNET_PLANNED_TEXT = "Mainnet planned for January 2027";
+/** CHAIN-2 the one status line (hero pill, /sell, README): default = recommendation, confirm before merge. */
+export const STATUS_LINE = `Live on Casper testnet · ${MAINNET_PLANNED_TEXT}`;
+
+/** RESEARCH-2 approved csprUSD wording: no attribution, no quarter, no support promise. */
+export const CSPRUSD_LINE = "csprUSD is still in development, with no confirmed mainnet launch date or timeline.";
+
+/**
+ * Words the site must never show (positioning rules of 2026-12-11), matched
+ * case-insensitively; "8dd4f1aa" is CasCet's own mainnet token package, which
+ * must never be suggested. lib/site.test.ts checks every constant of this
+ * module and of lib/gateways.ts against the list; page tests can reuse it.
+ */
+export const BANNED_PHRASES = [
+  "Stripe for MCP",
+  "stripe-for-mcp",
+  "Payments that cascade",
+  "first on Casper",
+  "live on Casper mainnet",
+  "live on mainnet",
+  "real funds",
+  "Not a demo",
+  "full security review",
+  "Mainnet opens",
+  "8dd4f1aa",
+] as const;
+
+// ── Navigation ───────────────────────────────────────────────────────────
 
 /** Where every "Set your agent's limits" button goes: /connect with the public test gateway filled in (lib/gateways.ts). */
 export const SET_LIMITS_HREF = "/connect?preset=public-test";
