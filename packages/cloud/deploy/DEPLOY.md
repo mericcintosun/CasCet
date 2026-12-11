@@ -119,7 +119,10 @@ block at the top of the Caddyfile, then `caddy validate --config /etc/caddy/Cadd
 `systemctl reload caddy`. It routes `/v1/*` and `/g/*` only, with a 1 MB body limit, a 30 s limit for reading
 a request body and a 200 s limit for the service's answer.
 
-Rate limits count per client address (and per account or agent key after sign-in). The service trusts only the
+Rate limits count per client address, IPv6 per /64 and sign-in per /56 (and per account or agent key after
+sign-in). Each limiter tracks up to 100,000 clients and, when full, forgets the one seen least recently, so a
+newcomer is never refused for that. Open sign-in challenges are capped per network (IPv4 /24, IPv6 /48) and in
+all; a new one pushes out the oldest, so one network cannot block sign-in for everybody. The service trusts only the
 loopback hop, Caddy, and takes the client address Caddy passes in `X-Forwarded-For`; Caddy replaces any value a
 client sends there. Keep Caddy the first hop: behind a CDN or another proxy in front of Caddy, every visitor would
 arrive from that proxy's few addresses and share their limits. Such a setup needs Caddy's `trusted_proxies` and

@@ -6,6 +6,7 @@ import type { CloudConfig } from "./config.js";
 import { CloudHttpError, sendError, type SessionInfo } from "./context.js";
 import type { CloudDb } from "./db.js";
 import type { Ledger } from "./ledger.js";
+import { ipKey, networkKey } from "./rate-limit.js";
 
 /**
  * Sign-in with a Casper key (design §4.2): a single-use text challenge, a
@@ -18,7 +19,16 @@ export const SESSION_TTL_MS = 60 * 60_000;
 export const ADMIN_SESSION_MAX_AGE_MS = 10 * 60_000;
 /** Open challenges per (public key, client IP): a stranger cannot use up the owner's quota. */
 export const MAX_OPEN_CHALLENGES = 5;
-/** Open challenges in all: above this, sign-in answers 503 until old ones expire. */
+/**
+ * Open challenges per network (IPv4 /24, IPv6 /48; networkKey): a new one pushes
+ * out that network's oldest. The CLI signs within about a second, so a small
+ * number is enough, and one network cannot fill the table for everybody.
+ */
+export const MAX_OPEN_CHALLENGES_PER_NETWORK = 16;
+/**
+ * Open challenges in all: a new one pushes out the oldest, so the table stays
+ * bounded and sign-in never answers 503 because others asked for challenges.
+ */
 export const MAX_OPEN_CHALLENGES_TOTAL = 10_000;
 /** Agent nonces kept for replay checks; above this, agent requests answer 503. */
 export const MAX_AGENT_NONCES = 50_000;
@@ -38,8 +48,11 @@ export interface Challenge {
 }
 
 export interface Auth {
-  /** `ip` is the client address (the per-key cap counts per key and IP). */
-  challenge(publicKey: string, ip?: string): Challenge;
+  /**
+   * `clientAddress` is the client IP as the local proxy saw it: the per-key cap
+   * counts per key and IP (IPv6 /64), the per-network cap per /24 or /48.
+   */
+  challenge(publicKey: string, clientAddress?: string): Challenge;
   verify(i: { publicKey: string; nonce: string; signature: string }): { token: string; expiresAt: string; accountId: string };
   session(token: string): SessionInfo | undefined;
   logout(token: string): void;
@@ -56,6 +69,8 @@ export interface AuthDeps {
   db: CloudDb;
   ledger: Ledger;
   now(): Date;
+  /** Open-challenge caps (tests lower them). Default MAX_OPEN_CHALLENGES_PER_NETWORK and MAX_OPEN_CHALLENGES_TOTAL. */
+  challengeCaps?: { perNetwork?: number; total?: number };
 }
 
 export function normalizePublicKey(value: unknown): string {
@@ -86,6 +101,10 @@ function bearerOf(req: Request): string | undefined {
 export function createAuth(deps: AuthDeps): Auth {
   const { db, ledger, config } = deps;
   const sql = db.sql;
+  const caps = {
+    perNetwork: Math.max(1, deps.challengeCaps?.perNetwork ?? MAX_OPEN_CHALLENGES_PER_NETWORK),
+    total: Math.max(1, deps.challengeCaps?.total ?? MAX_OPEN_CHALLENGES_TOTAL),
+  };
   // Agent nonces live in SQLite, so a restart does not reopen the replay window.
   const sweepNonces = () => {
     try {
@@ -120,24 +139,44 @@ export function createAuth(deps: AuthDeps): Auth {
   }
 
   const auth: Auth = {
-    challenge(publicKeyInput, ipInput) {
+    challenge(publicKeyInput, clientAddress) {
       const publicKey = normalizePublicKey(publicKeyInput);
-      const ip = (ipInput ?? "unknown").slice(0, 64);
+      const address = clientAddress ?? "unknown";
+      const ip = ipKey(address).slice(0, 64);
+      const network = networkKey(address).slice(0, 64);
       const now = deps.now();
       const nowIso = now.toISOString();
+      const count = (row: unknown) => Number((row as { n: number }).n);
       return db.tx(() => {
         sql.prepare("DELETE FROM auth_challenges WHERE expires_at <= ?").run(new Date(now.getTime() - CHALLENGE_TTL_MS).toISOString());
-        const total = sql.prepare("SELECT COUNT(*) AS n FROM auth_challenges WHERE used_at IS NULL AND expires_at > ?").get(nowIso) as { n: number };
-        if (Number(total.n) >= MAX_OPEN_CHALLENGES_TOTAL) throw new CloudHttpError(503, "busy", "too many open sign-in challenges right now; try again in a few minutes");
-        const open = sql
+        const openForKey = sql
           .prepare("SELECT COUNT(*) AS n FROM auth_challenges WHERE public_key = ? AND ip = ? AND used_at IS NULL AND expires_at > ?")
-          .get(publicKey, ip, nowIso) as { n: number };
-        if (Number(open.n) >= MAX_OPEN_CHALLENGES) throw new CloudHttpError(429, "too_many_challenges", "too many open sign-in challenges for this key; wait 5 minutes");
+          .get(publicKey, ip, nowIso);
+        if (count(openForKey) >= MAX_OPEN_CHALLENGES) {
+          throw new CloudHttpError(429, "too_many_challenges", "too many open sign-in challenges for this key; wait 5 minutes");
+        }
+        // Room for the new one, oldest first: within its network, then in all.
+        const openInNetwork = sql.prepare("SELECT COUNT(*) AS n FROM auth_challenges WHERE net = ? AND used_at IS NULL AND expires_at > ?").get(network, nowIso);
+        const networkExcess = count(openInNetwork) - caps.perNetwork + 1;
+        if (networkExcess > 0) {
+          sql
+            .prepare(
+              "DELETE FROM auth_challenges WHERE rowid IN (SELECT rowid FROM auth_challenges WHERE net = ? AND used_at IS NULL AND expires_at > ? ORDER BY rowid LIMIT ?)",
+            )
+            .run(network, nowIso, networkExcess);
+        }
+        const openInAll = sql.prepare("SELECT COUNT(*) AS n FROM auth_challenges WHERE used_at IS NULL AND expires_at > ?").get(nowIso);
+        const totalExcess = count(openInAll) - caps.total + 1;
+        if (totalExcess > 0) {
+          sql
+            .prepare("DELETE FROM auth_challenges WHERE rowid IN (SELECT rowid FROM auth_challenges WHERE used_at IS NULL AND expires_at > ? ORDER BY rowid LIMIT ?)")
+            .run(nowIso, totalExcess);
+        }
         const nonce = randomBytes(16).toString("hex");
         const expires = new Date(now.getTime() + CHALLENGE_TTL_MS).toISOString();
         sql
-          .prepare("INSERT INTO auth_challenges(nonce, public_key, issued_at, expires_at, ip) VALUES (?,?,?,?,?)")
-          .run(nonce, publicKey, nowIso, expires, ip);
+          .prepare("INSERT INTO auth_challenges(nonce, public_key, issued_at, expires_at, ip, net) VALUES (?,?,?,?,?,?)")
+          .run(nonce, publicKey, nowIso, expires, ip, network);
         return { nonce, issued: nowIso, expires, origin: config.publicOrigin, network: config.network };
       });
     },

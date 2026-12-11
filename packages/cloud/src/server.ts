@@ -11,7 +11,7 @@ import { cloudLog, CloudHttpError, logSafe, sendError, type CloudContext, type C
 import { openDb } from "./db.js";
 import { module as hostedModule } from "./hosted/index.js";
 import { createLedger } from "./ledger.js";
-import { byIp, limitOptions } from "./rate-limit.js";
+import { byIp, byIpSite, clientIp, limitOptions } from "./rate-limit.js";
 import { module as supportModule } from "./support/index.js";
 import { module as teamsModule } from "./teams/index.js";
 
@@ -26,13 +26,20 @@ export const CLOUD_VERSION = "0.0.0";
  */
 export const TRUST_PROXY = "loopback";
 
+/** GET /health requests per minute per IP. */
+export const HEALTH_PER_MINUTE = 300;
+
 export interface StartCloudOptions {
   /** Clock (tests). */
   now?: () => Date;
   /** Replace the modules (tests). Default: billing, hosted, teams, support. */
   modules?: CloudModule[];
-  /** Sign-in requests per minute per IP (default 20; tests raise it). */
+  /** Sign-in requests per minute per IP, IPv6 per /56 (default 20; tests raise it). */
   authPerMinute?: number;
+  /** GET /v1/me and POST /v1/auth/logout requests per minute per IP (default 120; tests lower it). */
+  sessionPerMinute?: number;
+  /** Open sign-in challenge caps (tests lower them; see AuthDeps). */
+  challengeCaps?: { perNetwork?: number; total?: number };
 }
 
 export interface RunningCloud {
@@ -52,7 +59,7 @@ export async function startCloud(config: CloudConfig, env: EnvSource, opts: Star
   const now = opts.now ?? (() => new Date());
   const db = openDb(join(config.dataDir, "cloud.db"));
   const ledger = createLedger(db, { graceDays: config.lapse.graceDays, suspendDays: config.lapse.suspendDays, now });
-  const auth = createAuth({ config, db, ledger, now });
+  const auth = createAuth({ config, db, ledger, now, challengeCaps: opts.challengeCaps });
   const ctx: CloudContext = {
     config,
     flags: featureFlags(config, env),
@@ -80,20 +87,24 @@ export async function startCloud(config: CloudConfig, env: EnvSource, opts: Star
   });
   app.use((req, res, next) => (isProxied(req.path) ? next() : json(req, res, next)));
 
-  app.get("/health", (_req, res) => {
+  // A monitor checks every few seconds at most; the count below is the only work.
+  app.get("/health", rateLimit(limitOptions({ perMinute: HEALTH_PER_MINUTE, key: byIp })), (_req, res) => {
     const row = db.sql.prepare("SELECT COUNT(*) AS n FROM gateways WHERE status = 'active'").get() as { n: number };
     res.json({ ok: true, version: CLOUD_VERSION, network: config.network, tenants: Number(row.n) });
   });
 
-  const authLimit = rateLimit(limitOptions({ perMinute: opts.authPerMinute ?? 20, key: byIp }));
+  // Sign-in counts IPv6 per /56: rotating /64s inside one customer's delegation gives no extra quota.
+  const authLimit = rateLimit(limitOptions({ perMinute: opts.authPerMinute ?? 20, key: byIpSite }));
   app.post("/v1/auth/challenge", authLimit, (req, res) => {
-    res.json(auth.challenge((req.body as { publicKey?: unknown } | undefined)?.publicKey as string, byIp(req)));
+    res.json(auth.challenge((req.body as { publicKey?: unknown } | undefined)?.publicKey as string, clientIp(req)));
   });
   app.post("/v1/auth/verify", authLimit, (req, res) => {
     const body = (req.body ?? {}) as { publicKey?: unknown; nonce?: unknown; signature?: unknown };
     res.json(auth.verify({ publicKey: body.publicKey as string, nonce: body.nonce as string, signature: body.signature as string }));
   });
-  app.get("/v1/me", auth.requireSession(), (req, res) => {
+  // Every session lookup sits behind a per-IP limit.
+  const sessionLimit = rateLimit(limitOptions({ perMinute: opts.sessionPerMinute ?? 120, key: byIp }));
+  app.get("/v1/me", sessionLimit, auth.requireSession(), (req, res) => {
     const info = req.cloud!;
     res.json({
       accountId: info.accountId,
@@ -104,7 +115,7 @@ export async function startCloud(config: CloudConfig, env: EnvSource, opts: Star
       network: config.network,
     });
   });
-  app.post("/v1/auth/logout", auth.requireSession(), (req, res) => {
+  app.post("/v1/auth/logout", sessionLimit, auth.requireSession(), (req, res) => {
     const token = /^Bearer (.+)$/.exec(req.get("authorization") ?? "")?.[1];
     if (token) auth.logout(token);
     res.json({ ok: true });

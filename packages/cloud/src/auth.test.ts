@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { AGENT_HEADERS, signAgentRequest, signCasperText, signInText } from "@cascet/client";
 import { Router } from "express";
+import { createAuth } from "./auth.js";
 import type { CloudModule } from "./context.js";
+import { openDb } from "./db.js";
+import { createLedger } from "./ledger.js";
+import { HEALTH_PER_MINUTE } from "./server.js";
 import { signIn, tempCloud, throwawayKey, type TempCloud } from "./testing.js";
 
 let clock = Date.now();
@@ -53,6 +57,18 @@ describe("health", () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.ok, true);
     assert.equal(res.body.network, "casper:casper-test");
+  });
+
+  it("is rate-limited per IP like every other route", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i <= HEALTH_PER_MINUTE; i++) {
+      const res = await fetch(`${cloud.url}/health`, { headers: { "x-forwarded-for": "203.0.113.200" } });
+      statuses.push(res.status);
+      await res.arrayBuffer();
+    }
+    assert.deepEqual(statuses.slice(0, -1).filter(s => s !== 200), []);
+    assert.equal(statuses.at(-1), 429);
+    assert.equal((await get("/health")).status, 200);
   });
 });
 
@@ -141,6 +157,135 @@ describe("rate limit", () => {
       assert.equal((await ask("203.0.113.61")).status, 200);
     } finally {
       await limited.close();
+    }
+  });
+});
+
+describe("rate limit (IPv6 sign-in and session routes)", () => {
+  it("counts sign-in per IPv6 /56: rotating /64s inside one delegation gives no extra quota", async () => {
+    const limited = await tempCloud({}, { authPerMinute: 2 });
+    try {
+      const key = throwawayKey();
+      const ask = (forwardedFor: string) =>
+        fetch(`${limited.url}/v1/auth/challenge`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": forwardedFor },
+          body: JSON.stringify({ publicKey: key.publicKey }),
+        }).then(res => res.status);
+      assert.equal(await ask("2001:db8:7:100::1"), 200);
+      assert.equal(await ask("2001:db8:7:101::1"), 200);
+      assert.equal(await ask("2001:db8:7:1ff::1"), 429);
+      assert.equal(await ask("2001:db8:7:200::1"), 200);
+    } finally {
+      await limited.close();
+    }
+  });
+
+  it("puts a per-IP limit in front of the session lookup on GET /v1/me and POST /v1/auth/logout", async () => {
+    const limited = await tempCloud({}, { sessionPerMinute: 3 });
+    try {
+      const call = (method: "GET" | "POST", path: string, forwardedFor: string, token = "x".repeat(43)) =>
+        fetch(`${limited.url}${path}`, {
+          method,
+          headers: { "content-type": "application/json", "x-forwarded-for": forwardedFor, authorization: `Bearer ${token}` },
+          body: method === "POST" ? "{}" : undefined,
+        }).then(res => res.status);
+      assert.equal(await call("GET", "/v1/me", "203.0.113.90"), 401);
+      assert.equal(await call("POST", "/v1/auth/logout", "203.0.113.90"), 401);
+      assert.equal(await call("GET", "/v1/me", "203.0.113.90"), 401);
+      // Over the limit: refused before any session lookup, on both routes (one bucket).
+      assert.equal(await call("GET", "/v1/me", "203.0.113.90"), 429);
+      assert.equal(await call("POST", "/v1/auth/logout", "203.0.113.90"), 429);
+      // Another client keeps its own bucket, and a real session still works there.
+      const token = await signIn(limited, throwawayKey());
+      assert.equal(await call("GET", "/v1/me", "203.0.113.91", token), 200);
+      assert.equal(await call("POST", "/v1/auth/logout", "203.0.113.91", token), 200);
+      assert.equal(await call("GET", "/v1/me", "203.0.113.91", token), 401);
+    } finally {
+      await limited.close();
+    }
+  });
+});
+
+describe("open sign-in challenges", () => {
+  it("one network cannot fill the table: a /48 rotating /64s and 100 IPv4 addresses leave honest sign-ins working", async () => {
+    const capped = await tempCloud({}, { challengeCaps: { perNetwork: 4, total: 40 } });
+    try {
+      const sql = capped.ctx.db.sql;
+      const openCount = (where = "1 = 1", ...params: string[]) =>
+        Number((sql.prepare(`SELECT COUNT(*) AS n FROM auth_challenges WHERE ${where} AND used_at IS NULL`).get(...params) as { n: number }).n);
+      const ask = async (from: string, key = throwawayKey()) => {
+        const res = await fetch(`${capped.url}/v1/auth/challenge`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": from },
+          body: JSON.stringify({ publicKey: key.publicKey }),
+        });
+        return { status: res.status, body: (await res.json()) as Record<string, any> };
+      };
+      const attackerKey = throwawayKey();
+      // One /48, a new /64 for every request: never refused, but it keeps 4 open challenges at most.
+      for (let i = 0; i < 100; i++) assert.equal((await ask(`2001:db8:66:${i.toString(16)}::1`, attackerKey)).status, 200);
+      assert.equal(openCount("net = ?", "2001:db8:66::/48"), 4);
+      // 100 IPv4 addresses in 25 /24s: 100 open would be more than the table holds; the oldest go.
+      for (let n = 0; n < 25; n++) for (let m = 1; m <= 4; m++) assert.equal((await ask(`198.51.${n}.${m}`, attackerKey)).status, 200);
+      assert.equal(openCount(), 40);
+
+      // An honest client on another network asks, the /48 keeps rotating meanwhile, and the honest sign-in still works.
+      const honest = throwawayKey();
+      const ch = await ask("203.0.113.77", honest);
+      assert.equal(ch.status, 200);
+      for (let i = 100; i < 150; i++) assert.equal((await ask(`2001:db8:66:${i.toString(16)}::1`, attackerKey)).status, 200);
+      assert.equal(openCount(), 40);
+      const text = signInText({ origin: ch.body.origin, network: ch.body.network, publicKey: honest.publicKey, nonce: ch.body.nonce, issued: ch.body.issued, expires: ch.body.expires });
+      const verified = await fetch(`${capped.url}/v1/auth/verify`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.77" },
+        body: JSON.stringify({ publicKey: honest.publicKey, nonce: ch.body.nonce, signature: signCasperText(honest.pem, honest.algorithm, text) }),
+      });
+      assert.equal(verified.status, 200);
+      // Still single use.
+      const again = await fetch(`${capped.url}/v1/auth/verify`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ publicKey: honest.publicKey, nonce: ch.body.nonce, signature: signCasperText(honest.pem, honest.algorithm, text) }),
+      });
+      assert.equal(again.status, 401);
+    } finally {
+      await capped.close();
+    }
+  });
+
+  it("drops the oldest open challenge when the table is full, instead of answering 503; per network first", () => {
+    const db = openDb(":memory:");
+    const ledger = createLedger(db, { graceDays: 7, suspendDays: 30, now });
+    const config = { publicOrigin: "http://127.0.0.1:4600", network: "casper:casper-test" as const, adminPublicKeys: [] as string[] };
+    const small = createAuth({ config, db, ledger, now, challengeCaps: { perNetwork: 2, total: 3 } });
+    try {
+      const key = throwawayKey();
+      const signed = (ch: { nonce: string; issued: string; expires: string }) => ({
+        publicKey: key.publicKey,
+        nonce: ch.nonce,
+        signature: signCasperText(key.pem, key.algorithm, signInText({ ...ch, origin: config.publicOrigin, network: config.network, publicKey: key.publicKey })),
+      });
+      // Network 192.0.2.0/24 holds 2: its third pushes out its first.
+      const a1 = small.challenge(key.publicKey, "192.0.2.1");
+      const a2 = small.challenge(key.publicKey, "192.0.2.2");
+      const a3 = small.challenge(key.publicKey, "192.0.2.3");
+      assert.throws(() => small.verify(signed(a1)), (err: any) => err.status === 401 && err.code === "challenge_invalid");
+      // The table holds 3 (a2, a3, b1): b2 from yet another network pushes out the oldest of all (a2), never a 503.
+      const b1 = small.challenge(key.publicKey, "2001:db8:1:2::1");
+      const b2 = small.challenge(key.publicKey, "2001:db8:2:2::1");
+      assert.throws(() => small.verify(signed(a2)), (err: any) => err.status === 401 && err.code === "challenge_invalid");
+      assert.ok(small.verify(signed(a3)).token);
+      assert.ok(small.verify(signed(b1)).token);
+      assert.ok(small.verify(signed(b2)).token);
+      // Used challenges do not count as open, and stay single use.
+      const c1 = small.challenge(key.publicKey, "198.51.100.1");
+      assert.ok(small.verify(signed(c1)).token);
+      assert.throws(() => small.verify(signed(c1)), (err: any) => err.code === "challenge_invalid");
+    } finally {
+      small.close();
+      db.close();
     }
   });
 });

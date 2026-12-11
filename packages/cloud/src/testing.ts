@@ -76,7 +76,8 @@ export async function freePort(): Promise<number> {
  * Start the service on a free 127.0.0.1 port whose URL is also its publicOrigin
  * (so signed texts and 402 resources name the URL clients use), with a temp
  * dataDir, a testnet config and a fresh admin key. `close()` also deletes the
- * dataDir. The sign-in rate limit is raised (opts.authPerMinute to test it).
+ * dataDir. The sign-in and session rate limits are raised (opts.authPerMinute and
+ * opts.sessionPerMinute to test them).
  */
 export async function tempCloud(
   overrides: Record<string, unknown> = {},
@@ -95,7 +96,7 @@ export async function tempCloud(
     }),
     env,
   );
-  const running = await startCloud(config, env, { authPerMinute: 10_000, ...opts });
+  const running = await startCloud(config, env, { authPerMinute: 10_000, sessionPerMinute: 10_000, ...opts });
   return {
     ...running,
     config,

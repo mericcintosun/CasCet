@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import express, { type Request } from "express";
 import { rateLimit, type Options } from "express-rate-limit";
-import { byAccount, byAgent, byIp, FixedWindowStore, limitOptions, RATE_WINDOW_MS } from "./rate-limit.js";
+import { byAccount, byAgent, byIp, byIpSite, FixedWindowStore, ipKey, limitOptions, networkKey, RATE_WINDOW_MS } from "./rate-limit.js";
 import { TRUST_PROXY } from "./server.js";
 
 /** An app set up like the service: the same "trust proxy". */
@@ -67,18 +67,63 @@ describe("FixedWindowStore", () => {
     assert.equal(store.get("b"), undefined);
   });
 
-  it("holds at most maxKeys keys: a new key is refused, not stored, until old windows end", () => {
+  it("holds at most maxKeys keys: when full, a newcomer is counted and the least recently used key is forgotten", () => {
     let t = 0;
     const store = new FixedWindowStore(2, () => t);
-    store.increment("a");
+    store.init({ windowMs: RATE_WINDOW_MS } as Options);
+    // a goes over a limit of 2; b arrives; a keeps sending, so a is the most recent key.
+    for (let i = 0; i < 3; i++) store.increment("a");
     store.increment("b");
-    const refused = store.increment("c");
-    assert.ok(refused.totalHits > 1_000_000_000);
-    assert.deepEqual(refused.resetTime, new Date(RATE_WINDOW_MS));
+    t = 1_000;
+    assert.equal(store.increment("a").totalHits, 4);
+    // The store is full: c is served (its first hit), b (least recently used) is forgotten.
+    assert.deepEqual(store.increment("c"), { totalHits: 1, resetTime: new Date(1_000 + RATE_WINDOW_MS) });
+    assert.equal(store.get("b"), undefined);
+    // a keeps sending: it keeps its count within its window, newcomers or not.
+    assert.equal(store.increment("a").totalHits, 5);
+    assert.equal(store.increment("d").totalHits, 1);
     assert.equal(store.get("c"), undefined);
-    assert.equal(store.increment("a").totalHits, 2);
-    t = RATE_WINDOW_MS + 1;
-    assert.equal(store.increment("c").totalHits, 1);
+    assert.deepEqual(store.increment("a"), { totalHits: 6, resetTime: new Date(RATE_WINDOW_MS) });
+    // Its window over, a starts again at 1.
+    t = RATE_WINDOW_MS;
+    assert.equal(store.increment("a").totalHits, 1);
+  });
+
+  it("never grows past maxKeys, however many new keys arrive", () => {
+    const store = new FixedWindowStore(100, () => 0);
+    for (let i = 0; i < 10_000; i++) assert.equal(store.increment(`k${i}`).totalHits, 1);
+    let kept = 0;
+    for (let i = 0; i < 10_000; i++) if (store.get(`k${i}`)) kept++;
+    assert.equal(kept, 100);
+    assert.ok(store.get("k9999") && !store.get("k9899"));
+  });
+});
+
+describe("address keys", () => {
+  it("cuts IPv6 to /64 by default, IPv4 stays whole; IPv4-mapped addresses count as IPv4", () => {
+    assert.equal(ipKey("2001:db8:1:2:3:4:5:6"), "2001:db8:1:2::/64");
+    assert.equal(ipKey("2001:0db8:0001:0002::9"), "2001:db8:1:2::/64");
+    assert.equal(ipKey("2001:db8::1"), "2001:db8:0:0::/64");
+    assert.equal(ipKey("fe80::1%eth0"), "fe80:0:0:0::/64");
+    assert.equal(ipKey("::"), "0:0:0:0::/64");
+    assert.equal(ipKey("203.0.113.5"), "203.0.113.5");
+    assert.equal(ipKey("::ffff:203.0.113.5"), "203.0.113.5");
+    assert.equal(ipKey("::ffff:cb00:7105"), "203.0.113.5");
+    assert.equal(ipKey("64:ff9b::203.0.113.5"), "64:ff9b:0:0::/64");
+    assert.equal(ipKey("unknown"), "unknown");
+  });
+
+  it("cuts to any prefix: /56 for sign-in, /48 and /24 for networks", () => {
+    assert.equal(ipKey("2001:db8:1:2ff::1", 56), "2001:db8:1:200::/56");
+    assert.equal(ipKey("2001:db8:1:200::1", 56), ipKey("2001:db8:1:2ff:ffff::1", 56));
+    assert.notEqual(ipKey("2001:db8:1:200::1", 56), ipKey("2001:db8:1:300::1", 56));
+    assert.equal(networkKey("2001:db8:1:2:3:4:5:6"), "2001:db8:1::/48");
+    assert.equal(networkKey("2001:db8:1:ffff::1"), "2001:db8:1::/48");
+    assert.equal(networkKey("203.0.113.200"), "203.0.113.0/24");
+    assert.equal(networkKey("::ffff:203.0.113.200"), "203.0.113.0/24");
+    assert.equal(ipKey("203.0.113.200", 64, 16), "203.0.0.0/16");
+    assert.equal(byIpSite(requestFrom("127.0.0.1", "2001:db8:9:1a2::1")), "2001:db8:9:100::/56");
+    assert.equal(byIpSite(requestFrom("127.0.0.1", "203.0.113.5")), "203.0.113.5");
   });
 });
 
@@ -89,7 +134,7 @@ describe("limits through express-rate-limit", () => {
   before(async () => {
     const app = serviceLikeApp();
     app.get("/ip", rateLimit(limitOptions({ perMinute: 2, key: byIp })), (_req, res) => void res.json({ ok: true }));
-    app.get("/full", rateLimit(limitOptions({ perMinute: 5, key: byIp, maxKeys: 1 })), (_req, res) => void res.json({ ok: true }));
+    app.get("/full", rateLimit(limitOptions({ perMinute: 2, key: byIp, maxKeys: 2 })), (_req, res) => void res.json({ ok: true }));
     server = createServer(app);
     await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -136,13 +181,21 @@ describe("limits through express-rate-limit", () => {
     assert.equal((await get("/ip", "2001:db8:5:7::1")).status, 200);
   });
 
-  it("refuses a new client with a full window's Retry-After when the limiter holds maxKeys keys", async () => {
+  it("still serves a new client when the limiter holds maxKeys keys, and a client over its limit stays limited", async () => {
     assert.equal((await get("/full", "203.0.113.40")).status, 200);
-    const refused = await get("/full", "203.0.113.41");
+    assert.equal((await get("/full", "203.0.113.40")).status, 200);
+    assert.equal((await get("/full", "203.0.113.40")).status, 429);
+    // Full (2 keys): newcomers are served.
+    assert.equal((await get("/full", "203.0.113.41")).status, 200);
+    assert.equal((await get("/full", "203.0.113.40")).status, 429);
+    assert.equal((await get("/full", "203.0.113.42")).status, 200);
+    assert.equal((await get("/full", "203.0.113.40")).status, 429);
+    assert.equal((await get("/full", "2001:db8:77:1::1")).status, 200);
+    assert.equal((await get("/full", "203.0.113.40")).status, 429);
+    assert.equal((await get("/full", "203.0.113.43")).status, 200);
+    // The client over its limit keeps sending, so it stays counted and refused.
+    const refused = await get("/full", "203.0.113.40");
     assert.equal(refused.status, 429);
     assert.equal(refused.body.error.code, "rate_limited");
-    assert.equal(refused.retryAfter, "60");
-    // The client it already counts keeps going.
-    assert.equal((await get("/full", "203.0.113.40")).status, 200);
   });
 });

@@ -9,8 +9,10 @@ CREATE TABLE accounts(id TEXT PRIMARY KEY, created_at TEXT NOT NULL, label TEXT)
 CREATE TABLE account_keys(account_hash TEXT PRIMARY KEY, public_key TEXT UNIQUE, account_id TEXT NOT NULL REFERENCES accounts(id),
   added_at TEXT NOT NULL) STRICT;
 CREATE TABLE auth_challenges(nonce TEXT PRIMARY KEY, public_key TEXT NOT NULL, issued_at TEXT NOT NULL, expires_at TEXT NOT NULL,
-  used_at TEXT, ip TEXT) STRICT;
+  used_at TEXT, ip TEXT, net TEXT) STRICT;
 CREATE INDEX auth_challenges_open ON auth_challenges(public_key, ip, expires_at);
+CREATE INDEX auth_challenges_by_net ON auth_challenges(net, expires_at);
+CREATE INDEX auth_challenges_unused ON auth_challenges(expires_at) WHERE used_at IS NULL;
 CREATE TABLE agent_nonces(nonce TEXT PRIMARY KEY, expires_at INTEGER NOT NULL) STRICT;
 CREATE INDEX agent_nonces_expiry ON agent_nonces(expires_at);
 CREATE TABLE sessions(token_sha256 TEXT PRIMARY KEY, account_id TEXT NOT NULL, public_key TEXT NOT NULL, created_at TEXT NOT NULL,

@@ -11,26 +11,29 @@ import type { AugmentedRequest, ClientRateLimitInfo, Options, Store } from "expr
  */
 
 export const RATE_WINDOW_MS = 60_000;
-/** Keys one limiter tracks at most; a new key above this is refused (429) until the window turns. */
+/** Keys one limiter tracks at most; when full, a new key pushes out the least recently used one. */
 export const MAX_RATE_KEYS = 100_000;
 
 /**
  * express-rate-limit store: a fixed window per key that starts at the key's
  * first request, in this process only. It holds at most `maxKeys` keys, so a
- * flood of new keys (many IPv6 /64s) cannot grow memory without bound: when
- * full, a key without a window is refused until old windows end.
+ * flood of new keys (many IPv6 /64s) cannot grow memory without bound. When
+ * full, the key used least recently is forgotten to make room: a newcomer is
+ * always counted, never refused, and a client that keeps sending stays recent,
+ * so it keeps its count (and its 429) until its own window ends.
  */
 export class FixedWindowStore implements Store {
   /** Counts live in this store only (express-rate-limit uses this to spot double counting). */
   readonly localKeys = true;
   readonly #maxKeys: number;
   readonly #now: () => number;
+  /** In least recently used order: increment moves its key to the end. */
   readonly #windows = new Map<string, { start: number; hits: number }>();
   #windowMs = RATE_WINDOW_MS;
   #lastSweep: number;
 
   constructor(maxKeys: number = MAX_RATE_KEYS, now: () => number = Date.now) {
-    this.#maxKeys = maxKeys;
+    this.#maxKeys = Math.max(1, maxKeys);
     this.#now = now;
     this.#lastSweep = now();
   }
@@ -52,14 +55,15 @@ export class FixedWindowStore implements Store {
       this.#lastSweep = now;
     }
     let w = this.#windows.get(key);
-    if (!w || now - w.start >= this.#windowMs) {
-      if (!w && this.#windows.size >= this.#maxKeys) {
-        // Over every limit, without storing the key.
-        return { totalHits: Number.MAX_SAFE_INTEGER, resetTime: new Date(now + this.#windowMs) };
-      }
-      w = { start: now, hits: 0 };
-      this.#windows.set(key, w);
+    // Taken out and put back last: the Map stays in least recently used order.
+    if (w) this.#windows.delete(key);
+    if (!w || now - w.start >= this.#windowMs) w = { start: now, hits: 0 };
+    if (this.#windows.size >= this.#maxKeys) {
+      // Full: forget the least recently used key instead of refusing this one.
+      const oldest = this.#windows.keys().next();
+      if (!oldest.done) this.#windows.delete(oldest.value);
     }
+    this.#windows.set(key, w);
     w.hits++;
     return { totalHits: w.hits, resetTime: new Date(w.start + this.#windowMs) };
   }
@@ -88,7 +92,7 @@ export const tooManyRequests: Options["handler"] = (req, res, _next, options) =>
 export interface LimitSpec {
   /** Requests per key per minute. */
   perMinute: number;
-  /** The bucket a request counts in: byIp, byAccount or byAgent. */
+  /** The bucket a request counts in: byIp, byIpSite, byAccount or byAgent. */
   key: (req: Request) => string;
   /** Keys tracked at most (default MAX_RATE_KEYS). */
   maxKeys?: number;
@@ -106,39 +110,84 @@ export function limitOptions(spec: LimitSpec): Partial<Options> {
     standardHeaders: false,
     legacyHeaders: false,
     validate: {
-      // That check looks for "req.ip" in the key function's source. byIp already
-      // counts IPv6 per /64 and IPv4-mapped addresses as IPv4 (ipKey below).
+      // That check looks for "req.ip" in the key function's source. The key
+      // functions below already cut IPv6 to a prefix and read IPv4-mapped
+      // addresses as IPv4 (ipKey).
       keyGeneratorIpFallback: false,
     },
   };
 }
 
-/**
- * The rate-limit key of an address: IPv4 as is (also when written as
- * ::ffff:a.b.c.d), IPv6 cut to its /64, since one host usually holds a whole /64.
- */
-export function ipKey(address: string): string {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
-  if (mapped) return mapped[1]!;
-  if (net.isIP(address) !== 6) return address;
-  const [head = "", tail = ""] = address.toLowerCase().split("%")[0]!.split("::");
+/** The eight 16-bit words of a valid IPv6 address (a zone id is dropped, a trailing dotted IPv4 part is converted). */
+function ipv6Words(address: string): number[] {
+  let text = address.toLowerCase().split("%")[0]!;
+  const lastColon = text.lastIndexOf(":");
+  const last = text.slice(lastColon + 1);
+  if (last.includes(".")) {
+    const [a = 0, b = 0, c = 0, d = 0] = last.split(".").map(Number);
+    text = `${text.slice(0, lastColon + 1)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const [head = "", tail] = text.split("::");
   const left = head ? head.split(":") : [];
-  const right = address.includes("::") ? (tail ? tail.split(":") : []) : [];
-  const groups = address.includes("::") ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right] : left;
-  return `${groups
-    .slice(0, 4)
-    .map(g => g.replace(/^0+(?=.)/, ""))
-    .join(":")}::/64`;
+  const right = tail ? tail.split(":") : [];
+  const fill: string[] = tail === undefined ? [] : Array(Math.max(0, 8 - left.length - right.length)).fill("0");
+  return [...left, ...fill, ...right].map(group => parseInt(group, 16));
+}
+
+/** An IPv4 address cut to its first `bits` bits ("a.b.c.0/24"); 32 bits gives the address as is. */
+function ipv4Key(address: string, bits: number): string {
+  if (bits >= 32) return address;
+  const [a = 0, b = 0, c = 0, d = 0] = address.split(".").map(Number);
+  const value = ((a << 24) | (b << 16) | (c << 8) | d) >>> 0;
+  const masked = bits <= 0 ? 0 : (value & (~0 << (32 - bits))) >>> 0;
+  return `${masked >>> 24}.${(masked >>> 16) & 255}.${(masked >>> 8) & 255}.${masked & 255}/${bits}`;
 }
 
 /**
- * Rate-limit key: the client IP, IPv6 per /64. `req.ip` follows the app's
- * "trust proxy" (TRUST_PROXY in server.ts): only the reverse proxy on this host
- * is trusted, so the key is the address that proxy saw. Clients therefore do not
- * share the proxy's own address as one bucket, and an address a client writes
- * into X-Forwarded-For is not taken as its key.
+ * The rate-limit key of an address: IPv4 cut to `v4Bits` (default 32: the
+ * address as is, also when written as ::ffff:a.b.c.d), IPv6 cut to `v6Bits`
+ * (default /64, since one host usually holds a whole /64). Anything that is not
+ * an IP address is its own key.
  */
-export const byIp = (req: Request): string => ipKey(req.ip ?? req.socket.remoteAddress ?? "unknown");
+export function ipKey(address: string, v6Bits = 64, v4Bits = 32): string {
+  const kind = net.isIP(address);
+  if (kind === 4) return ipv4Key(address, v4Bits);
+  if (kind !== 6) return address;
+  const words = ipv6Words(address);
+  if (words.slice(0, 5).every(w => w === 0) && words[5] === 0xffff) {
+    const [hi = 0, lo = 0] = words.slice(6);
+    return ipv4Key(`${hi >>> 8}.${hi & 255}.${lo >>> 8}.${lo & 255}`, v4Bits);
+  }
+  const kept = words.slice(0, Math.ceil(v6Bits / 16)).map((word, i) => {
+    const bits = Math.min(16, v6Bits - i * 16);
+    return word & (0xffff << (16 - bits)) & 0xffff;
+  });
+  return `${kept.map(word => word.toString(16)).join(":")}::/${v6Bits}`;
+}
+
+/**
+ * The network an address belongs to, for caps one network must not fill for
+ * everybody: IPv4 per /24, IPv6 per /48 (a typical site allocation).
+ */
+export const networkKey = (address: string): string => ipKey(address, 48, 24);
+
+/**
+ * The client address: `req.ip` follows the app's "trust proxy" (TRUST_PROXY in
+ * server.ts): only the reverse proxy on this host is trusted, so this is the
+ * address that proxy saw. Clients therefore do not share the proxy's own
+ * address as one bucket, and an address a client writes into X-Forwarded-For
+ * is not taken as theirs.
+ */
+export const clientIp = (req: Request): string => req.ip ?? req.socket.remoteAddress ?? "unknown";
+
+/** Rate-limit key: the client IP, IPv6 per /64. */
+export const byIp = (req: Request): string => ipKey(clientIp(req));
+
+/**
+ * Rate-limit key for sign-in: the client IP, IPv6 per /56 (what an ISP commonly
+ * hands one customer), so rotating /64s inside one delegation gives no extra quota.
+ */
+export const byIpSite = (req: Request): string => ipKey(clientIp(req), 56);
 
 /** Rate-limit key after sign-in: the account (falls back to the IP). */
 export const byAccount = (req: Request): string => (req.cloud ? `acc:${req.cloud.accountId}` : byIp(req));
