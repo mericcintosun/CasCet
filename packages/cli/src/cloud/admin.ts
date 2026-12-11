@@ -14,6 +14,7 @@ export const ADMIN_USAGE = `usage: cascet cloud admin <command>
   refund <paymentId> --tx=<refund transfer hash> --note=<text>
   accounts
   payments [--limit=<n>]
+  unrecorded                    (settled billing receipts with no payment recorded yet)
   ledger-verify`;
 
 const flagsWith = (extra: Record<string, FlagKind>) => ({ ...CLOUD_COMMON_FLAGS, ...extra });
@@ -95,6 +96,7 @@ export async function run(args: ParsedArgs): Promise<void> {
       if (!/^[0-9a-f]{64}$/.test(txHash)) throw new CliError("--tx must be the 64-hex hash of the refund transfer you sent");
       const r = await cloudFetch<Json>(await env(), "POST", "/v1/admin/refunds", { paymentId, txHash, note: value(args, "--note", true) });
       console.log(`✅ refund recorded for ${r.paymentId} (tx ${r.txHash})${r.order ? `; order ${r.order} marked refunded` : ""}`);
+      if (r.product) console.log(`   ${r.product} is now ${r.entitlement?.state ?? "?"}${r.entitlement?.endsAt ? ` (until ${r.entitlement.endsAt})` : ""}`);
       return;
     }
     case "accounts": {
@@ -124,10 +126,17 @@ export async function run(args: ParsedArgs): Promise<void> {
       }
       return;
     }
+    case "unrecorded": {
+      sub("unrecorded", {}, 0);
+      const { receipts } = await cloudFetch<{ receipts: Json[] }>(await env(), "GET", "/v1/admin/billing/unrecorded");
+      if (receipts.length === 0) console.log("every settled billing receipt is recorded");
+      for (const r of receipts) console.log(`${r.id}  ${r.sku}  payer ${r.payer}  tx ${r.txHash}  ${r.createdAt}`);
+      return;
+    }
     case "ledger-verify": {
       sub("ledger-verify", {}, 0);
       const r = await cloudFetch<Json>(await env(), "POST", "/v1/admin/ledger/verify", {});
-      if (!r.ok) throw new CliError(`LEDGER BROKEN at seq ${r.badSeq}`);
+      if (!r.ok) throw new CliError(`LEDGER BROKEN at seq ${r.badSeq}${r.reason ? `: ${r.reason}` : ""}`);
       console.log(`ledger ok: ${r.entries} entries`);
       return;
     }

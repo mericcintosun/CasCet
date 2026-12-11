@@ -14,6 +14,7 @@ interface Key {
 }
 interface Cloud {
   url: string;
+  config: { assets: { wcspr: { tokensPerUsd: string } } };
   close(): Promise<void>;
 }
 interface CloudTesting {
@@ -80,6 +81,7 @@ describe("cascet cloud buy / plans / status", () => {
     assert.ok(facilitator.lastTx);
     assert.match(text, new RegExp(`https://testnet\\.cspr\\.live/transaction/${facilitator.lastTx}`));
     assert.match(text, /5\.85 WCSPR/);
+    assert.match(text, /= \$0\.01 at 585 WCSPR\/USD \(rate set /);
     const status = (await cli(["status"], key)).join("\n");
     assert.match(status, /hosted_gateway\s+active/);
     const plans = (await cli(["plans"], key)).join("\n");
@@ -101,6 +103,18 @@ describe("cascet cloud buy / plans / status", () => {
     const key = testing.throwawayKey();
     await assert.rejects(cli(["buy", "team_month"], key), /pin CasCet's revenue account/);
     await assert.rejects(cli(["buy", "team_month", `--payto=${testing.TEST_REVENUE}`, "--yes"], key), /--max/);
+  });
+
+  it("refuses when the 402 amount differs from the plans list (e.g. a mistyped rate), before signing", async () => {
+    const key = testing.throwawayKey();
+    const rate = cloud.config.assets.wcspr;
+    const saved = rate.tokensPerUsd;
+    rate.tokensPerUsd = "5850"; // the plans list now says 10x; the running gateway still asks the old amount
+    try {
+      await assert.rejects(cli(["buy", "team_month", `--payto=${testing.TEST_REVENUE}`, "--yes", "--max=99999999999"], key), /the plan says .* refusing/);
+    } finally {
+      rate.tokensPerUsd = saved;
+    }
   });
 
   it("refuses a price above --max", async () => {

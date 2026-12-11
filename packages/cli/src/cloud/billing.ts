@@ -192,8 +192,10 @@ async function buy(args: ParsedArgs, io: BillingIo, out: (line: string) => void)
   const challenge = decodeHeader(first.headers.get("payment-required"));
   const offer = chooseOffer(challenge?.accepts, env, payTo);
 
-  // 2. Show what will be paid and get consent.
+  // 2. Check the amount against the published plan and its rate, show both, get consent.
+  const quote = await planQuote(env, sku, offer);
   out(`${sku}: ${formatToken(offer.amount)} ${offer.symbol} (${offer.amount} raw) to ${offer.payTo} on ${offer.network}`);
+  out(`  = ${quote.priceUsd} at ${quote.tokensPerUsd} ${offer.symbol}/USD (rate set ${quote.rateSetAt})`);
   if (yes) {
     if (BigInt(offer.amount) > BigInt(max!)) throw new CliError(`the price ${offer.amount} raw is above --max=${max}; nothing was paid`);
   } else {
@@ -235,8 +237,8 @@ async function buy(args: ParsedArgs, io: BillingIo, out: (line: string) => void)
   if (txHash) out(`✅ paid: transaction ${txHash}\n  ${explorerTx(env.network, txHash)}`);
   const text = result.content?.[0]?.text ?? "";
   if (result.isError) {
-    out(text.slice(0, 300));
-    return;
+    // Settled (or possibly settled) but not granted yet: never report success to a script.
+    throw new CliError(`${text.slice(0, 300)}\n${UNKNOWN_OUTCOME}`);
   }
   try {
     const granted = JSON.parse(text) as { paymentId?: string; effects?: Array<Record<string, unknown>> };
@@ -265,14 +267,38 @@ interface PlansAnswer {
   network: string;
   payTo: string;
   salesOpen: boolean;
-  assets: Array<{ id: string; symbol: string }>;
-  plans: Array<{ sku: string; kind: string; title: string; amountsRaw: Record<string, string | null> }>;
+  assets: Array<{ id: string; symbol: string; packageHash?: string; tokensPerUsd?: string; rateSetAt?: string }>;
+  plans: Array<{ sku: string; kind: string; title: string; priceUsd?: string | null; amountsRaw: Record<string, string | null> }>;
+}
+
+/**
+ * The plan's USD price and rate for the offered token, from GET /v1/plans.
+ * Refuses when the 402 amount is not the plan's amount (a mistyped rate or a
+ * changed price shows up here, before anything is signed).
+ */
+async function planQuote(env: CloudEnv, sku: string, offer: Offer): Promise<{ priceUsd: string; tokensPerUsd: string; rateSetAt: string }> {
+  let answer: PlansAnswer;
+  try {
+    answer = await cloudFetch<PlansAnswer>(env, "GET", "/v1/plans");
+  } catch (err) {
+    throw new CliError(`cannot read the plans to check the price: ${err instanceof Error ? err.message : String(err)}. Nothing was signed.`);
+  }
+  const asset = (answer.assets ?? []).find(a => a.packageHash !== undefined && normalizePackageHash(a.packageHash) === offer.asset);
+  const plan = (answer.plans ?? []).find(p => p.sku === sku);
+  const planned = asset ? plan?.amountsRaw?.[asset.id] : undefined;
+  if (!asset || !plan || !planned || typeof plan.priceUsd !== "string" || !asset.tokensPerUsd || !asset.rateSetAt) {
+    throw new CliError(`the plans list has no price for ${sku} in ${offer.symbol}; nothing was signed`);
+  }
+  if (planned !== offer.amount) {
+    throw new CliError(`the 402 asks ${offer.amount} raw but the plan says ${planned} raw for ${sku}; refusing. Nothing was signed.`);
+  }
+  return { priceUsd: plan.priceUsd, tokensPerUsd: asset.tokensPerUsd, rateSetAt: asset.rateSetAt };
 }
 
 async function plans(env: CloudEnv, out: (line: string) => void): Promise<void> {
   const answer = await cloudFetch<PlansAnswer>(env, "GET", "/v1/plans");
   out(`CasCet Cloud on ${answer.network}; revenue account ${answer.payTo}; sales ${answer.salesOpen ? "open" : "closed"}`);
-  if (env.payTo && env.payTo !== answer.payTo) out(`⚠️  the server's revenue account differs from your pinned --payto (${env.payTo}): buy will refuse`);
+  if (env.payTo && normalizedOrRaw(env.payTo) !== answer.payTo) out(`⚠️  the server's revenue account differs from your pinned --payto (${env.payTo}): buy will refuse`);
   for (const plan of answer.plans) {
     const amounts = answer.assets
       .map(a => (plan.amountsRaw[a.id] ? `${formatToken(plan.amountsRaw[a.id]!)} ${a.symbol}` : undefined))
@@ -280,13 +306,21 @@ async function plans(env: CloudEnv, out: (line: string) => void): Promise<void> 
       .join(" or ");
     out(`  ${plan.sku.padEnd(22)} ${plan.kind.padEnd(13)} ${plan.title}${amounts ? ` | ${amounts}` : ""}`);
   }
-  out("Buy with: cascet cloud buy <sku> --payto=<revenue account>");
+  out("Buy with: cascet cloud buy <sku> --payto=<revenue account>. Pin CasCet's published revenue account (see the CasCet Cloud docs); do not copy it from this output.");
+}
+
+function normalizedOrRaw(payTo: string): string {
+  try {
+    return normalizePayTo(payTo);
+  } catch {
+    return payTo;
+  }
 }
 
 interface AccountAnswer {
   accountId: string;
   entitlements: Record<string, { state: string; endsAt?: string }>;
-  credit: { usd: string };
+  credit: { usd: string; nano?: string };
   payments: Array<{ sku: string; txHash: string; settledAt: string; network: string }>;
   orders: Array<{ id: string; sku: string; status: string; hoursTotal: number; hoursUsed: number }>;
 }
@@ -296,6 +330,9 @@ async function status(env: CloudEnv, out: (line: string) => void): Promise<void>
   out(`account ${a.accountId}`);
   for (const [product, e] of Object.entries(a.entitlements)) out(`  ${product.padEnd(15)} ${e.state}${e.endsAt ? ` (until ${e.endsAt})` : ""}`);
   out(`  credit          ${a.credit.usd}`);
+  if (a.credit.nano !== undefined && /^-\d+$/.test(a.credit.nano)) {
+    out("  ⚠️  your prepaid credit is below zero: top it up (cascet cloud buy credit_small) before paid calls stop");
+  }
   for (const o of a.orders) out(`  order ${o.id} ${o.sku} ${o.status} (${o.hoursUsed}/${o.hoursTotal} h)`);
   if (a.payments.length > 0) out("payments:");
   for (const p of a.payments) out(`  ${p.settledAt} ${p.sku} ${explorerTx(p.network, p.txHash)}`);

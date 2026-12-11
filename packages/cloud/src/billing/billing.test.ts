@@ -6,7 +6,7 @@ import { createPayingFetch } from "@cascet/client";
 import { SKUS } from "../catalog.js";
 import { fakeSettledReceipt, signIn, tempCloud, TEST_REVENUE, TEST_WCSPR, throwawayKey, type TempCloud, type ThrowawayKey } from "../testing.js";
 import { billingAdmission, billingGatewayConfig, billingReceiptHandler, billingReceiptsPath, replayBillingReceipts } from "./gateway.js";
-import { createBillingModule } from "./index.js";
+import { createBillingModule, plansView, unrecordedReceipts } from "./index.js";
 import { fakeFacilitator, type FakeFacilitator } from "./testing.js";
 
 const DAY = 86_400_000;
@@ -166,6 +166,42 @@ describe("billing: buying through CasCet's own x402 paywall", () => {
     assert.equal(recorded?.effects[0]?.kind, "subscription");
     const n = cloud.ctx.db.sql.prepare("SELECT COUNT(*) AS n FROM entitlements WHERE ref = ?").get(receipt.id) as { n: number };
     assert.equal(Number(n.n), 1);
+  });
+
+  it("a receipt seen first as unknown, then settled, is granted once (also after a replay)", () => {
+    const handle = billingReceiptHandler(cloud.ctx);
+    const settled = fakeSettledReceipt({ tool: "credit_small" });
+    handle({ ...settled, status: "unknown", txHash: undefined });
+    assert.equal(cloud.ctx.ledger.paymentById(settled.id), undefined);
+    handle(settled);
+    const path = billingReceiptsPath(cloud.ctx);
+    mkdirSync(dirname(path), { recursive: true });
+    appendFileSync(path, `${JSON.stringify(settled)}\n`);
+    replayBillingReceipts(cloud.ctx);
+    const payments = cloud.ctx.db.sql.prepare("SELECT COUNT(*) AS n FROM payments WHERE payment_id = ?").get(settled.id) as { n: number };
+    const entries = cloud.ctx.db.sql.prepare("SELECT COUNT(*) AS n FROM ledger_entries WHERE kind = 'payment' AND ref = ?").get(settled.id) as { n: number };
+    assert.equal(Number(payments.n), 1);
+    assert.equal(Number(entries.n), 1);
+    assert.deepEqual(unrecordedReceipts(cloud.ctx), []);
+  });
+
+  it("lists settled receipts that have no payment row yet", () => {
+    const lost = fakeSettledReceipt({ tool: "team_month" });
+    appendFileSync(billingReceiptsPath(cloud.ctx), `${JSON.stringify(lost)}\n`);
+    assert.deepEqual(
+      unrecordedReceipts(cloud.ctx).map(r => r.id),
+      [lost.id],
+    );
+    replayBillingReceipts(cloud.ctx);
+    assert.deepEqual(unrecordedReceipts(cloud.ctx), []);
+  });
+
+  it("the placeholder list price is shown to admins only, and the rate to everyone", () => {
+    const shown = { ...cloud.config, catalog: { ...cloud.config.catalog, showPrices: true } };
+    const forCustomer = JSON.stringify(plansView({ config: shown }, { admin: false }));
+    assert.ok(!forCustomer.includes("PLACEHOLDER"), forCustomer);
+    assert.match(forCustomer, /"tokensPerUsd":"585"/);
+    assert.match(JSON.stringify(plansView({ config: shown }, { admin: true })), /PLACEHOLDER \$49/);
   });
 
   it("mainnet without both locks refuses every paid SKU", () => {

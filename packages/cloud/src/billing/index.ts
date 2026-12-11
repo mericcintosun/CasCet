@@ -1,6 +1,7 @@
+import { existsSync } from "node:fs";
 import { Router, type NextFunction, type Request, type Response } from "express";
-import type { RunningGateway } from "@cascet/gateway";
-import { CATALOG, SKUS, tokenAmountRaw, type Product } from "../catalog.js";
+import { ReceiptStore, type RunningGateway } from "@cascet/gateway";
+import { CATALOG, isSku, SKUS, tokenAmountRaw, type Product } from "../catalog.js";
 import { logSafe, sendError, type CloudContext, type CloudModule } from "../context.js";
 import { nanoToUsd } from "../money.js";
 import { createProxyHandler } from "../proxy.js";
@@ -9,6 +10,8 @@ import {
   BILLING_BASE_PATH,
   billingAssetIds,
   billingAssetPackage,
+  billingReceiptsPath,
+  replayBillingReceipts,
   startBillingGateway,
   type BillingGatewayOptions,
 } from "./gateway.js";
@@ -32,14 +35,22 @@ function attempt<T>(fn: () => T): T | null {
   }
 }
 
-export function plansView(ctx: Pick<CloudContext, "config">): Record<string, unknown> {
+export function plansView(ctx: Pick<CloudContext, "config">, viewer: { admin?: boolean } = {}): Record<string, unknown> {
   const cfg = ctx.config;
   const assetIds = billingAssetIds(cfg);
   return {
     network: cfg.network,
     payTo: cfg.revenue.payTo,
     salesOpen: cfg.billing.salesOpen,
-    assets: assetIds.map(id => ({ id, packageHash: billingAssetPackage(cfg, id), symbol: id === "wcspr" ? "WCSPR" : "CX402", decimals: 9 })),
+    // The rate is shown so a buyer can check the token amount against the USD price.
+    assets: assetIds.map(id => ({
+      id,
+      packageHash: billingAssetPackage(cfg, id),
+      symbol: id === "wcspr" ? "WCSPR" : "CX402",
+      decimals: 9,
+      tokensPerUsd: cfg.assets[id]!.tokensPerUsd,
+      rateSetAt: cfg.assets[id]!.rateSetAt,
+    })),
     plans: SKUS.map(sku => {
       const e = CATALOG[sku];
       const priceUsd = attempt(() => (cfg.catalog.prices[sku] ?? (cfg.network === "casper:casper-test" ? e.testnetUsd : null)) as string | null);
@@ -55,8 +66,8 @@ export function plansView(ctx: Pick<CloudContext, "config">): Record<string, unk
         priceUsd,
         amountsRaw: Object.fromEntries(assetIds.map(id => [id, priceUsd === null ? null : attempt(() => tokenAmountRaw(cfg, sku, id).toString())])),
         purchaseUrl: `${cfg.publicOrigin}${BILLING_BASE_PATH}/tools/${sku}`,
-        // The placeholder list price is the owner's view only, and only once he turns showPrices on.
-        ...(cfg.catalog.showPrices ? { listUsd: e.listUsdPlaceholder } : {}),
+        // The placeholder list price is the owner's (admin's) view only, and only once he turns showPrices on.
+        ...(cfg.catalog.showPrices && viewer.admin ? { listUsd: e.listUsdPlaceholder } : {}),
       };
     }),
   };
@@ -104,6 +115,27 @@ export function accountView(ctx: Pick<CloudContext, "db" | "ledger" | "now">, ac
 
 /** How often a billing gateway that failed to start (facilitator unreachable) is tried again. */
 export const BILLING_RETRY_MS = 60_000;
+/** How often settled receipts that are not yet in the ledger are recorded again. */
+export const BILLING_REPLAY_MS = 5 * 60_000;
+
+/** Settled SKU receipts in the billing receipts log that have no payments row. */
+export function unrecordedReceipts(ctx: Pick<CloudContext, "config" | "db">): Array<{ id: string; sku: string; payer: string; txHash: string; createdAt: string }> {
+  const path = billingReceiptsPath(ctx);
+  if (!existsSync(path)) return [];
+  const has = ctx.db.sql.prepare("SELECT 1 FROM payments WHERE payment_id = ?");
+  return new ReceiptStore(path)
+    .list()
+    .filter(
+      r =>
+        r.status === "settled" &&
+        r.txHash &&
+        isSku(r.tool) &&
+        r.payTo.toLowerCase() === ctx.config.revenue.payTo &&
+        r.network === ctx.config.network &&
+        !has.get(r.id),
+    )
+    .map(r => ({ id: r.id, sku: r.tool, payer: r.payer, txHash: r.txHash!, createdAt: r.createdAt }));
+}
 
 export function createBillingModule(opts: BillingGatewayOptions = {}): CloudModule {
   // Per service instance (tests run several in one process).
@@ -112,14 +144,18 @@ export function createBillingModule(opts: BillingGatewayOptions = {}): CloudModu
     routes(ctx) {
       const router = Router();
       const apiLimit = rateLimit({ perMinute: 120, key: byIp });
-      router.get("/v1/plans", apiLimit, ctx.auth.requireSession(), (_req, res) => {
-        res.json(plansView(ctx));
+      router.get("/v1/plans", apiLimit, ctx.auth.requireSession(), (req, res) => {
+        res.json(plansView(ctx, { admin: ctx.config.adminPublicKeys.includes(req.cloud!.publicKey) }));
+      });
+      router.get("/v1/admin/billing/unrecorded", apiLimit, ctx.auth.requireAdmin(), (_req, res) => {
+        res.json({ receipts: unrecordedReceipts(ctx) });
       });
       router.get("/v1/account", apiLimit, ctx.auth.requireSession(), (req, res) => {
         res.json(accountView(ctx, req.cloud!.accountId));
       });
 
       const proxy = createProxyHandler({
+        host: ctx.config.hosted.tenantHost,
         maxBodyBytes: 1024 * 1024,
         timeoutMs: PAY_PROXY_TIMEOUT_MS,
         resolve: req => {
@@ -155,7 +191,7 @@ export function createBillingModule(opts: BillingGatewayOptions = {}): CloudModu
             return;
           }
           gateways.set(ctx, gateway);
-          ctx.log.info(`billing gateway on 127.0.0.1:${gateway.port} (${ctx.config.network}, sales ${ctx.config.billing.salesOpen ? "open" : "closed"})`);
+          ctx.log.info(`billing gateway on ${ctx.config.hosted.tenantHost}:${gateway.port} (${ctx.config.network}, sales ${ctx.config.billing.salesOpen ? "open" : "closed"})`);
         } catch (err) {
           if (closed) return;
           ctx.log.error(`billing gateway did not start (retry in ${BILLING_RETRY_MS / 1000} s): ${logSafe(err)}`);
@@ -164,9 +200,19 @@ export function createBillingModule(opts: BillingGatewayOptions = {}): CloudModu
         }
       };
       await attemptStart();
+      // A payment that settled but failed to record (e.g. the database was busy) is retried, not left until a restart.
+      const replayTimer = setInterval(() => {
+        try {
+          replayBillingReceipts(ctx);
+        } catch (err) {
+          ctx.log.error(`billing: replaying receipts failed: ${logSafe(err)}`);
+        }
+      }, BILLING_REPLAY_MS);
+      replayTimer.unref();
       return {
         close: async () => {
           closed = true;
+          clearInterval(replayTimer);
           if (timer) clearTimeout(timer);
           const gateway = gateways.get(ctx);
           gateways.delete(ctx);

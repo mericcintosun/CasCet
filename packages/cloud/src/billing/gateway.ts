@@ -68,7 +68,8 @@ export function billingGatewayConfig(cfg: CloudContext["config"]): { config: Cas
     assets,
     facilitator,
     pricing: { tools, freeTools: [CATALOG_TOOL] },
-    host: "127.0.0.1",
+    // The same dedicated loopback address as the tenant gateways (the egress rules allow only it).
+    host: cfg.hosted.tenantHost,
     port: 0,
     publicUrl: cfg.publicOrigin,
     receipts: { expose: "off" },
