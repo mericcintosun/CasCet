@@ -2,7 +2,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { rich } from "@/components/i18n/rich";
-import { SmartLink } from "@/components/links";
+import { SmartLink } from "@/components/shared/links";
 import { LogoMark } from "@/components/site/logo";
 import { Reveal } from "@/components/motion/reveal";
 import { SectionHeading } from "@/components/shared/section-heading";

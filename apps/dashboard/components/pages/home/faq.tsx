@@ -1,5 +1,5 @@
 import { rich } from "@/components/i18n/rich";
-import { ExternalLink } from "@/components/links";
+import { ExternalLink } from "@/components/shared/links";
 import { Reveal } from "@/components/motion/reveal";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { HOME_IDS, type HomeView } from "@/lib/home-view";

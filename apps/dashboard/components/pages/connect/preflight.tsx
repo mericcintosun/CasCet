@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { ShieldAlert } from "lucide-react";
-import { ExternalLink } from "@/components/links";
+import { ExternalLink } from "@/components/shared/links";
 import { Button } from "@/components/ui/button";
 import { KEYGEN_COMMAND } from "@/lib/connect-config";
 import type { CommonDictionary } from "@/lib/i18n/en/common";

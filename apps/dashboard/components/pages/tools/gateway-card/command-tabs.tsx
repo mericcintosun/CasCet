@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CopyButton } from "@/components/copy-button";
+import { CopyButton } from "@/components/shared/copy-button";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { TypedTerminal, type TerminalLine } from "@/components/motion/typed-terminal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";

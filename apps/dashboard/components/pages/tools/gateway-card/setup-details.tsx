@@ -1,6 +1,6 @@
 "use client";
 
-import { CopyButton } from "@/components/copy-button";
+import { CopyButton } from "@/components/shared/copy-button";
 import { LiveDot } from "@/components/shared/live-dot";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import type { Lang } from "@/lib/i18n/config";

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { SmartLink } from "@/components/links";
+import { SmartLink } from "@/components/shared/links";
 import { Button } from "@/components/ui/button";
 import type { Lang } from "@/lib/i18n/config";
 import type { CommonDictionary } from "@/lib/i18n/en/common";

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { rich } from "@/components/i18n/rich";
-import { ExternalLink } from "@/components/links";
+import { ExternalLink } from "@/components/shared/links";
 import { MediaFrame } from "@/components/motion/media-frame";
 import { Reveal } from "@/components/motion/reveal";
 import { renderTerm } from "@/components/shared/render-term";

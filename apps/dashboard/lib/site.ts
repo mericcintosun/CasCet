@@ -55,7 +55,7 @@ export const ONCHAIN_DOC_URL = `${GITHUB_URL}/blob/main/docs/onchain.md`;
 // Always use these constants; never copy their text into a page.
 
 // X for now; an email address comes later. Render the link with
-// SmartLink (components/links.tsx), so a mailto: or /path value works without a page edit.
+// SmartLink (components/shared/links.tsx), so a mailto: or /path value works without a page edit.
 /** D4 partner contact channel and reply time: owner decision 2026-12-11. */
 export const PARTNER_CONTACT = {
   label: "Become a design partner",

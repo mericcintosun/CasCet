@@ -1,7 +1,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { LanguageSwitch } from "@/components/i18n/language-switch";
-import { ExternalLink, SmartLink } from "@/components/links";
+import { ExternalLink, SmartLink } from "@/components/shared/links";
 import { Logo } from "@/components/site/logo";
 import type { Lang } from "@/lib/i18n/config";
 import type { CommonDictionary } from "@/lib/i18n/en/common";

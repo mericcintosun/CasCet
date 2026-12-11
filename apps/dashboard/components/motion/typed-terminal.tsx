@@ -3,7 +3,7 @@
 import * as React from "react";
 import { RotateCcw } from "lucide-react";
 import { useInView } from "motion/react";
-import { TERM, TerminalCard } from "@/components/site/terminal-card";
+import { TERM, TerminalCard } from "@/components/shared/terminal-card";
 import { useReducedMotionAfterMount } from "@/lib/motion/use-reduced-motion";
 import { cn } from "@/lib/utils";
 

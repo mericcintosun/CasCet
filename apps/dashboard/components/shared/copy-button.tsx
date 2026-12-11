@@ -1,10 +1,13 @@
 "use client";
 
-import * as React from "react";
 import { Check, Copy } from "lucide-react";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { format } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils";
+import { useCopy } from "./use-copy";
+
+/** How long the check stays before the copy icon returns. */
+const COPIED_MS = 1600;
 
 /**
  * Copies `text` to the clipboard and flips to a check for a moment, in the old look. `label` names what it
@@ -27,25 +30,9 @@ export function CopyButton({
   disabledReason?: string;
 }) {
   const { ui } = useI18n();
-  const [copied, setCopied] = React.useState(false);
-  const [failed, setFailed] = React.useState(false);
-  const timer = React.useRef<number | undefined>(undefined);
-  React.useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  const copy = async () => {
-    if (disabled) return;
-    window.clearTimeout(timer.current);
-    try {
-      await navigator.clipboard.writeText(text);
-      setFailed(false);
-      setCopied(true);
-      timer.current = window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      // Clipboard blocked (permissions, an insecure origin): the text can still be selected by hand.
-      setCopied(false);
-      setFailed(true);
-    }
-  };
+  const { state, copy } = useCopy(COPIED_MS);
+  const copied = state === "copied";
+  const failed = state === "failed";
 
   const name = disabled
     ? `${format(ui.copy.unavailable, { what: label })}${disabledReason ? `, ${disabledReason}` : ""}`
@@ -55,7 +42,9 @@ export function CopyButton({
     <>
       <button
         type="button"
-        onClick={copy}
+        onClick={() => {
+          if (!disabled) void copy(text);
+        }}
         disabled={disabled}
         title={disabled ? disabledReason : undefined}
         aria-label={name}

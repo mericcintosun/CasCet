@@ -8,7 +8,7 @@ import { ChevronDown } from "lucide-react";
 import { rich } from "@/components/i18n/rich";
 import { richFormat } from "@/components/i18n/rich-format";
 import { useI18n } from "@/components/i18n/i18n-provider";
-import { ExternalLink } from "@/components/links";
+import { ExternalLink } from "@/components/shared/links";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { buildClaudeCodeRemoveCommand, CLI_SPEC, DEFAULT_KEY_PATH, fullPathCommand, KEYGEN_COMMAND, sanitizeServerName } from "@/lib/connect-config";

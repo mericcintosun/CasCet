@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { SmartLink } from "@/components/links";
+import { SmartLink } from "@/components/shared/links";
 import { Reveal } from "@/components/motion/reveal";
 import { Spotlight } from "@/components/motion/spotlight";
 import { SectionHeading } from "@/components/shared/section-heading";
