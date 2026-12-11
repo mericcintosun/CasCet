@@ -2,6 +2,38 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The stand-in for Geist Sans while it loads (app/fonts.ts): Arial, scaled per weight so a line is as wide as it
+   will be in Geist (measured on this site's own text: regular 101.9%, medium 103.9%, semibold and bolder against
+   Arial Bold 99.6%). The ascent and descent keep Geist's baseline. Text then breaks the same way before and after
+   the font arrives, so nothing jumps. */
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial"), local("ArialMT"), local("Helvetica Neue"), local("Helvetica"), local("Liberation Sans");
+  font-weight: 100 450;
+  size-adjust: 101.9%;
+  ascent-override: 98.6%;
+  descent-override: 28.95%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial"), local("ArialMT"), local("Helvetica Neue"), local("Helvetica"), local("Liberation Sans");
+  font-weight: 451 550;
+  size-adjust: 103.9%;
+  ascent-override: 96.7%;
+  descent-override: 28.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Helvetica Neue Bold"), local("Helvetica Bold"), local("Liberation Sans Bold");
+  font-weight: 551 900;
+  size-adjust: 99.6%;
+  ascent-override: 100.9%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
 @layer base {
   /* ── CasCet design tokens ──────────────────────────────────────────────
      Dark-first "machine money" system. Accent = electric acid-lime; a teal

@@ -4,30 +4,16 @@ import * as React from "react";
 import { RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { formatUtcDateTime } from "@/lib/format-date";
 import type { HomeView } from "@/lib/home-view";
 import type { Lang } from "@/lib/i18n/config";
 import type { PlaygroundDictionary } from "@/lib/i18n/en/playground";
 import { format } from "@/lib/i18n/format";
-import { showPrice } from "@/lib/playground/amounts";
-import { SIM_SELLER_IDS, SIM_TOKENS, SIM_TOKEN_IDS, type PlaygroundCall, type PlaygroundScenario } from "@/lib/playground/scenario";
-import {
-  BUDGET_RANGES,
-  LIMIT_ENV,
-  LIMIT_IDS,
-  budgetRows,
-  lastOutcomes,
-  latestEntry,
-  limitOf,
-  limitOfEnv,
-  setAllowed,
-  setBudget,
-  switchLimit,
-  type LimitId,
-} from "@/lib/playground/session";
+import { showDollars } from "@/lib/playground/amounts";
+import { PLAYGROUND_CALLS, SIM_SELLER_IDS, SIM_TOKEN_IDS, type PlaygroundCall } from "@/lib/playground/scenario";
+import { BUDGET_RANGES, LIMIT_IDS, budgetRows, lastOutcomes, limitOf, setAllowed, setBudget, type LimitId } from "@/lib/playground/session";
 import { cn } from "@/lib/utils";
-import { AmountField } from "./amount-field";
 import { BudgetMeter } from "./budget-meter";
 import { CallPad, type CallPadItem } from "./call-pad";
 import { LimitRow } from "./limit-row";
@@ -38,81 +24,49 @@ import { usePlayground } from "./use-playground";
 export interface LimitsPlaygroundProps {
   /** getDictionary(lang).playground */
   t: PlaygroundDictionary;
-  /** homeView(...).limits.items: the four limits ({ env, title, body }) in the bridge's order. */
+  /** homeView(...).limits.items: the four limits ({ id, title, body }) in the order CasCet checks them. */
   items: HomeView["limits"]["items"];
-  /** playgroundScenario(prices) of lib/playground/scenario.ts, built on the server. */
-  scenario: PlaygroundScenario;
   lang: Lang;
   className?: string;
 }
 
-type Item = LimitsPlaygroundProps["items"][number];
 type Budget = "perCall" | "perSession";
 type ListLimit = "payTo" | "assets";
 
 /**
- * The limits playground of the home page (#limits, design-v5.md home §3): one instrument instead of four cards.
- * Left, "Your limits": the bridge's four limits, each with a switch and its control. Right, a simulated agent
- * session: six sample calls, the track a payment travels (agent → bridge and its four gates → paid tool), the
- * bridge's decisions in a live log, and the session budget per token. Every decision comes from
- * lib/playground (the mirror of the bridge's SpendPolicy), so a refusal shows the bridge's exact words. Clearly a
- * simulation: nothing is paid or signed, and no real account, hash or balance appears.
+ * The limits playground of the home page (#limits): one instrument instead of four cards. Left, "Your limits":
+ * who the agent can pay, in which token, the most per call and the most per session. Right, a simulated agent:
+ * six sample calls, the path a payment travels (agent → CasCet and its four checks → paid tool), what happened to
+ * each call in plain words, and what is left of the session limit. Every decision comes from lib/playground.
+ * Clearly a simulation: prices are sample dollar amounts, nothing is paid, and no account or balance appears.
  */
-export function LimitsPlayground({ t, items, scenario, lang, className }: LimitsPlaygroundProps) {
-  const pg = usePlayground(scenario);
+export function LimitsPlayground({ t, items, lang, className }: LimitsPlaygroundProps) {
+  const pg = usePlayground();
   const { controls, editControls } = pg;
   const uid = React.useId();
-  const [invalid, setInvalid] = React.useState<Record<Budget, boolean>>({ perCall: false, perSession: false });
 
-  const byLimit = React.useMemo(() => {
-    const map = new Map<LimitId, Item>();
-    for (const item of items) {
-      const id = limitOfEnv(item.env);
-      if (id) map.set(id, item);
-    }
-    return map;
-  }, [items]);
-  const itemOf = (id: LimitId): Item => byLimit.get(id) ?? { env: LIMIT_ENV[id], title: id, body: "" };
-  const titleOf = (id: LimitId) => itemOf(id).title;
-  const priceOf = (call: PlaygroundCall) => showPrice(call.amount, SIM_TOKENS[call.tokenId].symbol, lang);
+  const itemOf = (id: LimitId) => items.find((item) => item.id === id) ?? { id, title: id, body: "" };
   const idOf = (id: LimitId, part: "title" | "note") => `${uid}-${id}-${part}`;
-
-  const flagInvalid = React.useMemo(
-    () =>
-      Object.fromEntries(
-        (["perCall", "perSession"] as const).map((id) => [
-          id,
-          (value: boolean) => setInvalid((state) => (state[id] === value ? state : { ...state, [id]: value })),
-        ]),
-      ) as Record<Budget, (value: boolean) => void>,
-    [],
-  );
-
-  const note = (id: LimitId): { text: string; warn: boolean } => {
-    if (!controls[id].on) return { text: t.limits.off[id], warn: true };
-    if ((id === "payTo" || id === "assets") && controls[id].ids.length === 0) return { text: t.limits.emptyList, warn: true };
-    if ((id === "perCall" || id === "perSession") && invalid[id]) return { text: t.limits.invalidAmount, warn: true };
-    return { text: itemOf(id).body, warn: false };
-  };
+  const dollars = (cents: number) => showDollars(cents, lang);
 
   const listControl = (id: ListLimit) => {
     const options =
       id === "payTo"
-        ? SIM_SELLER_IDS.map((s) => ({ value: s, label: t.sellers[s] }))
-        : SIM_TOKEN_IDS.map((s) => ({ value: s, label: SIM_TOKENS[s].symbol }));
+        ? SIM_SELLER_IDS.map((value) => ({ value, label: t.sellers[value] }))
+        : SIM_TOKEN_IDS.map((value) => ({ value, label: t.tokens[value] }));
     return (
       <ToggleGroup
         type="multiple"
         variant="outline"
         size="sm"
-        value={controls[id].ids}
+        value={controls[id]}
         onValueChange={(values) => editControls((c) => setAllowed(c, id, values))}
-        disabled={!controls[id].on}
-        aria-label={titleOf(id)}
+        aria-labelledby={idOf(id, "title")}
+        aria-describedby={idOf(id, "note")}
         className="justify-start gap-1.5"
       >
         {options.map((option) => (
-          <ToggleGroupItem key={option.value} value={option.value} className={cn("group gap-2", id === "assets" && "font-mono")}>
+          <ToggleGroupItem key={option.value} value={option.value} className="group gap-2">
             <span
               aria-hidden
               className="h-1.5 w-1.5 rounded-full border border-muted-foreground/70 transition-colors duration-micro group-data-[state=on]:border-primary group-data-[state=on]:bg-primary"
@@ -124,57 +78,51 @@ export function LimitsPlayground({ t, items, scenario, lang, className }: Limits
     );
   };
 
-  const ticks = React.useMemo(() => [...new Set(scenario.calls.map((call) => Number(call.amount)))], [scenario.calls]);
-  const amountControl = (id: Budget) => (
-    <AmountField
-      value={controls[id].amount}
-      onValue={(whole) => editControls((c) => setBudget(c, id, whole))}
-      onInvalid={flagInvalid[id]}
-      range={BUDGET_RANGES[id]}
-      ticks={id === "perCall" ? ticks : undefined}
-      disabled={!controls[id].on}
-      lang={lang}
-      unit={t.limits.unit}
-      thumbLabel={titleOf(id)}
-      fieldLabel={format(t.limits.fieldLabel, { limit: titleOf(id), unit: t.limits.unit })}
-      describedBy={idOf(id, "note")}
+  const budgetControl = (id: Budget) => (
+    <Slider
+      value={[Math.min(Math.max(controls[id], BUDGET_RANGES[id].min), BUDGET_RANGES[id].max)]}
+      {...BUDGET_RANGES[id]}
+      onValueChange={([cents]) => {
+        if (cents !== undefined) editControls((c) => setBudget(c, id, Math.round(cents)));
+      }}
+      thumbLabel={itemOf(id).title}
+      valueText={dollars(controls[id])}
+      className="py-1.5"
     />
   );
 
+  const detailOf = (call: PlaygroundCall) => `${t.sellers[call.sellerId]} · ${t.tokens[call.tokenId]}`;
   const outcomes = lastOutcomes(pg.session);
   const flyingId = pg.flight ? (pg.shown?.call.id ?? null) : null;
-  const calls: CallPadItem[] = scenario.calls.map((call) => {
-    const seller = t.sellers[call.sellerId];
-    const price = priceOf(call);
-    return {
-      id: call.id,
-      tool: call.toolId,
-      seller,
-      price,
-      label: format(t.session.callLabel, { tool: call.toolId, seller, price }),
-      outcome: outcomes[call.id],
-    };
-  });
+  const calls: CallPadItem[] = PLAYGROUND_CALLS.map((call) => ({
+    id: call.id,
+    tool: t.tools[call.toolId],
+    detail: detailOf(call),
+    price: dollars(call.cents),
+    label: format(t.session.callLabel, {
+      tool: t.tools[call.toolId],
+      seller: t.sellers[call.sellerId],
+      price: dollars(call.cents),
+      token: t.tokens[call.tokenId],
+    }),
+    outcome: outcomes[call.id],
+  }));
   const fire = (id: string) => {
-    const call = scenario.calls.find((c) => c.id === id);
+    const call = PLAYGROUND_CALLS.find((c) => c.id === id);
     if (call) pg.fire(call);
   };
 
   const logItems: LogItem[] = pg.session.entries.map(({ seq, call, decision }) => ({
     seq,
-    tool: call.toolId,
+    tool: t.tools[call.toolId],
     seller: t.sellers[call.sellerId],
     paid: decision.ok,
-    summary: decision.ok
-      ? format(t.session.paid, { price: priceOf(call) })
-      : format(t.session.refused, { limit: titleOf(limitOf(decision.limit)) }),
-    reason: decision.ok ? null : decision.reason,
+    summary: decision.ok ? format(t.session.paid, { price: dollars(call.cents) }) : t.session.blocked[limitOf(decision.limit)],
   }));
 
   const shown = pg.shown;
-  const settled = latestEntry({ ...pg.session, flight: null });
-  const exhausted = settled !== null && !settled.decision.ok && settled.decision.limit === "session";
-  const asOf = scenario.pricesAsOf && formatUtcDateTime(scenario.pricesAsOf, lang);
+  const settled = pg.session.entries[0];
+  const exhausted = settled !== undefined && !settled.decision.ok && settled.decision.limit === "session";
 
   return (
     <div
@@ -191,40 +139,27 @@ export function LimitsPlayground({ t, items, scenario, lang, className }: Limits
       </div>
 
       <div className="grid lg:grid-cols-12">
-        <div className="flex flex-col border-b border-border px-5 pt-5 sm:px-6 sm:pt-6 lg:col-span-5 lg:border-b-0 lg:border-r">
+        <div className="border-b border-border px-5 pt-5 sm:px-6 sm:pt-6 lg:col-span-5 lg:border-b-0 lg:border-r">
           <h3 className="text-heading text-foreground">{t.limits.title}</h3>
           <ul className="mt-1 divide-y divide-border">
-            {LIMIT_IDS.map((id, i) => (
-              <LimitRow
-                key={id}
-                title={titleOf(id)}
-                env={itemOf(id).env}
-                on={controls[id].on}
-                onToggle={(on) => editControls((c) => switchLimit(c, id, on))}
-                switchLabel={format(t.limits.switchLabel, { limit: titleOf(id) })}
-                mark={pg.marks[i] ?? "idle"}
-                note={note(id)}
-                titleId={idOf(id, "title")}
-                noteId={idOf(id, "note")}
-              >
-                {id === "payTo" || id === "assets" ? listControl(id) : amountControl(id)}
-              </LimitRow>
-            ))}
+            {LIMIT_IDS.map((id, i) => {
+              const list = id === "payTo" || id === "assets";
+              const empty = list && controls[id].length === 0;
+              return (
+                <LimitRow
+                  key={id}
+                  title={itemOf(id).title}
+                  value={list ? undefined : dollars(controls[id])}
+                  mark={pg.marks[i] ?? "idle"}
+                  note={empty ? { text: t.limits.emptyList, warn: true } : { text: itemOf(id).body, warn: false }}
+                  titleId={idOf(id, "title")}
+                  noteId={idOf(id, "note")}
+                >
+                  {list ? listControl(id) : budgetControl(id)}
+                </LimitRow>
+              );
+            })}
           </ul>
-          {/* Each column owns its action: the limits reset here, the session restarts under its budget. Quiet
-              while the limits are the starting ones, outlined once there is something to undo. */}
-          <div className="-mx-5 mt-auto border-t border-border px-5 py-3 sm:-mx-6 sm:px-6">
-            <Button
-              type="button"
-              variant={pg.changed ? "outline" : "ghost"}
-              size="sm"
-              onClick={pg.resetControls}
-              className={cn("h-7 gap-1.5 px-2.5", pg.changed ? "text-foreground" : "text-muted-foreground")}
-            >
-              <RotateCcw aria-hidden className="h-3.5 w-3.5" />
-              {t.reset}
-            </Button>
-          </div>
         </div>
 
         <div className="flex min-w-0 flex-col gap-5 p-5 sm:p-6 lg:col-span-7">
@@ -235,33 +170,45 @@ export function LimitsPlayground({ t, items, scenario, lang, className }: Limits
               className="hairline-grid"
               labels={t.track}
               marks={pg.marks}
-              call={shown ? { tool: shown.call.toolId, detail: `${t.sellers[shown.call.sellerId]} · ${priceOf(shown.call)}` } : null}
+              call={shown ? { tool: t.tools[shown.call.toolId], detail: `${t.sellers[shown.call.sellerId]} · ${dollars(shown.call.cents)}` } : null}
               outcome={pg.flight || !shown ? null : shown.decision.ok ? "paid" : "refused"}
               flight={pg.flight}
               reduce={pg.reduce}
               onGate={pg.reveal}
               onLanded={pg.land}
             />
-            <SessionLog
-              className="h-64 border-t border-stage-border bg-stage sm:h-56"
-              title={t.session.logTitle}
-              empty={t.session.logEmpty}
-              items={logItems}
-            />
+            <SessionLog className="h-44 border-t border-stage-border bg-stage lg:h-40" title={t.session.logTitle} empty={t.session.logEmpty} items={logItems} />
           </div>
-          <BudgetMeter
-            t={t.session}
-            rows={budgetRows(pg.limits, pg.session.spent)}
-            lang={lang}
-            onNewSession={pg.newSession}
-            exhausted={exhausted}
-          />
         </div>
-      </div>
 
-      <div className="flex flex-col gap-1 border-t border-border bg-muted/40 px-5 py-3 text-xs leading-5 text-muted-foreground sm:px-6 lg:flex-row lg:justify-between lg:gap-8">
-        <p>{t.fidelity}</p>
-        <p>{asOf ? format(t.prices.live, { time: asOf }) : t.prices.fallback}</p>
+        {/* The foot of the panel: start over under the limits, what is left of the session under the agent. On a
+            phone the meter comes first, right under the list of outcomes. Start over is quiet until there is
+            something to undo, and steps forward once the session limit has blocked a call. */}
+        <div className="order-last flex items-center px-5 pb-5 sm:px-6 lg:order-none lg:col-span-5 lg:border-r lg:border-t lg:border-border lg:py-4">
+          <Button
+            type="button"
+            variant={pg.touched ? "outline" : "ghost"}
+            size="sm"
+            onClick={pg.startOver}
+            className={cn("h-8 gap-1.5 px-3", exhausted ? "border-primary/60 text-foreground" : pg.touched ? "text-foreground" : "-ml-3 text-muted-foreground")}
+          >
+            <RotateCcw aria-hidden className="h-3.5 w-3.5" />
+            {t.startOver}
+          </Button>
+        </div>
+        <BudgetMeter
+          className="px-5 pb-4 sm:px-6 lg:col-span-7 lg:border-t lg:border-border lg:py-4"
+          title={t.session.budgetTitle}
+          leftOf={t.session.budgetLeft}
+          rows={budgetRows(controls, pg.session.spent).map((row) => ({
+            id: row.tokenId,
+            token: t.tokens[row.tokenId],
+            left: dollars(row.left),
+            total: dollars(row.cap),
+            share: row.share,
+            low: row.low,
+          }))}
+        />
       </div>
     </div>
   );

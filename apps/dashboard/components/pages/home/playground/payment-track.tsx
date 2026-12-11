@@ -15,10 +15,10 @@ type Tone = "signal" | "refuse";
 type Outcome = "paid" | "refused" | null;
 
 export interface PaymentTrackProps {
-  labels: { agent: string; bridge: string; tool: string };
+  labels: { agent: string; tool: string };
   /** The four gates as they look now (the travelling call reveals them one by one). */
   marks: readonly GateMark[];
-  /** The call on the track: its tool id and a "Data tools · 5.85 WCSPR" line; null before the first call. */
+  /** The call on the track: its tool in plain words and a "Data tools · $0.02" line; null before the first call. */
   call: { tool: string; detail: string } | null;
   /** How the call on the track ended, once it rests there; null while it travels or when there is none. */
   outcome: Outcome;
@@ -136,13 +136,13 @@ export function PaymentTrack({ labels, marks, call, outcome, flight, reduce, onG
       <div className="flex items-center px-5 pb-[3.75rem] pt-12 sm:px-7">
         <Endpoint side="start" label={labels.agent} warn={bounced} pulse={bounced ? `bounce-${seq ?? "rest"}` : null} />
         <Leg progress={legIn} tone={tone} head={moving === "in"} backward={tone === "refuse"} />
-        <Bridge label={labels.bridge} marks={marks} lit={paid} />
+        <Bridge label="CasCet" marks={marks} lit={paid} />
         <Leg progress={legOut} tone="signal" head={moving === "out"} backward={false} />
         <Endpoint
           side="end"
           label={call?.tool ?? labels.tool}
           detail={call?.detail}
-          mono={call !== null}
+          strong={call !== null}
           paid={paid}
           pulse={paid && !reduce ? `paid-${seq ?? "rest"}` : null}
         />
@@ -205,8 +205,8 @@ interface EndpointProps {
   label: string;
   /** A second caption line (the seller and the price of the call on the track). */
   detail?: string;
-  /** Write the label as code (a tool id). */
-  mono?: boolean;
+  /** Write the label bright (the tool of the call on the track). */
+  strong?: boolean;
   paid?: boolean;
   warn?: boolean;
   /** A key that, when it changes, sends one ring out from the node (paid or bounced back). */
@@ -214,7 +214,7 @@ interface EndpointProps {
 }
 
 /** An end of the path, the agent or the tool, with its caption under it. */
-function Endpoint({ side, label, detail, mono = false, paid = false, warn = false, pulse }: EndpointProps) {
+function Endpoint({ side, label, detail, strong = false, paid = false, warn = false, pulse }: EndpointProps) {
   return (
     <div className="relative z-10 shrink-0">
       <span
@@ -241,7 +241,7 @@ function Endpoint({ side, label, detail, mono = false, paid = false, warn = fals
         )}
       </span>
       <span className={cn("absolute top-full mt-2.5 block", side === "start" ? "left-0 text-left" : "right-0 text-right")}>
-        <span className={cn("block whitespace-nowrap", mono ? "font-mono text-xs text-stage-foreground" : "text-xs text-stage-muted")}>
+        <span className={cn("block whitespace-nowrap", strong ? "text-xs font-medium text-stage-foreground" : "text-xs text-stage-muted")}>
           {label}
         </span>
         {detail && <span className="mt-0.5 block whitespace-nowrap text-[11px] text-stage-muted">{detail}</span>}

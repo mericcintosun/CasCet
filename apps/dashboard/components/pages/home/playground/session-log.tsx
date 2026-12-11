@@ -4,19 +4,16 @@ import * as React from "react";
 import * as m from "motion/react-m";
 import { Check, X } from "lucide-react";
 import { DURATION, EASE } from "@/lib/motion/tokens";
-import { REFUSAL_PREFIX } from "@/lib/playground/policy-sim";
 import { cn } from "@/lib/utils";
 
 export interface LogItem {
   seq: number;
-  /** The MCP tool id (program text, English). */
+  /** The tool, in plain words ("CSPR price"). */
   tool: string;
   seller: string;
   paid: boolean;
-  /** "Paid 5.85 WCSPR" or "Refused by “How much per call”", in the page language. */
+  /** "Paid 5.85 WCSPR" or "Blocked: over your per-call limit", in the page language. */
   summary: string;
-  /** The reason after "payment refused: ", the bridge's own words (English); null when paid. */
-  reason: string | null;
 }
 
 export interface SessionLogProps {
@@ -28,8 +25,8 @@ export interface SessionLogProps {
 }
 
 /**
- * What the bridge decided, newest first: one line per call, and for a refusal the bridge's exact refusal line,
- * "payment refused: …", in English as the program prints it. The list is a polite live region (role="log"), so
+ * What happened, newest first: one line per call in plain words (paid, or blocked and by which limit). The list
+ * is a polite live region (role="log"), so
  * a screen reader hears each outcome as it lands; it scrolls, and takes keyboard focus to do so.
  */
 export function SessionLog({ title, empty, items, className }: SessionLogProps) {
@@ -67,18 +64,11 @@ export function SessionLog({ title, empty, items, className }: SessionLogProps) 
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-[13px] leading-5">
                     <span className="min-w-0">
-                      <code lang="en" className="font-mono text-stage-foreground">
-                        {item.tool}
-                      </code>
+                      <span className="text-stage-foreground">{item.tool}</span>
                       <span className="text-stage-muted"> · {item.seller}</span>
                     </span>
                     <span className={cn("font-medium", item.paid ? "text-primary" : "text-warning")}>{item.summary}</span>
                   </p>
-                  {item.reason !== null && (
-                    <p lang="en" className="mt-1 font-mono text-xs leading-5 text-stage-muted [overflow-wrap:anywhere]">
-                      <span className="text-warning">{REFUSAL_PREFIX.trimEnd()}</span> {item.reason}
-                    </p>
-                  )}
                 </div>
               </m.li>
             ))}
