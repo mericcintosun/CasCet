@@ -67,7 +67,9 @@ export function meterReceipt(ctx: MeterCtx, gatewayId: string, accountId: string
         .prepare("UPDATE usage_events SET status = ?, tx_hash = COALESCE(?, tx_hash), updated_at = ? WHERE receipt_id = ?")
         .run(status, receipt.txHash ?? null, at, receipt.id);
     }
-    if (status !== "settled" || BigInt(prior?.fee_nano ?? 0) !== 0n) return;
+    // The fee is decided once, when a receipt first becomes settled: a call that settled while the fee
+    // was off is never charged later (a replay after the fee is turned on must not bill old calls).
+    if (status !== "settled" || prior?.status === "settled" || BigInt(prior?.fee_nano ?? 0) !== 0n) return;
     const fee = feePerCallNano(ctx);
     if (fee <= 0n) return;
     const charged = ctx.ledger.chargeUsageFee({ accountId, receiptId: receipt.id, feeNano: fee, refTxHash: receipt.txHash });

@@ -45,6 +45,7 @@ try {
   const result = await client.callTool({ name: tool, arguments: args });
   const content = Array.isArray(result.content) ? (result.content as Array<{ type: string; text?: string }>) : [];
   for (const part of content) if (part.type === "text" && part.text !== undefined) console.log(part.text);
+  if (result._meta !== undefined) console.error(`[connect-call] _meta: ${JSON.stringify(result._meta)}`);
   failed = result.isError === true;
 } catch (err) {
   console.error(`[connect-call] ${err instanceof Error ? err.message : String(err)}`);

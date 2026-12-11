@@ -390,4 +390,25 @@ describe("meter and the four usage-fee locks", () => {
       }
     });
   }
+
+  it("never charges a call that settled while the fee was off, when it is replayed after the fee is turned on", () => {
+    const offConfig = cfg(ALL_ON, {});
+    const onEnv = { CASCET_CLOUD_USAGE_FEE: "on" };
+    const db = openDb(join(offConfig.dataDir, "cloud.db"));
+    try {
+      const ledger = createLedger(db, { graceDays: 7, suspendDays: 30 });
+      const seller = `00${"ab".repeat(32)}`;
+      const accountId = ledger.accountForPayer(seller);
+      ledger.recordPayment({ receipt: fakeSettledReceipt({ tool: "credit_small", payer: seller, priceUsd: "$0.05" }), sku: "credit_small" });
+      const old = fakeSettledReceipt({ server: "hosted-demo", tool: "quote", payTo: seller, txHash: "aa".repeat(32) });
+      meterReceipt({ db, ledger, config: offConfig, flags: featureFlags(offConfig, {}), log: cloudLog, now: () => new Date() }, "gw_2", accountId, old);
+      const onCtx = { db, ledger, config: offConfig, flags: featureFlags(offConfig, onEnv), log: cloudLog, now: () => new Date() };
+      meterReceipt(onCtx, "gw_2", accountId, old);
+      assert.equal(ledger.creditBalanceNano(accountId), 50_000_000n);
+      meterReceipt(onCtx, "gw_2", accountId, fakeSettledReceipt({ server: "hosted-demo", tool: "quote", payTo: seller, txHash: "bb".repeat(32) }));
+      assert.equal(ledger.creditBalanceNano(accountId), 49_000_000n);
+    } finally {
+      db.close();
+    }
+  });
 });
