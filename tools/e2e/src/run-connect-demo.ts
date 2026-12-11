@@ -3,6 +3,7 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cascetConfigSchema, type CascetConfig } from "@cascet/core";
 import { startGateway } from "@cascet/gateway";
+import { demoReceiptsAccess, fetchReceipts } from "./demo-paid-call.js";
 import { startRealFacilitator } from "./real-facilitator.js";
 
 /**
@@ -54,7 +55,8 @@ const dataConfig: CascetConfig = cascetConfigSchema.parse({
   upstream: { type: "stdio", command: "node", args: [resolve(ROOT, "servers/casper-defi-data/dist/index.js")] },
   network: "casper:casper-test",
   payTo: SELLER_DATA_ACCOUNT_HASH,
-  asset: { packageHash: X402_TOKEN, name: "CasCet X402 Token", symbol: "WCSPR", decimals: 9, version: "1", tokensPerUsd: 50 },
+  // CasCet's x402 test token (CX402), not Wrapped CSPR.
+  asset: { packageHash: X402_TOKEN, name: "CasCet X402 Token", symbol: "CX402", decimals: 9, version: "1", tokensPerUsd: 50 },
   facilitator: { url: `http://localhost:${FACILITATOR_PORT}` },
   anchoring: {
     contractPackageHash: "hash-bdf8422b69d7bfb7581e7b2c63fbfb0fc8b23701181289411170bce5cf996f97",
@@ -64,6 +66,7 @@ const dataConfig: CascetConfig = cascetConfigSchema.parse({
     chainName: "casper-test",
   },
   pricing,
+  receipts: { expose: "token" },
   port: 4402,
 });
 
@@ -103,7 +106,9 @@ async function main(): Promise<void> {
     allowedPayTo: [SELLER_DATA_ACCOUNT_HASH],
     allowedAssets: [X402_TOKEN],
   });
-  const gateway = await startGateway(dataConfig);
+  // The gateway exposes its receipts to this run only: they are its proof of what Claude paid for.
+  const receiptsAccess = demoReceiptsAccess();
+  const gateway = await startGateway(dataConfig, { env: receiptsAccess.env });
 
   // Point Claude Code at the paid tools through the paying `cascet connect` bridge.
   mkdirSync(SCRATCH, { recursive: true });
@@ -174,7 +179,7 @@ async function main(): Promise<void> {
   await new Promise((r) => setTimeout(r, 500));
   let receipts: Array<{ tool: string; amountRaw: string; status: string; txHash?: string }> = [];
   try {
-    receipts = ((await fetch("http://localhost:4402/receipts").then((r) => r.json())) as { receipts: typeof receipts }).receipts;
+    receipts = await fetchReceipts<(typeof receipts)[number]>("http://localhost:4402", receiptsAccess.token);
   } catch {
     /* ignore */
   }

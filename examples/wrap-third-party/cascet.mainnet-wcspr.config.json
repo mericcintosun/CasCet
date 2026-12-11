@@ -1,0 +1,51 @@
+{
+  "name": "everything-mcp-paid-mainnet-wcspr",
+  "upstream": {
+    "type": "stdio",
+    "command": "npx",
+    "args": [
+      "-y",
+      "@modelcontextprotocol/server-everything@2026.8.31"
+    ]
+  },
+  "network": "casper:casper",
+  "payTo": "REPLACE_WITH_00_PLUS_YOUR_ACCOUNT_HASH",
+  "publicUrl": "REPLACE_WITH_YOUR_PUBLIC_HTTPS_ORIGIN",
+  "asset": {
+    "packageHash": "hash-8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6",
+    "name": "Wrapped CSPR",
+    "symbol": "WCSPR",
+    "decimals": 9,
+    "version": "1",
+    "authorization": "cep3009-value"
+  },
+  "facilitator": {
+    "url": "https://x402-facilitator.cspr.cloud",
+    "apiKey": "${CSPR_CLOUD_TOKEN}",
+    "authScheme": "raw"
+  },
+  "settlement": {
+    "nodeUrl": "https://node.mainnet.casper.network/rpc"
+  },
+  "pricing": {
+    "tools": {
+      "echo": {
+        "price": "$0.01",
+        "description": "Echo a message back"
+      },
+      "get-sum": {
+        "price": "$0.02",
+        "description": "Add two numbers"
+      },
+      "trigger-long-running-operation": {
+        "price": "$0.05",
+        "description": "Long-running job with progress updates; payment settles before it starts",
+        "settleBeforeExecute": true
+      }
+    },
+    "freeTools": [
+      "get-tiny-image"
+    ]
+  },
+  "port": 4412
+}

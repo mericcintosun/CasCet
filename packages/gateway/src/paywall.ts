@@ -3,6 +3,7 @@ import type { AssetAmount, Network, SupportedKind } from "@x402/core/types";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import {
   AUTHORIZATION_STYLE_EXTRA_KEY,
+  apiKeyInClearHost,
   assetsForPrice,
   facilitatorAuthorization,
   facilitatorFor,
@@ -14,6 +15,7 @@ import {
   isPackageHash,
   normalizePackageHash,
   usdPriceToTokenUnits,
+  withPriceSuffix,
   type CascetConfig,
   type FacilitatorConfig,
   type ResolvedAsset,
@@ -297,7 +299,7 @@ export function checkPricing(cfg: CascetConfig): void {
 export function settleablePayTo(value: string): string {
   const payTo = normalizeAccountAddress(value);
   if (/^00[0-9a-f]{64}$/.test(payTo)) return payTo;
-  const hint = "use the payee account's hash instead (for a public key run: npx @cascet/cli account-hash <public-key>)";
+  const hint = "use the payee account's hash instead (for a public key run: cascet account-hash <public-key>)";
   if (/^01[0-9a-f]{64}$/.test(payTo)) {
     throw new Error(
       `payTo ${payTo} is not an account: the x402 Casper scheme (casper-x402 1.0.0) cannot settle to a contract package, ` +
@@ -336,12 +338,20 @@ function facilitatorClient(cfg: CascetConfig, settler: FacilitatorConfig, fetchI
  * never settle, even in a config built in code that bypassed the schema: a
  * legacy-amount token sent to the hosted facilitator (which passes `value`,
  * so every settlement would revert), and the hosted facilitator with a bearer
- * key (it takes the raw access key).
+ * key (it takes the raw access key). It also refuses a facilitator whose key
+ * plain http would carry to another host.
  */
 export function assetRoutes(cfg: CascetConfig, network: Network, options: PaymentRailOptions = {}): AssetRoute[] {
   const clients = new Map<string, FacilitatorClient>();
   return gatewayAssets(cfg).map(asset => {
     const settler = facilitatorFor(cfg, asset);
+    const exposedTo = apiKeyInClearHost(settler);
+    if (exposedTo !== undefined) {
+      throw new Error(
+        `the apiKey of facilitator "${asset.facilitator}" would cross the network unencrypted to ${exposedTo}: ` +
+          "use an https:// facilitator url, or plain http only to this machine",
+      );
+    }
     if (isHostedFacilitatorUrl(settler.url)) {
       if (asset.authorization === "legacy-amount") {
         throw new Error(
@@ -528,7 +538,9 @@ export function buildToolTable(cfg: CascetConfig, rail: PaymentRail, tools: Tool
     };
     visibleTools.push({
       ...tool,
-      description: `${tool.description ?? ""} [PAID: ${policy.price.price} per call via x402/Casper]`.trim(),
+      // CasCet buyers leave the price out of their tool pins (@cascet/core's price-suffix grammar). Without a
+      // buyerHelpUrl this is the 0.1.1 note byte for byte, so bridges of every version keep trusting the tool.
+      description: withPriceSuffix(tool.description, policy.price.price, cfg.buyerHelpUrl),
       _meta: { ...tool._meta, cascet: { priceUsd: policy.price.price, network: cfg.network } },
     });
   }

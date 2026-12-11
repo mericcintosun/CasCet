@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /** How to turn a Casper public key into the payee value CasCet expects. */
 export const ACCOUNT_HASH_HINT =
-  'run "npx @cascet/cli account-hash <public-key>" and use the "00"-prefixed value it prints';
+  'run "cascet account-hash <public-key>" (@cascet/cli) and use the "00"-prefixed value it prints';
 
 const ACCOUNT_HASH_KEY = /^00([0-9a-f]{64})$/;
 const ACCOUNT_HASH_FORMATTED = /^account-hash-([0-9a-f]{64})$/;

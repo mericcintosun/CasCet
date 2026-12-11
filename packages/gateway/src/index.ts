@@ -1,4 +1,13 @@
 export { startGateway, type GatewayHealth, type GatewayOptions, type RunningGateway } from "./server.js";
+export {
+  gatewayProcessHooks,
+  REPEAT_SIGNAL_WINDOW_MS,
+  STOP_SIGNALS,
+  type GatewayProcess,
+  type GatewayProcessHooks,
+  type GatewayProcessHooksOptions,
+  type StopSignal,
+} from "./process-hooks.js";
 export { buildDiscovery, type DiscoveryDocument, type DiscoveryResource } from "./discovery.js";
 export {
   assetAmountFor,
@@ -70,7 +79,7 @@ export {
   type UpstreamConnection,
   type UpstreamState,
 } from "./upstream.js";
-export { ReceiptStore, makeEventPusher } from "./store.js";
+export { ReceiptStore, makeEventPusher, type ReceiptStoreOptions } from "./store.js";
 export { Anchorer, chainNameForNetwork, type AnchorChain, type AnchoringHealth } from "./anchor.js";
 export { TimeoutFacilitatorClient, SettlementIndeterminateError, classifySettleFailure, withoutTrailingSlashes } from "./facilitator.js";
 export {
