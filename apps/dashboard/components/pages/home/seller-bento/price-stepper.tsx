@@ -67,7 +67,7 @@ export function PriceStepper({ t, lang }: { t: HomeView["sellers"]["price"]; lan
         </ToggleGroup>
       )}
 
-      <pre lang="en" className="dark stage overflow-x-auto rounded-xl border border-stage-border px-4 py-3 font-mono text-[13px] leading-relaxed text-stage-muted">
+      <pre lang="en" className="dark stage whitespace-pre-wrap break-words rounded-xl border border-stage-border px-4 py-3 font-mono text-xs leading-relaxed text-stage-muted sm:text-[13px]">
         {/* one line of cascet.config.json: program text, so its key names stay English */}
         <code>
           <span className="text-stage-foreground">{JSON.stringify(tool.toolId)}</span>
@@ -115,7 +115,7 @@ export function PriceStepper({ t, lang }: { t: HomeView["sellers"]["price"]; lan
           </p>
         </div>
         {amount && (
-          <div className="text-right">
+          <div className="sm:text-right">
             <p className="font-mono text-label text-muted-foreground">{t.pays}</p>
             <p className="mt-2 font-mono text-lg font-semibold">
               <NumberTicker value={Number(amount)} decimals={fractionDigits(amount)} locale={lang} duration={320} />{" "}

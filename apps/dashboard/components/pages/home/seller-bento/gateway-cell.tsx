@@ -48,7 +48,7 @@ export function GatewayCell({ t, className }: { t: HomeView["sellers"]["wrap"]; 
           <Node>{t.server}</Node>
         </div>
         <div className="mt-1 flex items-center gap-3 rounded-lg border border-stage-border bg-black/30 py-1.5 pl-3 pr-1.5">
-          <code lang="en" className="min-w-0 flex-1 truncate font-mono text-[13px] text-stage-foreground">
+          <code lang="en" className="min-w-0 flex-1 break-words font-mono text-xs text-stage-foreground sm:truncate sm:text-[13px]">
             <span aria-hidden className="select-none text-stage-muted">
               ${" "}
             </span>
