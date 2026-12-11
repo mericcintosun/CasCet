@@ -117,7 +117,7 @@ export function FlowCanvas({ layout, frame, beams, run, reduce, t, className }: 
         state={states.tool}
         glyph={<Wrench aria-hidden className={glyph} strokeWidth={1.75} />}
       />
-      <CasperLabel layout={layout} label={t.nodes.casper.label} note={t.nodes.casper.note} />
+      <CasperLabel layout={layout} label={t.nodes.casper.label} note={t.nodes.casper.note} settled={frame.ledger} />
     </div>
   );
 }

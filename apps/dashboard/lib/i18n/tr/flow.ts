@@ -25,8 +25,8 @@ export const flow: FlowDictionary = {
       note: "Başka birinin çalıştırdığı, kullanım başına küçük bir ücret alan bir araç.",
     },
     casper: {
-      label: "Casper'da ödendi",
-      note: "Ödeme Casper'ın herkese açık ağına kaydedilir. Şimdilik bu, test ağı.",
+      label: "Casper test ağı",
+      note: "Her ödeme burada, herkese açık olarak kaydedilir. Şimdilik bu bir test ağı; ana ağ henüz açılmadı.",
     },
   },
   limits: {

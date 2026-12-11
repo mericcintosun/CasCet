@@ -54,8 +54,11 @@ export function CasperRail({ layout, settled, run, reduce }: { layout: FlowLayou
   );
 }
 
-/** The rail's name ("Paid on Casper") as a button that explains it (HoverPopover), placed over the drawing. */
-export function CasperLabel({ layout, label, note }: { layout: FlowLayout; label: string; note: string }) {
+/**
+ * The rail's name ("Casper test network") as a button that explains it (HoverPopover), placed over the drawing.
+ * Quiet until a payment has landed on the rail.
+ */
+export function CasperLabel({ layout, label, note, settled }: { layout: FlowLayout; label: string; note: string; settled: boolean }) {
   const { at, align } = layout.rail.label;
   return (
     <div className="absolute" style={pct(layout, at)}>
@@ -63,8 +66,13 @@ export function CasperLabel({ layout, label, note }: { layout: FlowLayout; label
         openOnFocus
         side="top"
         trigger={
-          <span className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium leading-none text-stage-foreground">
-            <span aria-hidden className="h-1.5 w-1.5 rounded-[2px] bg-flow" />
+          <span
+            className={cn(
+              "flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium leading-none transition-colors duration-base",
+              settled ? "text-stage-foreground" : "text-stage-muted",
+            )}
+          >
+            <span aria-hidden className={cn("h-1.5 w-1.5 rounded-[2px] bg-flow transition-opacity duration-base", !settled && "opacity-50")} />
             <span className="underline decoration-stage-muted/50 decoration-dotted underline-offset-[3px] transition-colors duration-micro group-hover:decoration-flow">
               {label}
             </span>

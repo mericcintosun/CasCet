@@ -33,8 +33,8 @@ export const flow = {
       note: "A tool someone else runs, with a small price per use.",
     },
     casper: {
-      label: "Paid on Casper",
-      note: "The payment is recorded on Casper's public network. Today that is the test network.",
+      label: "Casper test network",
+      note: "Every payment is recorded here, in public. Today it is a test network; mainnet is not open yet.",
     },
   },
   /** The four limits on CasCet, in the order it checks them. */

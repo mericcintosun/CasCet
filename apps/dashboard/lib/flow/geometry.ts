@@ -109,18 +109,19 @@ function blocksAround(anchor: number, from: number, to: number, step: number, ma
 function wide(): FlowLayout {
   const lane = 64;
   const agent = { x: 84, y: lane };
-  const cascet = { x: 228, y: lane };
   // As far from the right side as the agent is from the left.
   const tool = { x: 716, y: lane };
-  const railY = 232;
+  // CasCet's outline sits midway between the two, with its glyph at the outline's left.
+  const box = { x: 256, width: 288 };
+  const cascet = { x: box.x + 52, y: lane };
+  const railY = 240;
   const rail = { from: 28, to: 772 };
   const blocks = blocksAround(tool.x, rail.from, rail.to, 24, 14);
-  const ringXs = [288, 324, 360, 396];
-  const rows = [112, 134, 156, 178];
+  const ringXs = [60, 96, 132, 168].map((dx) => cascet.x + dx);
+  const rows = [112, 136, 160, 184];
   // The checklist spans CasCet's outline with the inset of CasCet's glyph (its left edge, at the drawing's usual
   // scale) on both sides; the label starts at that edge, on the outline's top line (36px = the label's middle
   // above the glyph's centre: 20px half glyph, 8px gap, 8px half line).
-  const box = { x: 176, width: 288 };
   const inset = cascet.x - 23 - box.x;
   return {
     orientation: "wide",

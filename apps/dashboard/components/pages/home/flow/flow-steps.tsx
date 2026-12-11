@@ -7,8 +7,6 @@ import { FLOW_PHASES, type FlowPhase } from "@/lib/flow/timeline";
 import { cn } from "@/lib/utils";
 
 export interface FlowStep {
-  /** Who acts in this step ("You", "Your agent", "CasCet"). */
-  tag: string;
   title: string;
   /** A dictionary string: may hold <em>, <strong>, <code> and <term> markup. */
   body: string;
@@ -43,8 +41,8 @@ const BODY_RENDERERS = {
 };
 
 /**
- * The three steps beside the diagram, synced with it: the current one is bright, with a lime line that fills as its
- * phase plays; a click plays the diagram from that step. The texts of all three share one slot under the list
+ * The three numbered steps beside the diagram, synced with it: the current one is bright, with a lime line (the
+ * contrast-safe lime in the light theme) that fills as its phase plays; a click plays the diagram from that step. The texts of all three share one slot under the list
  * (the current one shows), so the column keeps its height as the steps change. Each step's button is described by
  * its text, so a screen reader hears it on focus.
  */
@@ -64,14 +62,14 @@ export function FlowSteps({ steps, phase, spans, run, running, playing, onSeek, 
                 aria-current={current ? "step" : undefined}
                 aria-describedby={`${id}-${i}`}
                 onClick={() => onSeek(stepPhase)}
-                className="group -ml-px block w-full rounded-r-md py-3 pl-5 pr-2 text-left transition-colors duration-micro focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="group -ml-px grid w-full grid-cols-[1.5rem_1fr] items-baseline rounded-r-md py-3.5 pl-5 pr-2 text-left transition-colors duration-micro focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                <span className={cn("block font-mono text-label transition-colors duration-base", current ? "text-primary" : "text-muted-foreground")}>
-                  {step.tag}
+                <span aria-hidden className={cn("font-mono text-[13px] tabular-nums transition-colors duration-base", current ? "text-primary" : "text-muted-foreground")}>
+                  {i + 1}
                 </span>
                 <span
                   className={cn(
-                    "mt-1 block text-balance text-[17px] font-semibold leading-snug tracking-tight transition-colors duration-base",
+                    "text-balance text-[17px] font-semibold leading-snug tracking-tight transition-colors duration-base",
                     current ? "text-foreground" : "text-muted-foreground group-hover:text-foreground",
                   )}
                 >
@@ -82,7 +80,7 @@ export function FlowSteps({ steps, phase, spans, run, running, playing, onSeek, 
           );
         })}
       </ol>
-      <div className="mt-5 grid pl-5">
+      <div className="mt-4 grid pl-11">
         {steps.map((step, i) => {
           const current = FLOW_PHASES[i] === phase;
           return (
@@ -134,7 +132,7 @@ function ProgressLine({ current, duration, run, running, playing }: { current: b
     <span
       ref={ref}
       aria-hidden
-      className={cn("absolute -left-px top-0 h-full w-0.5 origin-top bg-primary transition-opacity duration-base", current ? "opacity-100" : "opacity-0")}
+      className={cn("absolute -left-px top-0 h-full w-0.5 origin-top bg-current text-primary transition-opacity duration-base", current ? "opacity-100" : "opacity-0")}
     />
   );
 }

@@ -1,17 +1,14 @@
-import type { HomeView, refusalOutput } from "@/lib/home-view";
 import type { FlowDictionary } from "@/lib/i18n/en/flow";
 import { FlowSection } from "./flow-section";
+import type { FlowStep } from "./flow-steps";
 
 export interface FlowDiagramProps {
   /** getDictionary(lang).flow */
   t: FlowDictionary;
-  /** homeView(lang).how.steps: the three captions beside the diagram (You set the limits, ...). */
-  steps: HomeView["how"]["steps"];
-  /**
-   * Not shown any more: the diagram says "Blocked" in plain words instead of the program's refusal line. Still
-   * accepted so how-it-works.tsx can pass it until it drops the prop.
-   */
-  refusal?: ReturnType<typeof refusalOutput>;
+  /** The three steps beside the diagram, in order: set the limits, the agent asks, CasCet checks (homeView(lang).how.steps). */
+  steps: readonly FlowStep[];
+  /** Ignored: the diagram says "Blocked" in plain words. Accepted only until how-it-works.tsx stops passing it. */
+  refusal?: unknown;
   className?: string;
 }
 

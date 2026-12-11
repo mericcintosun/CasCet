@@ -44,7 +44,7 @@ export function LimitsReadout({ layout, rings, t }: LimitsReadoutProps) {
           <li
             key={limit}
             className={cn(
-              "absolute flex -translate-y-1/2 items-center gap-2 text-[12px] leading-none transition-opacity duration-base",
+              "absolute flex -translate-y-1/2 items-center gap-2 text-[13px] leading-none transition-opacity duration-base",
               align === "center" && "-translate-x-1/2",
               state === "idle" && "opacity-40",
             )}
