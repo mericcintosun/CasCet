@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Bot, Wrench } from "lucide-react";
-import { LogoMark } from "@/components/logo";
+import { LogoMark } from "@/components/site/logo";
 import { Beam, BeamTrack } from "@/components/motion/beam";
 import { toPathD, type FlowLayout } from "@/lib/flow/geometry";
 import { FLOW_BEAMS, nodeStates, type FlowBeamId, type FlowBeamTone, type FlowFrame } from "@/lib/flow/timeline";
