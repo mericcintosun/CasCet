@@ -1,44 +1,24 @@
-"use client";
-
-import type { HomeView, refusalOutput } from "@/lib/home-view";
 import type { FlowDictionary } from "@/lib/i18n/en/flow";
-import { cn } from "@/lib/utils";
+import { FlowSection } from "./flow-section";
+import type { FlowStep } from "./flow-steps";
 
 export interface FlowDiagramProps {
   /** getDictionary(lang).flow */
   t: FlowDictionary;
-  /** homeView(...).how.steps: the three captions ({ tag, title, body }) synced with the diagram. */
-  steps: HomeView["how"]["steps"];
-  /** refusalOutput() of lib/home-view.ts: the bridge's refusal lines, English program output (lang="en"). */
-  refusal: ReturnType<typeof refusalOutput>;
+  /** The three steps beside the diagram, in order: set the limits, the agent asks, CasCet checks (homeView(lang).how.steps). */
+  steps: readonly FlowStep[];
+  /** Ignored: the diagram says "Blocked" in plain words. Accepted only until how-it-works.tsx stops passing it. */
+  refusal?: unknown;
   className?: string;
 }
 
-const NODES = ["agent", "bridge", "gateway", "seller"] as const;
-
 /**
- * STUB from the design lead (feat/site-v5-base), filled by the home builder: the payment flow diagram of
- * design-v5.md (home §2, #how-it-works): Beam along the node path, the four limit rings on the bridge,
- * paid/refused ToggleGroup, HoverPopover notes, the Casper rail. Until then it renders the nodes in order.
+ * The home page's payment flow diagram (#how-it-works): one paid call from your AI agent through CasCet (its four
+ * limits) to the paid tool, with the payment recorded on Casper; or the same call blocked at the per-call limit,
+ * snapping back to the agent. A paid/blocked toggle, pause and replay; each part explains itself in a one-line
+ * popover; the three steps beside it follow the run. Reduced motion shows still frames. Give it the full container
+ * width: it lays out its own split from 56rem of its width (container queries).
  */
-export function FlowDiagram({ t, steps, refusal, className }: FlowDiagramProps) {
-  return (
-    <figure
-      aria-label={t.label}
-      data-steps={steps.length}
-      className={cn("rounded-xl border border-dashed border-border p-6", className)}
-    >
-      <ol className="flex flex-wrap items-center gap-3 text-sm">
-        {NODES.map((node) => (
-          <li key={node} className="rounded-md border border-border px-3 py-1.5 text-foreground">
-            {t.nodes[node].label}
-          </li>
-        ))}
-      </ol>
-      <figcaption lang="en" className="mt-4 whitespace-pre-wrap font-mono text-xs text-muted-foreground">
-        {refusal.refused}
-        {refusal.refusedDetail}
-      </figcaption>
-    </figure>
-  );
+export function FlowDiagram({ t, steps, className }: FlowDiagramProps) {
+  return <FlowSection t={t} steps={steps} className={className} />;
 }

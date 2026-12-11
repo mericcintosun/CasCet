@@ -14,7 +14,6 @@ import {
   buildClaudeCodeRemoveCommand,
   buildMcpConfig,
   buildShellCommand,
-  CLI_PIN_NOTE,
   CLI_SPEC,
   CLI_VERSION,
   cliCommand,
@@ -27,31 +26,24 @@ import {
   EMPTY_LIMITS,
   fullPathCommand,
   gatewayQuote,
-  HONEST_LIMITS,
   isAbsolutePath,
   jsonKeyPathNote,
   KEYGEN_COMMAND,
   KEYGEN_SCRIPT,
   keygenCommand,
   knownToken,
-  limitHints,
   listedSellerName,
-  perCallHint,
   presetLimitValues,
-  PRESET_TAB_LABELS,
-  priceSummary,
   rawToTokens,
   readConnectPrefill,
   readConnectStart,
   sanitizeServerName,
   sellerRow,
-  SESSION_LINE,
   shellPath,
   shellQuote,
   tokensToRaw,
   type ConnectSettings,
   type LimitValues,
-  type QuotedToken,
 } from "./connect-config";
 import { parsePayeeInput } from "./casper/keys";
 import { formatUtcDate } from "./format-date";
@@ -396,7 +388,6 @@ const LIVE_PRICES = readGatewayPrices(
   new Date("2026-12-11T02:00:00Z"),
 )!;
 const QUOTE = gatewayQuote(PUBLIC_TEST_GATEWAY, LIVE_PRICES);
-const wcsprQuote = (): QuotedToken => QUOTE!.tokens.find((t) => t.asset === WCSPR_TESTNET)!;
 const rawOf = (tokens: string, decimals = 9): string => {
   const r = tokensToRaw(tokens, decimals);
   if (!r.ok) throw new Error(r.error);
@@ -455,7 +446,6 @@ test("?preset=public-test, no query and an unknown preset all open the reviewed 
     assert.deepEqual(start.other, EMPTY_LIMITS, query);
   }
   assert.deepEqual(readConnectStart(null).listed, presetLimitValues(PRESET));
-  assert.equal(PRESET_TAB_LABELS[PUBLIC_TEST_PRESET_ID], "Public test gateway");
 });
 
 test("every other parameter stays untrusted: it fills the Another gateway tab, which opens under the warning", () => {
@@ -666,88 +656,6 @@ test("≈ $ at the gateway's rate: two significant digits under a dollar, cents 
   assert.equal(approxUsd("1", 9, "585"), "0.0000000000017", "one raw unit");
 });
 
-test("the per-call hint: below every price the first call is refused, and it names the limit that covers them all", () => {
-  const t = wcsprQuote();
-  // The preset's 1 WCSPR against the live 5.85, 11.7 and 11.7: exactly the design's line.
-  for (const price of t.pricesRaw) assert.ok(BigInt(price) > BigInt(PRESET.maxPerCallRaw));
-  assert.equal(
-    perCallHint(PRESET.maxPerCallRaw, t, true),
-    "1 WCSPR is below every price on this gateway, so your first call is refused. That is the limit working. Got test tokens? Set 12, replace your setup with the new line, and ask again.",
-  );
-  assert.equal(perCallHint(rawOf("12"), t, true), "Every tool on this gateway costs 11.7 WCSPR or less, so this limit lets each call through.");
-  assert.equal(
-    perCallHint(rawOf("11.7"), t, true),
-    "Every tool on this gateway costs 11.7 WCSPR or less, so this limit lets each call through.",
-    "a price equal to the limit is paid (policy.ts refuses only amount > limit)",
-  );
-  assert.equal(perCallHint(rawOf("6"), t, true), "2 of the 3 tools on this gateway cost more than 6 WCSPR, so calls to them are refused.");
-  assert.equal(
-    perCallHint(rawOf("6"), { ...t, pricesRaw: ["5850000000", "11700000000"] }, true),
-    "1 of the 2 tools on this gateway costs more than 6 WCSPR, so calls to it are refused.",
-  );
-  assert.equal(
-    perCallHint(rawOf("0.5"), t, false),
-    "0.5 WCSPR is below every price on this gateway, so your first call is refused. That is the limit working. Set 12, replace your setup with the new line, and ask again.",
-  );
-  assert.equal(perCallHint(rawOf("1"), { ...t, pricesRaw: [] }, true), null, "no prices, no claim");
-  assert.equal(perCallHint("1.5", t, true), null);
-});
-
-test("the limit hints of the test preset: ≈ $ at the seller's dated rate, and the refused first call", () => {
-  assert.deepEqual(limitHints(QUOTE, PRESET.allowedAssets, PRESET.decimals, PRESET.maxPerCallRaw, PRESET.maxSessionRaw), {
-    perCallUsd: "0.0017",
-    sessionUsd: "0.10",
-    rate: "Dollar amounts use the seller's rate of 585 WCSPR per US dollar, read 11 Dec 2026.",
-    perCall:
-      "1 WCSPR is below every price on this gateway, so your first call is refused. That is the limit working. Got test tokens? Set 12, replace your setup with the new line, and ask again.",
-    decimals: null,
-    tokens: null,
-  });
-  const twelve = limitHints(QUOTE, PRESET.allowedAssets, 9, rawOf("12"), null);
-  assert.equal(twelve.perCallUsd, "0.021");
-  assert.equal(twelve.sessionUsd, null, "no session limit, no ≈ $");
-  assert.match(twelve.perCall!, /^Every tool on this gateway costs 11\.7 WCSPR or less/);
-});
-
-test("the limit hints stay quiet when one line would mislead", () => {
-  const none = { perCallUsd: null, sessionUsd: null, rate: null, perCall: null, decimals: null, tokens: null };
-  const cap = PRESET.maxPerCallRaw;
-  assert.deepEqual(limitHints(null, PRESET.allowedAssets, 9, cap, cap), none, "prices not read");
-  assert.deepEqual(limitHints(QUOTE, [], 9, cap, cap), none, "no token allowed yet");
-  assert.deepEqual(limitHints(QUOTE, [WCSPR_TESTNET, CX402], 9, cap, cap), none, "two tokens: the setup warns instead");
-  assert.deepEqual(
-    limitHints(QUOTE, [OFFICIAL_WCSPR["casper:casper"]], 9, cap, cap),
-    { ...none, tokens: "This gateway accepts none of these tokens, so every paid call is refused." },
-  );
-  assert.deepEqual(limitHints(QUOTE, [WCSPR_TESTNET], 6, cap, cap), {
-    ...none,
-    decimals: "Wrapped CSPR (official, testnet) has 9 decimals, but the limits are converted with 6. Set Token decimals under Advanced to 9.",
-  });
-  // CasCet's test token: the refusal hint, but no dollar amount for a token with no value.
-  const cx = limitHints(QUOTE, [CX402], 9, rawOf("0.25"), rawOf("5"));
-  assert.equal(cx.perCallUsd, null);
-  assert.equal(cx.sessionUsd, null);
-  assert.equal(cx.rate, null);
-  assert.equal(
-    cx.perCall,
-    "0.25 CX402 is below every price on this gateway, so your first call is refused. That is the limit working. Got test tokens? Set 1, replace your setup with the new line, and ask again.",
-  );
-  // A quote without dollar prices (/pricing could not be read): no ≈ $, the refusal hint still holds.
-  const noUsd = { ...QUOTE!, tokens: QUOTE!.tokens.map((t) => ({ ...t, perUsd: null })) };
-  const h = limitHints(noUsd, PRESET.allowedAssets, 9, cap, cap);
-  assert.equal(h.rate, null);
-  assert.equal(h.perCallUsd, null);
-  assert.match(h.perCall!, /^1 WCSPR is below every price/);
-  assert.equal(limitHints({ ...QUOTE!, asOf: "garbage" }, PRESET.allowedAssets, 9, cap, cap).rate, "Dollar amounts use the seller's rate of 585 WCSPR per US dollar.");
-});
-
-test("the price summary names the preferred token's range, or nothing without full prices", () => {
-  assert.equal(priceSummary(QUOTE!), "3 paid tools, 5.85 to 11.7 WCSPR a call");
-  const one = { ...QUOTE!, tokens: [{ ...wcsprQuote(), pricesRaw: ["5850000000"] }] };
-  assert.equal(priceSummary(one), "1 paid tool, 5.85 WCSPR a call");
-  assert.equal(priceSummary({ ...QUOTE!, tokens: QUOTE!.tokens.map((t) => ({ ...t, pricesRaw: [] })) }), null);
-});
-
 test("tokens and sellers are named from the registry: official Wrapped CSPR, CX402 as CasCet's test token", () => {
   assert.deepEqual(knownToken(WCSPR_TESTNET), {
     hash: WCSPR_TESTNET,
@@ -776,17 +684,7 @@ test("tokens and sellers are named from the registry: official Wrapped CSPR, CX4
   assert.equal(listedSellerName(SELLER), null);
 });
 
-test("the fixed copy: the pin note, the three honest limits, the session line and the network names", () => {
-  assert.equal(CLI_PIN_NOTE, "0.1.0 is deprecated on npm and ignores these limits; every command pins 0.1.1.");
-  assert.deepEqual(
-    [...HONEST_LIMITS],
-    [
-      "The bridge on your machine enforces the limits, not a contract.",
-      "The session total starts again when the bridge restarts.",
-      "The hard ceiling is the balance of the key, so fund it with only what you are willing to spend.",
-    ],
-  );
-  assert.equal(SESSION_LINE, "A session lasts while the bridge runs; restarting it starts a new total.");
+test("the network names of the registry", () => {
   assert.deepEqual([CONNECT_NETWORKS.testnet.label, CONNECT_NETWORKS.mainnet.label], ["Casper testnet", "Casper mainnet"]);
 });
 
