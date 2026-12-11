@@ -124,8 +124,7 @@ export const sell: SellDictionary = {
       lead: "Ücretli gateway'in dinlediği port ve alıcıların ona ulaştığı https adresi.",
       port: "Gateway portu",
       publicUrl: "Herkese açık adres (publicUrl)",
-      publicUrlHint:
-        "Gateway'inin yol içermeyen https adresi. Alıcıların köprüleri uzak bir gateway'e yalnızca https ile ulaşır; bu yüzden gateway'ini bir HTTPS ters vekil sunucunun (reverse proxy) arkasında çalıştır. Ayara <code>{key}</code> olarak yazılır ve alıcı bağlantısında kullanılır.",
+      publicUrlHint: "Alıcıların gateway'ine ulaşacağı, yol içermeyen https adresi. Gateway'ini bir HTTPS ters vekil sunucunun (reverse proxy) arkasında çalıştır.",
       errors: {
         empty: "alıcıların gateway'ine ulaşacağı https adresini ekle",
         notOrigin: "yol içermeyen bir https adresi gir; örneğin https://mcp.example.com",
@@ -136,8 +135,7 @@ export const sell: SellDictionary = {
       title: "Ödeme",
       lead: "Kazancının gideceği hesap (Casper test ağında).",
       payTo: "Satıcı hesap hash'i (payTo)",
-      payToHint:
-        "Ödemeler açık anahtara değil, bir <strong>hesap hash'ine</strong> gider: <code>00</code> + 64 onaltılık karakter ya da <code>account-hash-…</code>. Bir açık anahtar (<code>01…</code> / <code>02…</code>) yapıştırırsan burada dönüştürülür; istersen <code>{command}</code> komutunu da çalıştırabilirsin. Bir sözleşme paketine (<code>hash-…</code>) ödeme yapılamaz.",
+      payToHint: "Hesap hash'ini (<code>00</code> + 64 onaltılık karakter) ya da açık anahtarını yapıştır; açık anahtar burada dönüştürülür. İstersen <code>{command}</code> komutunu da çalıştırabilirsin.",
       payToPlaceholder: "00… hesap hash'i ya da 01… / 02… açık anahtar",
       converted: "Açık anahtar, hesap hash'ine dönüştürüldü",
       converterFailed: "Anahtar dönüştürücü yüklenemedi",
@@ -149,19 +147,14 @@ export const sell: SellDictionary = {
     },
     settle: {
       title: "Token ve ödeme servisi",
-      lead: "Ödeme servisi, her ödemeyi kontrol edip kesinleştirir. Token'ını kesinleştirebilecek bir kurulum seç.",
-      tabsLabel: "Ödeme kesinleştirme kurulumu",
+      lead: "Ödeme servisi her ödemeyi kontrol edip tamamlar. Token'ına uyan kurulumu seç.",
+      tabsLabel: "Ödeme servisi kurulumu",
       selfHostedTab: "Kendi sunucunda · {token}",
       hostedTab: "Barındırılan · {token}",
       wcsprTestnet: "Wrapped CSPR (resmî, test ağı)",
-      selfHosted1:
-        "{token}, <code>transfer_with_authorization</code> içinde bir <code>amount</code> argümanı alır; bu yüzden onu yalnızca CasCet'in kendi ödeme servisi kesinleştirir. Bu servisi gateway'inin yanında, CasCet kaynak kodunun bir kopyasından çalıştırırsın: komutlar Çalıştır kartında.",
-      selfHosted2:
-        "{url} adresini dinler, her kesinleştirmenin ağ ücretini test ağı CSPR'ı yüklediğin bir anahtardan öder ve yalnızca <code>{env}</code> içindeki hesaba ödeme yapar (bkz. <link>docs/onchain.md</link>, İngilizce).",
-      hosted1:
-        "Barındırılan ödeme servisi (<code>{host}</code>) için CSPR.cloud erişim anahtarın gerekir. Yalnızca <code>transfer_with_authorization</code> fonksiyonu <code>value</code> alan token'ları kesinleştirir; aşağıda doldurulan {token} gibi. {otherToken} orada kesinleşemez: her kesinleştirme geri alınır.",
-      hosted2:
-        "Ayar ayrıca herkese açık bir Casper test ağı düğümü de belirtir (<code>{key}</code>); böylece gateway, barındırılan ödeme servisi doğrulamadan önce her ödemeyi zincir üzerinde kontrol eder.",
+      selfHosted1: "{token} yalnızca CasCet'in kendi ödeme servisiyle çalışır. Bu servisi gateway'inin yanında sen çalıştırırsın: komutlar Çalıştır kartında.",
+      selfHosted2: "{url} adresini dinler ve her ödemenin ağ ücretini, test ağı CSPR'ı yüklediğin bir anahtardan öder (bkz. <link>docs/onchain.md</link>, İngilizce).",
+      hosted1: "Barındırılan ödeme servisi (<code>{host}</code>) için CSPR.cloud erişim anahtarın gerekir. Aşağıda doldurulan {token} ile çalışır, {otherToken} ile çalışmaz. Bu yol henüz kanıtlanmadı: CasCet bu servis üzerinden henüz bir ödeme kaydetmedi.",
       assetHash: "Token paket hash'i",
       assetHashHint: "transfer_with_authorization içeren Casper token'ı",
       assetName: "Token adı",
@@ -181,7 +174,7 @@ export const sell: SellDictionary = {
     },
     tools: {
       title: "Araçlar ve fiyatlar",
-      lead: "Her araca çağrı başına, ABD doları cinsinden fiyat ver. Fiyatı olmayan ve ücret alınmayanlar listesinde de bulunmayan bir araç, varsayılan bir fiyat belirlemedikçe alıcılardan gizlenir.",
+      lead: "Her araca çağrı başına, ABD doları cinsinden fiyat ver. Fiyatı olmayan ve ücret alınmayanlar listesinde bulunmayan araçlar alıcılardan gizlenir.",
       add: "Araç ekle",
       group: "Araç {n}",
       fallbackName: "araç {n}",
@@ -195,7 +188,7 @@ export const sell: SellDictionary = {
       defaultHint: "diğer tüm araçlar için alınır; boş bırakırsan gizli kalırlar",
       examplePrefix: "örn. {value}",
       exampleDescription: "örnek ücretli araç",
-      units: "= çağrı başına {amount} {symbol} ({raw} ham birim)",
+      units: "= çağrı başına {amount} {symbol}",
       tokensFallback: "token",
     },
     issues: {
@@ -219,19 +212,16 @@ export const sell: SellDictionary = {
     },
     run: {
       title: "Çalıştır",
-      getCasCet: "CasCet'i indir ve ödeme servisinin ağ ücretini ödeyecek bir anahtar oluştur:",
+      getCasCet: "CasCet'i indir (git, Node.js 22 veya üstü ve pnpm 10 gerekir) ve ödeme servisinin ağ ücretini ödeyecek bir anahtar oluştur:",
       getCasCetLabel: "indirme ve anahtar komutları",
-      fund: "Ekrana yazılan açık anahtara test ağı CSPR'ı yükle: her kesinleştirmenin ağ ücreti buradan ödenir. Sonra ödeme servisini indirdiğin klasörden başlat:",
+      fund: "Ekrana yazılan açık anahtara testnet.cspr.live'daki musluktan (faucet) test ağı CSPR'ı yükle: her ödemenin ağ ücreti buradan ödenir. Sonra ödeme servisini indirdiğin klasörden başlat:",
       facilitatorLabel: "ödeme servisi komutu",
       save: "Yukarıdaki ayarı sunucunun yanına <code>{file}</code> adıyla kaydet.",
       startSecond: "İkinci bir terminalde, o klasörden ücretli gateway'i başlat:",
       start: "O klasörden ücretli gateway'i başlat:",
       gatewayLabel: "gateway komutu",
-      pinNote:
-        "Bu komutlar, ödeme yolundaki güvenlik düzeltmelerini içeren ilk sürüm olan {version} sürümüne sabitlenmiştir. 0.1.0 npm'de kullanımdan kaldırıldı ve izin listelerini ve limitleri yok sayar.",
       buyerLink: "Bu gateway için bir alıcı kur",
-      buyerLinkMissing:
-        "Alıcı kurulum bağlantısı almak için yukarıya gateway'inin herkese açık https adresini ekle. Bağlantı, alıcı kurulumunu satıcı hesabın, token'ın, çağrı başına limit olarak en yüksek fiyatın ve oturum limiti olarak bu fiyattan on çağrı doldurulmuş şekilde açar.",
+      buyerLinkMissing: "Alıcıların için bir kurulum bağlantısı almak üzere yukarıya gateway'inin herkese açık https adresini ekle.",
     },
   },
 };

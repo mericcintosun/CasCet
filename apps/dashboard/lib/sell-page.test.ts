@@ -167,3 +167,20 @@ test("the payTo hint takes a command with angle brackets: the markup is parsed b
     assert.ok(parts.some((p) => p.tag === "code" && p.text === command));
   }
 });
+
+test("the folded setup form stays short and honest: no raw units, no version talk, the unproven path says so", () => {
+  for (const t of [enSell, trSell]) {
+    const texts = strings(t.wizard);
+    // Hints are one or two sentences; the long explanations of the old form are gone.
+    for (const text of texts) assert.ok(plain(text).length <= 230, `${plain(text).length} characters: ${text}`);
+    for (const text of texts) assert.doesNotMatch(text, /raw units|ham birim|deprecated|kullanımdan kaldırıldı|0\.1\.0|settle|kesinleş/i, text);
+    // The price line under a tool is the token amount only.
+    assert.deepEqual(t.wizard.tools.units.match(/\{\w+\}/g), ["{amount}", "{symbol}"]);
+    // What the commands need, and where the test CSPR comes from.
+    assert.match(t.wizard.run.getCasCet, /git, Node\.js 22 .*pnpm 10/);
+    assert.match(t.wizard.run.fund, /testnet\.cspr\.live/);
+  }
+  // CasCet has not recorded a payment through the hosted service: the form says so where that setup is chosen.
+  assert.match(enSell.wizard.settle.hosted1, /not proven yet/);
+  assert.match(trSell.wizard.settle.hosted1, /henüz kanıtlanmadı/);
+});

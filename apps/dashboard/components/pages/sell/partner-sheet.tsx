@@ -13,7 +13,8 @@ import type { SellPageView } from "@/lib/sell-page";
 
 const OFFER_ROWS = ["for", "get", "ask"] as const;
 
-const LINK_CLASS = "text-foreground underline decoration-border underline-offset-4 transition-colors duration-micro hover:decoration-primary";
+const LINK_CLASS =
+  "rounded-sm text-foreground underline decoration-border underline-offset-4 transition-colors duration-micro hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 export interface PartnerSheetProps {
   id: string;

@@ -39,7 +39,7 @@ export function DiyPanel({ anchorId, t, wizard, tokens, rates }: DiyPanelProps) 
         value={ITEM}
         className="rounded-2xl border bg-card/40 transition-colors duration-short data-[state=closed]:hover:border-primary/40"
       >
-        <AccordionTrigger className="gap-6 px-5 py-6 hover:text-foreground sm:px-7 [&>svg]:h-5 [&>svg]:w-5 [&>svg]:transition-transform [&>svg]:duration-base">
+        <AccordionTrigger className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background gap-6 px-5 py-6 hover:text-foreground sm:px-7 [&>svg]:h-5 [&>svg]:w-5 [&>svg]:transition-transform [&>svg]:duration-base">
           <span className="text-heading text-foreground">{t.trigger}</span>
         </AccordionTrigger>
         {/* overflow: clip instead of hidden, so the form's output column can stay in view (sticky) on wide screens. */}

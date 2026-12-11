@@ -128,8 +128,7 @@ export const sell = {
       lead: "Where the paid gateway listens, and the https address buyers reach it at.",
       port: "Gateway port",
       publicUrl: "Public URL (publicUrl)",
-      publicUrlHint:
-        "The https address of your gateway, with no path. Buyers' bridges reach a remote gateway only over https, so run yours behind an HTTPS reverse proxy. It is written as <code>{key}</code> and used for the buyer link.",
+      publicUrlHint: "The https address buyers reach your gateway at, with no path. Run the gateway behind an HTTPS reverse proxy.",
       errors: {
         empty: "add the https address buyers reach your gateway at",
         notOrigin: "an https address with no path, such as https://mcp.example.com",
@@ -140,8 +139,7 @@ export const sell = {
       title: "Payment",
       lead: "Where your earnings go, on Casper testnet.",
       payTo: "Seller account hash (payTo)",
-      payToHint:
-        "Payments go to an <strong>account hash</strong>, not a public key: <code>00</code> + 64 hex or <code>account-hash-…</code>. Paste a public key (<code>01…</code> / <code>02…</code>) and it is converted here, or run <code>{command}</code>. A contract package (<code>hash-…</code>) cannot be paid.",
+      payToHint: "Paste your account hash (<code>00</code> + 64 hex) or your public key, which is converted here. You can also run <code>{command}</code>.",
       payToPlaceholder: "00… account hash, or a 01… / 02… public key",
       converted: "Public key converted to its account hash",
       converterFailed: "Could not load the key converter",
@@ -153,19 +151,14 @@ export const sell = {
     },
     settle: {
       title: "Token and payment service",
-      lead: "The payment service checks and settles each payment. Pick a setup that can settle your token.",
-      tabsLabel: "Settlement setup",
+      lead: "The payment service checks each payment and completes it. Pick the setup that fits your token.",
+      tabsLabel: "Payment service setup",
       selfHostedTab: "Self-hosted · {token}",
       hostedTab: "Hosted · {token}",
       wcsprTestnet: "Wrapped CSPR (official, testnet)",
-      selfHosted1:
-        "{token} takes an <code>amount</code> argument in <code>transfer_with_authorization</code>, so only CasCet's self-hosted payment service settles it. You run that service next to your gateway, from a CasCet checkout: Run it has the commands.",
-      selfHosted2:
-        "It listens on {url}, pays the network fee of each settlement from a key you fund with testnet CSPR, and only settles to the account in <code>{env}</code> (see <link>docs/onchain.md</link>).",
-      hosted1:
-        "The hosted payment service (<code>{host}</code>) needs your CSPR.cloud access key. It only settles tokens whose <code>transfer_with_authorization</code> takes <code>value</code>, such as the {token} filled in below. {otherToken} cannot settle there: every settlement would revert.",
-      hosted2:
-        "The config also names a public Casper testnet node (<code>{key}</code>), so the gateway checks each payment on-chain before the hosted payment service verifies it.",
+      selfHosted1: "{token} works only with CasCet's own payment service. You run it next to your gateway: Run it has the commands.",
+      selfHosted2: "It listens on {url} and pays each payment's network fee from a key you fund with testnet CSPR (see <link>docs/onchain.md</link>).",
+      hosted1: "The hosted payment service (<code>{host}</code>) needs your CSPR.cloud access key. It works with {token}, filled in below, and not with {otherToken}. This path is not proven yet: CasCet has not recorded a payment through it.",
       assetHash: "Token package hash",
       assetHashHint: "Casper token with transfer_with_authorization",
       assetName: "Token name",
@@ -185,7 +178,7 @@ export const sell = {
     },
     tools: {
       title: "Tools and prices",
-      lead: "Price each tool per call, in US dollars. A tool that is neither priced nor listed as free is hidden from buyers, unless you set a default price.",
+      lead: "Price each tool per call, in US dollars. A tool with no price that is not listed as free stays hidden from buyers.",
       add: "Add tool",
       group: "Tool {n}",
       fallbackName: "tool {n}",
@@ -199,7 +192,7 @@ export const sell = {
       defaultHint: "charged for every other tool; blank keeps them hidden",
       examplePrefix: "e.g. {value}",
       exampleDescription: "example priced tool",
-      units: "= {amount} {symbol} per call ({raw} raw units)",
+      units: "= {amount} {symbol} per call",
       tokensFallback: "tokens",
     },
     issues: {
@@ -223,19 +216,16 @@ export const sell = {
     },
     run: {
       title: "Run it",
-      getCasCet: "Get CasCet and make a key that pays the payment service's network fees:",
+      getCasCet: "Get CasCet (you need git, Node.js 22 or newer and pnpm 10) and make a key that pays the payment service's network fees:",
       getCasCetLabel: "the checkout and key commands",
-      fund: "Fund the public key it prints with testnet CSPR: each settlement pays its network fee from it. Then start the payment service, from the checkout:",
+      fund: "Fund the public key it prints with testnet CSPR from the faucet on testnet.cspr.live: it pays the network fee of each payment. Then start the payment service, from the checkout:",
       facilitatorLabel: "the payment service command",
       save: "Save the config above as <code>{file}</code> next to your server.",
       startSecond: "In a second terminal, from that folder, start the paid gateway:",
       start: "From that folder, start the paid gateway:",
       gatewayLabel: "the gateway command",
-      pinNote:
-        "These commands pin {version}, the first release with the payment-path security fixes. 0.1.0 is deprecated on npm and ignores the allowlists and caps.",
       buyerLink: "Set up a buyer for this gateway",
-      buyerLinkMissing:
-        "Add your gateway's public https URL above to get a buyer setup link: it opens the buyer setup with your seller account, token, highest price as the per-call limit, and ten calls at that price as the session limit filled in.",
+      buyerLinkMissing: "Add your gateway's public https URL above to get a setup link for your buyers.",
     },
   },
 };
