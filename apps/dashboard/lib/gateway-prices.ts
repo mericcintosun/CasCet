@@ -1,14 +1,19 @@
 import type { Gateway } from "./gateways";
+import { withTimeout } from "./timeout";
 
 /**
  * Live prices of a registry gateway's tools, read on the server.
  *
- * Two documents of the gateway are read, each with a timeout and cached by
- * Next for PRICES_REVALIDATE_SECONDS:
+ * Two documents of the gateway are read and cached by Next for
+ * PRICES_REVALIDATE_SECONDS:
  *
  *   discovery  gateway.discoveryUrl (/.well-known/x402.json)  the amount of each tool in each token
  *   pricing    /pricing on the same origin                      the USD price of each tool (the
  *                                                               x402 document does not carry it)
+ *
+ * Each read, body included, ends within PRICES_TIMEOUT_MS. A timer bounds it,
+ * not only the request's abort signal, because Next drops that signal when it
+ * refetches a stale entry for ISR.
  *
  * Trust rule: from the gateway only prices, token symbols and decimals are
  * used, and only for tools, tokens, network and seller that lib/gateways.ts
@@ -22,11 +27,11 @@ import type { Gateway } from "./gateways";
 
 /** How long Next reuses a gateway's documents before it asks again, in seconds (60-300 by design). */
 export const PRICES_REVALIDATE_SECONDS = 120;
-/** Deadline for each request to the gateway. */
+/** Deadline for each read from the gateway, from the request to the end of the body. */
 export const PRICES_TIMEOUT_MS = 5_000;
 
 const USER_AGENT = "cascet-site/1 (+https://cascet.vercel.app/tools)";
-/** Longest body read (UTF-16 code units); the documents are a few kB. */
+/** Longest body read: in bytes when the gateway announces a Content-Length, then in UTF-16 code units. The documents are a few kB. */
 const MAX_BODY_LENGTH = 512_000;
 /** Items of a discovery document that are read; a gateway lists a handful. */
 const MAX_ITEMS_READ = 500;
@@ -206,17 +211,28 @@ export function pricingUrlOf(gateway: Gateway): string {
 
 /** GET a JSON document; undefined on any failure (network, timeout, non-200, oversized or invalid body). */
 async function readJson(url: string, o: PriceFetchOptions): Promise<unknown> {
-  try {
+  const ms = o.timeoutMs ?? PRICES_TIMEOUT_MS;
+  const read = async (): Promise<unknown> => {
     const res = await (o.fetch ?? fetch)(url, {
       headers: { accept: "application/json", "user-agent": USER_AGENT },
       // A redirect is an answer to judge (not 200), never a place to follow.
       redirect: "manual",
-      signal: AbortSignal.timeout(o.timeoutMs ?? PRICES_TIMEOUT_MS),
+      signal: AbortSignal.timeout(ms),
       next: { revalidate: o.revalidateSeconds ?? PRICES_REVALIDATE_SECONDS },
     });
     if (res.status !== 200) return undefined;
+    // A body announced as too large is not read at all.
+    if (Number(res.headers.get("content-length")) > MAX_BODY_LENGTH) {
+      res.body?.cancel().catch(() => undefined);
+      return undefined;
+    }
     const body = await res.text();
     return body.length > MAX_BODY_LENGTH ? undefined : JSON.parse(body);
+  };
+  try {
+    // The signal alone is not enough: Next drops it when it refetches a stale cache entry (ISR), so the
+    // whole read (headers and body) also races a timer that Next cannot remove.
+    return await withTimeout(read(), ms, () => new Error(`${url}: no answer within ${ms} ms`));
   } catch {
     return undefined;
   }

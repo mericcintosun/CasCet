@@ -22,10 +22,3 @@ export function readStatusSummary(body: unknown): StatusSummary | null {
   const valid = typeof checkedAt === "string" && !Number.isNaN(Date.parse(checkedAt));
   return { overall: overall as GatewayHealth, checkedAt: valid ? new Date(checkedAt).toISOString() : null };
 }
-
-/** "2026-12-11T09:05:59Z" → "09:05 UTC". Always UTC, so every visitor sees the same time. */
-export function formatUtcTime(iso: string): string {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
-}

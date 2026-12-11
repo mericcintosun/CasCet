@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getGatewayPrices, type GatewayPrices } from "@/lib/gateway-prices";
 import { GATEWAYS, gatewaysOn, type CasperNetwork, type Gateway } from "@/lib/gateways";
+import { pageMetadata } from "@/lib/page-metadata";
 import { TOOLS_COPY, networkHeading } from "@/lib/tools-page";
 import { GatewayCard } from "./gateway-card";
 
@@ -12,11 +13,11 @@ import { GatewayCard } from "./gateway-card";
 // The live state is read in the browser from /api/status, so the page stays static in between.
 export const revalidate = 120;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/tools",
   title: TOOLS_COPY.title,
   description: TOOLS_COPY.description,
-  alternates: { canonical: "/tools" },
-};
+});
 
 function Section({
   id,

@@ -149,9 +149,8 @@ test("every link is a page of the site or an https URL", () => {
   }
 });
 
-test("the anchors keep the page contract: /build redirects to #do-it-yourself, partners go to #apply", () => {
+// The /build redirect to #do-it-yourself is pinned with the other redirects in lib/redirects.test.ts.
+test("the anchors keep the page contract: the setup form is #do-it-yourself, partners go to #apply", () => {
   assert.equal(DIY_ID, "do-it-yourself");
   assert.equal(APPLY_ID, "apply");
-  const nextConfig = readFileSync(new URL("../next.config.mjs", import.meta.url), "utf8");
-  assert.ok(nextConfig.includes(`{ source: "/build", destination: "/sell#${DIY_ID}" }`));
 });

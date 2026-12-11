@@ -123,16 +123,6 @@ export function liveRateFor(rates: LiveRates | null, packageHash: string): strin
   return Object.hasOwn(rates.tokensPerUsd, bare) ? rates.tokensPerUsd[bare]! : null;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** "2026-12-11T00:59:13.181Z" → "11 Dec 2026" (UTC), or null for an unreadable time. */
-export function formatUtcDate(iso: string): string | null {
-  const time = Date.parse(iso);
-  if (!Number.isFinite(time)) return null;
-  const date = new Date(time);
-  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
-}
-
 /**
  * A tokensPerUsd the gateway accepts and converts exactly: a positive plain
  * decimal ("585", "0.5"). Null for anything else, including a blank field.

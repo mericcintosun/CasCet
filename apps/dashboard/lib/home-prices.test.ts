@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readGatewayPrices, type GatewayPrices } from "./gateway-prices";
 import { PUBLIC_TEST_GATEWAY as GATEWAY, type Gateway } from "./gateways";
-import { formatUtcDateTime, homePriceRows, tokenName } from "./home-prices";
+import { homePriceRows, tokenName } from "./home-prices";
 
 /** Copies of the public test gateway's live documents of 2026-12-11. */
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
@@ -53,10 +53,4 @@ test("CasCet's own token is named as a test token, never as Wrapped CSPR", () =>
   const mainnet: Gateway = { ...GATEWAY, network: "casper:casper" };
   assert.equal(tokenName(mainnet, WCSPR), "WCSPR");
   assert.equal(tokenName(GATEWAY, "f".repeat(64)), null);
-});
-
-test("dates are shown in UTC, to the minute", () => {
-  assert.equal(formatUtcDateTime("2026-12-11T01:23:01.744Z"), "2026-12-11 01:23 UTC");
-  assert.equal(formatUtcDateTime("2026-12-11T23:59:59+02:00"), "2026-12-11 21:59 UTC");
-  assert.equal(formatUtcDateTime("not a date"), null);
 });

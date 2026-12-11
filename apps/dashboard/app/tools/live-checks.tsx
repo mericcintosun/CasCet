@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { CheckState } from "@/lib/status";
-import { formatUtcTime } from "@/lib/status-summary";
+import { formatUtcTime } from "@/lib/format-date";
 import { LIVE_CHECKS_POLL_MS, checksSummary, readLiveReport, type LiveCheck, type LiveReport } from "@/lib/tools-status";
 
 /** One check as people read it (CHECK_INFO in lib/status.ts, passed in by the server page). */

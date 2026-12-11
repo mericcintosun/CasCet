@@ -49,6 +49,8 @@ test("every gateway entry is complete and well formed", () => {
     assert.equal(mcp.protocol, "https:");
     assert.equal(discovery.origin, mcp.origin, "one gateway, one origin");
     assert.equal(discovery.pathname, "/.well-known/x402.json");
+    // The URLs go into copyable shell commands (lib/tools-page.ts): no query or fragment.
+    for (const url of [mcp, discovery]) assert.equal(url.search + url.hash, "", url.href);
     assert.match(g.payTo, PAYTO, "payTo is 00 + a 64-hex account hash");
     assert.ok(g.assets.length >= 1 && g.tools.length >= 1);
     assert.equal(new Set(g.assets.map((a) => a.hash)).size, g.assets.length, "assets are unique");

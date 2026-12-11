@@ -1,3 +1,5 @@
+import { shellQuote } from "./connect-config";
+import { formatUtcDateTime } from "./format-date";
 import type { GatewayPrices, ToolPrice } from "./gateway-prices";
 import { CONNECT_PRESETS, NETWORK_LABELS, connectPresetHref, type CasperNetwork, type Gateway } from "./gateways";
 import { MAINNET_PLANNED_TEXT } from "./site";
@@ -102,19 +104,11 @@ export function paymentNote(gateway: Gateway): string {
   return gateway.network === "casper:casper-test" ? `${paidIn}: test tokens with no value.` : `${paidIn}.`;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
-
-/** "2026-12-10T22:45:26.198Z" → "10 Dec 2026, 22:45 UTC". Always UTC, so the server render is the same for everyone. */
-export function formatUtcDateTime(iso: string): string {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
-}
-
 /** The line under the price table: where the prices come from and their date, or that they could not be read. */
 export function pricesAsOfText(prices: GatewayPrices | null): string {
   if (prices === null) return "The gateway's prices could not be read just now. They show again once it answers.";
-  return `Prices from the gateway's own list, as of ${formatUtcDateTime(prices.asOf)}.`;
+  const asOf = formatUtcDateTime(prices.asOf);
+  return asOf === null ? "Prices from the gateway's own list." : `Prices from the gateway's own list, as of ${asOf}.`;
 }
 
 export interface CheckCommand {
@@ -133,14 +127,15 @@ export interface CheckCommand {
 export function checkCommands(gateway: Gateway): CheckCommand[] {
   const origin = new URL(gateway.discoveryUrl).origin;
   const first = gateway.tools[0];
+  // Shell-quoted, so a URL with & or ? still reaches curl whole (a plain URL stays bare).
   return [
-    { what: "List the paid tools and their prices", label: "the price list command", code: `curl -s ${gateway.discoveryUrl}` },
+    { what: "List the paid tools and their prices", label: "the price list command", code: `curl -s ${shellQuote(gateway.discoveryUrl)}` },
     ...(first
       ? [
           {
             what: "Call a paid tool without paying: prints 402",
             label: "the unpaid call command",
-            code: `curl -s -o /dev/null -w "%{http_code}\\n" -X POST ${origin}/tools/${encodeURIComponent(first.id)} -H "content-type: application/json" -d "{}"`,
+            code: `curl -s -o /dev/null -w "%{http_code}\\n" -X POST ${shellQuote(`${origin}/tools/${encodeURIComponent(first.id)}`)} -H "content-type: application/json" -d "{}"`,
           },
         ]
       : []),

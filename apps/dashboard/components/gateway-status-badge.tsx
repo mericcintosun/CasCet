@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
-import { formatUtcTime, readStatusSummary, type GatewayHealth } from "@/lib/status-summary";
+import { formatUtcTime } from "@/lib/format-date";
+import { readStatusSummary, type GatewayHealth } from "@/lib/status-summary";
 import { cn } from "@/lib/utils";
 
 /** How often the badge asks /api/status again while the tab is visible. */

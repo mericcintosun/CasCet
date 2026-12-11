@@ -155,6 +155,27 @@ test("a down, slow or broken gateway gives null and never throws", async () => {
   assert.equal(await getGatewayPrices(GATEWAY, { fetch: throwing }), null);
 });
 
+test("a gateway that never answers gives null within the timeout, even when the fetch ignores its signal", async () => {
+  // Next drops `signal` when it refetches a stale cache entry, so the fetch here never settles on its own.
+  const hanging = (() => new Promise<Response>(() => undefined)) as typeof fetch;
+  // Headers arrive, then the body never ends.
+  const endless = () => new Response(new ReadableStream({ start() {} }), { status: 200 });
+  const endlessFetch = fakeFetch({ [GATEWAY.discoveryUrl]: endless, [pricingUrlOf(GATEWAY)]: endless }).fn;
+  for (const fn of [hanging, endlessFetch]) {
+    const started = Date.now();
+    assert.equal(await getGatewayPrices(GATEWAY, { fetch: fn, timeoutMs: 50 }), null);
+    assert.ok(Date.now() - started < 2_000, `took ${Date.now() - started} ms`);
+  }
+});
+
+test("a body announced as too large is not read", async () => {
+  // The stream never ends: reading it would wait for the whole timeout.
+  const huge = () => new Response(new ReadableStream({ start() {} }), { status: 200, headers: { "content-length": "600000" } });
+  const started = Date.now();
+  assert.equal(await getGatewayPrices(GATEWAY, { fetch: fakeFetch({ [GATEWAY.discoveryUrl]: huge }).fn, timeoutMs: 5_000 }), null);
+  assert.ok(Date.now() - started < 2_000, `took ${Date.now() - started} ms`);
+});
+
 test("when only /pricing fails, the token amounts still come through", async () => {
   const { fn } = fakeFetch({ [GATEWAY.discoveryUrl]: ok(DISCOVERY_TEXT) });
   const prices = await getGatewayPrices(GATEWAY, { fetch: fn, now: () => FETCHED_AT });

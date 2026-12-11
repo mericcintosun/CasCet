@@ -41,11 +41,3 @@ export function homePriceRows(gateway: Gateway, prices: GatewayPrices | null): H
     };
   });
 }
-
-/** "2026-12-11T01:23:01.744Z" → "2026-12-11 01:23 UTC"; null for a value that is not a date. Always UTC, so every visitor reads the same time. */
-export function formatUtcDateTime(iso: string): string | null {
-  const time = Date.parse(iso);
-  if (Number.isNaN(time)) return null;
-  const text = new Date(time).toISOString();
-  return `${text.slice(0, 10)} ${text.slice(11, 16)} UTC`;
-}

@@ -8,7 +8,6 @@ import {
   TOOLS_COPY,
   checkCommands,
   checksNotes,
-  formatUtcDateTime,
   hasLiveChecks,
   networkHeading,
   paymentNote,
@@ -90,14 +89,10 @@ test("the payment note names the tokens as the registry does, and says test toke
   assert.equal(paymentNote(three), "Paid in Wrapped CSPR (official, testnet), CX402 (CasCet test token) or Third: test tokens with no value.");
 });
 
-test("dates are written in UTC, the same for every visitor", () => {
-  assert.equal(formatUtcDateTime("2026-12-10T22:45:26.198Z"), "10 Dec 2026, 22:45 UTC");
-  assert.equal(formatUtcDateTime("2027-01-05T03:07:00+02:00"), "5 Jan 2027, 01:07 UTC");
-});
-
 test("the line under the prices gives their date, or says they could not be read", () => {
   const prices: GatewayPrices = { gatewayId: PUBLIC_TEST_GATEWAY.id, asOf: "2026-12-10T22:45:26.198Z", tools: [] };
   assert.equal(pricesAsOfText(prices), "Prices from the gateway's own list, as of 10 Dec 2026, 22:45 UTC.");
+  assert.equal(pricesAsOfText({ ...prices, asOf: "not a date" }), "Prices from the gateway's own list.");
   assert.equal(pricesAsOfText(null), "The gateway's prices could not be read just now. They show again once it answers.");
 });
 

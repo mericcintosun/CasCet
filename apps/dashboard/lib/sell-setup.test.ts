@@ -19,7 +19,6 @@ import {
   SETUP_TOKENS,
   TESTNET_NODE_URL,
   buyerSetupHref,
-  formatUtcDate,
   initialSetupForm,
   liveRateFor,
   liveRatesOf,
@@ -94,13 +93,6 @@ test("each setup prefills its token's live rate, and a blank rate when there is 
   assert.equal(settlementPreset("hosted", LIVE).tokensPerUsd, "585");
   assert.equal(initialSetupForm(null).tokensPerUsd, "");
   assert.equal(settlementPreset("hosted", null).tokensPerUsd, "");
-});
-
-test("formatUtcDate gives the day in UTC", () => {
-  assert.equal(formatUtcDate("2026-12-11T00:59:13.181Z"), "11 Dec 2026");
-  assert.equal(formatUtcDate("2026-12-31T23:59:59Z"), "31 Dec 2026");
-  assert.equal(formatUtcDate("2027-01-01T00:00:00+02:00"), "31 Dec 2026");
-  assert.equal(formatUtcDate("not a date"), null);
 });
 
 test("readTokensPerUsd accepts positive plain decimals only", () => {

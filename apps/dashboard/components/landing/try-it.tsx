@@ -7,7 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { pricingUrlOf, type GatewayPrices } from "@/lib/gateway-prices";
 import { NETWORK_LABELS, PUBLIC_TEST_GATEWAY } from "@/lib/gateways";
 import { EXAMPLE_LIMITS, EXAMPLE_TOOL, PRESET_PER_CALL } from "@/lib/home-content";
-import { formatUtcDateTime, homePriceRows } from "@/lib/home-prices";
+import { formatUtcDateTime } from "@/lib/format-date";
+import { homePriceRows } from "@/lib/home-prices";
 import { SET_LIMITS_HREF, TEST_TOKENS_URL } from "@/lib/site";
 
 /** The public block explorer of Casper testnet. */

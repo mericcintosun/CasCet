@@ -8,22 +8,18 @@ import { StatusSection } from "@/components/landing/status-table";
 import { TrySection } from "@/components/landing/try-it";
 import { getGatewayPrices } from "@/lib/gateway-prices";
 import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways";
-import { HEADLINE, STATUS_LINE, TAGLINE, X_HANDLE } from "@/lib/site";
+import { pageMetadata } from "@/lib/page-metadata";
+import { STATUS_LINE, TAGLINE } from "@/lib/site";
 
 /** Rebuilt as often as the gateway prices it shows (PRICES_REVALIDATE_SECONDS); Next needs a literal here. */
 export const revalidate = 120;
 
-const TITLE = `CasCet · ${TAGLINE}`;
-const DESCRIPTION = `Your AI agent pays for MCP tools one call at a time, only to the sellers, in the tokens and up to the amounts you allow. ${STATUS_LINE}.`;
-const SHARE_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: `CasCet: ${HEADLINE}` };
-
-export const metadata: Metadata = {
-  title: { absolute: TITLE },
-  description: DESCRIPTION,
-  alternates: { canonical: "/" },
-  openGraph: { type: "website", url: "/", siteName: "CasCet", title: TITLE, description: DESCRIPTION, images: [SHARE_IMAGE] },
-  twitter: { card: "summary_large_image", site: X_HANDLE, creator: X_HANDLE, title: TITLE, description: DESCRIPTION, images: [SHARE_IMAGE] },
-};
+export const metadata: Metadata = pageMetadata({
+  path: "/",
+  title: `CasCet · ${TAGLINE}`,
+  description: `Your AI agent pays for MCP tools one call at a time, only to the sellers, in the tokens and up to the amounts you allow. ${STATUS_LINE}.`,
+  absoluteTitle: true,
+});
 
 /**
  * The homepage: six sections and a closing band, inside the shared header,

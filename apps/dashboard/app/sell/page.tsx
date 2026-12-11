@@ -34,7 +34,8 @@ import {
   type SellFact,
 } from "@/lib/sell-content";
 import { liveRatesOf } from "@/lib/sell-setup";
-import { HEADLINE, PARTNER_CONTACT, X_HANDLE } from "@/lib/site";
+import { pageMetadata } from "@/lib/page-metadata";
+import { PARTNER_CONTACT } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { DoItYourself } from "./do-it-yourself";
 import { RichTextView } from "./rich-text";
@@ -42,31 +43,12 @@ import { RichTextView } from "./rich-text";
 // The setup form prefills the public test gateway's live rates: rebuilt as often as they are read (lib/gateway-prices.ts).
 export const revalidate = 120;
 
-// A page's openGraph and twitter replace the layout's, so they repeat its image and site fields.
-const SHARE_TITLE = `${SELL_TITLE} · CasCet`;
-const SHARE_IMAGE_ALT = `CasCet: ${HEADLINE}`;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/sell",
   title: SELL_TITLE,
   description: SELL_DESCRIPTION,
-  alternates: { canonical: "/sell" },
-  openGraph: {
-    type: "website",
-    url: "/sell",
-    siteName: "CasCet",
-    title: SHARE_TITLE,
-    description: SELL_DESCRIPTION,
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: SHARE_IMAGE_ALT }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    site: X_HANDLE,
-    creator: X_HANDLE,
-    title: SHARE_TITLE,
-    description: SELL_DESCRIPTION,
-    images: [{ url: "/og.png", alt: SHARE_IMAGE_ALT }],
-  },
-};
+});
 
 const CONTAINER = "mx-auto w-full max-w-6xl px-4 sm:px-6";
 const SECTION = "border-t border-border";

@@ -25,7 +25,6 @@ import {
   CONTRACT_SELLER_ERROR,
   DEFAULT_KEY_PATH,
   EMPTY_LIMITS,
-  formatQuoteDate,
   fullPathCommand,
   gatewayQuote,
   HONEST_LIMITS,
@@ -54,6 +53,7 @@ import {
   type QuotedToken,
 } from "./connect-config";
 import { parsePayeeInput } from "./casper/keys";
+import { formatUtcDate } from "./format-date";
 import { readGatewayPrices } from "./gateway-prices";
 import {
   CONNECT_PRESETS,
@@ -615,7 +615,7 @@ test("the live prices condense to one dated rate per token", () => {
   assert.equal(QUOTE.gatewayId, PUBLIC_TEST_GATEWAY.id);
   assert.equal(QUOTE.mcpUrl, PUBLIC_TEST_GATEWAY.mcpUrl);
   assert.equal(QUOTE.network, "casper:casper-test");
-  assert.equal(formatQuoteDate(QUOTE.asOf), "11 Dec 2026");
+  assert.equal(formatUtcDate(QUOTE.asOf), "11 Dec 2026");
   assert.deepEqual(QUOTE.tokens, [
     { asset: WCSPR_TESTNET, symbol: "WCSPR", decimals: 9, perUsd: "585", pricesRaw: ["5850000000", "11700000000", "11700000000"] },
     { asset: CX402, symbol: "CX402", decimals: 9, perUsd: "50", pricesRaw: ["500000000", "1000000000", "1000000000"] },
@@ -637,8 +637,8 @@ test("the live prices condense to one dated rate per token", () => {
     tools: LIVE_PRICES.tools.map((t, i) => (i === 0 ? { ...t, prices: t.prices.map((p) => ({ ...p, perUsd: "600" })) } : t)),
   };
   assert.equal(gatewayQuote(PUBLIC_TEST_GATEWAY, mixed)!.tokens[0]!.perUsd, null);
-  assert.equal(formatQuoteDate("not a date"), null);
-  assert.equal(formatQuoteDate("2027-01-05T23:59:59Z"), "5 Jan 2027");
+  assert.equal(formatUtcDate("not a date"), null);
+  assert.equal(formatUtcDate("2027-01-05T23:59:59Z"), "5 Jan 2027");
 });
 
 test("≈ $ at the gateway's rate: two significant digits under a dollar, cents from a dollar up", () => {

@@ -26,7 +26,6 @@ import {
   connectNetworkOf,
   connectWarnings,
   DEFAULT_KEY_PATH,
-  formatQuoteDate,
   fullPathCommand,
   HONEST_LIMITS,
   jsonKeyPathNote,
@@ -51,6 +50,7 @@ import {
   type LimitValues,
 } from "@/lib/connect-config";
 import type { TokenSuggestion } from "@/lib/connect-tokens";
+import { formatUtcDate } from "@/lib/format-date";
 import { gatewaysOn, getGateway, NETWORK_LABELS, PUBLIC_TEST_GATEWAY, type Gateway } from "@/lib/gateways";
 import { MAINNET_PLANNED_TEXT } from "@/lib/site";
 import { useAccountHashes } from "@/lib/use-account-hashes";
@@ -793,7 +793,7 @@ function Builder({ start, quotes, suggestions }: ConnectBuilderProps & { start: 
 /** The registry gateway behind the first tab: names from lib/gateways.ts, prices read on the server. */
 function ListedGateway({ gateway, quote }: { gateway: Gateway; quote: GatewayQuote | null }) {
   const summary = quote ? priceSummary(quote) : null;
-  const date = quote ? formatQuoteDate(quote.asOf) : null;
+  const date = quote ? formatUtcDate(quote.asOf) : null;
   const testnet = gateway.network === "casper:casper-test";
   return (
     <div className="space-y-1.5 text-sm">

@@ -13,6 +13,7 @@
  */
 
 import type { KeyConversion, PayeeInput } from "./casper/keys";
+import { formatUtcDate } from "./format-date";
 import type { GatewayPrices } from "./gateway-prices";
 import {
   CONNECT_PRESETS,
@@ -694,16 +695,6 @@ export function approxUsd(raw: string, decimals: number, perUsd: string): string
   return `${text.slice(0, -keep)}.${text.slice(-keep)}`;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
-
-/** "2026-12-11T01:25:06.815Z" → "11 Dec 2026", in UTC so the server and the browser agree; null when unreadable. */
-export function formatQuoteDate(iso: string): string | null {
-  const t = Date.parse(iso);
-  if (!Number.isFinite(t)) return null;
-  const d = new Date(t);
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-}
-
 /**
  * What the per-call limit does on a quoted gateway, in one line, or null when
  * the prices do not say. A limit below every price refuses the first paid
@@ -779,7 +770,7 @@ export function limitHints(
     };
   }
   const perUsd = known?.issuer === "official" ? t.perUsd : null;
-  const date = formatQuoteDate(quote.asOf);
+  const date = formatUtcDate(quote.asOf);
   return {
     perCallUsd: perUsd && perCallRaw ? approxUsd(perCallRaw, t.decimals, perUsd) : null,
     sessionUsd: perUsd && sessionRaw ? approxUsd(sessionRaw, t.decimals, perUsd) : null,

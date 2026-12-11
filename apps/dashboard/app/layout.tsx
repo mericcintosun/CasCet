@@ -55,7 +55,7 @@ export const metadata: Metadata = {
     },
   },
   // No og:url here for the same reason (L93): a page that sets no openGraph of its own would
-  // otherwise share as the home page. The home page and /sell set theirs.
+  // otherwise share as the home page. Every page sets its own with pageMetadata (lib/page-metadata.ts).
   openGraph: {
     type: "website",
     siteName: "CasCet",

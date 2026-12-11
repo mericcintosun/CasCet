@@ -15,11 +15,11 @@ import { CopyButton } from "@/components/copy-button";
 import { parseAssetInput, parsePayeeInput, resolvePayTo } from "@/lib/casper/keys";
 import { cliCommand, rawToTokens, shellQuote } from "@/lib/connect-config";
 import { CliPinNote } from "@/components/cli-pin-note";
+import { formatUtcDate } from "@/lib/format-date";
 import {
   CX402_HASH,
   SETUP_TOKENS,
   buyerSetupHref,
-  formatUtcDate,
   initialSetupForm,
   liveRateFor,
   readPublicUrl,

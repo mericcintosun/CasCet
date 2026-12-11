@@ -6,18 +6,18 @@ import { gatewayQuote, type GatewayQuote } from "@/lib/connect-config";
 import { tokenSuggestions } from "@/lib/connect-tokens";
 import { getGatewayPrices } from "@/lib/gateway-prices";
 import { CONNECT_PRESETS, getGateway } from "@/lib/gateways";
+import { pageMetadata } from "@/lib/page-metadata";
 
 // The live prices behind "≈ $" and the per-call hint: rebuilt as often as lib/gateway-prices.ts reads them.
 export const revalidate = 120;
 
 const TITLE = "Set your agent's spending limits";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/connect",
   title: TITLE,
-  description:
-    "Choose who your AI agent may pay, in which token and how much, then copy one line into Claude Code, Cursor or any MCP host.",
-  alternates: { canonical: "/connect" },
-};
+  description: "Choose who your AI agent may pay, in which token and how much, then copy one line into Claude Code, Cursor or any MCP host.",
+});
 
 /** The live prices of every preset's gateway, condensed for the builder. A gateway that cannot be read is left out. */
 async function presetQuotes(): Promise<GatewayQuote[]> {
