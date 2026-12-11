@@ -287,6 +287,14 @@ describe("teams: approvals and grants", () => {
     assert.equal(inbox.body.approvals.length, 2);
   });
 
+  it("refuses to open an approval for a payee, token or network the current policy does not list", async () => {
+    for (const change of [{ payTo: `00${"9a".repeat(32)}` }, { asset: "9a".repeat(32) }, { network: "casper:casper" }]) {
+      const res = await agent(agentB, team1, "POST", "/v1/agents/me/approvals", { ...approvalRequest(team1, "777"), ...change });
+      assert.equal(res.status, 403, JSON.stringify(res.body));
+      assert.equal(res.body.error.code, "not_in_policy");
+    }
+  });
+
   it("refuses self-approval, non-approvers and mismatched grants; grants once", async () => {
     const opened = await agent(agentA, team1, "POST", "/v1/agents/me/approvals", approvalRequest(team1, "700"));
     const a = opened.body;

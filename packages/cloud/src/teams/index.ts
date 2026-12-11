@@ -648,6 +648,15 @@ export function createTeamsRouter(ctx: CloudContext): Router {
     const { team } = agentTeam(req, body.team, { active: true });
     if (team.frozen === 1) throw new CloudHttpError(403, "team_frozen", "the team is frozen by an admin");
     requirePlan(team);
+    // Nothing to approve when the current policy refuses the payee, token or network outright.
+    const current = latestPolicy(team.id);
+    if (current) {
+      const pol = JSON.parse(current.policy_json) as TeamPolicyV1;
+      const has = (list: string[], value: string) => list.some(item => item.toLowerCase() === value.toLowerCase());
+      if (!has(pol.networks, body.network) || !has(pol.allowedPayTo, body.payTo) || !has(pol.allowedAssets, body.asset)) {
+        throw new CloudHttpError(403, "not_in_policy", "the team policy does not allow this payee, token or network; there is nothing to approve");
+      }
+    }
     const agentKey = req.agent!.publicKey;
     const request = { agent: agentKey, gateway: body.gateway, tool: body.tool, payTo: body.payTo, asset: body.asset, network: body.network, amountRaw: body.amountRaw };
     const requestSha = sha256Hex(canonicalJson(request));
