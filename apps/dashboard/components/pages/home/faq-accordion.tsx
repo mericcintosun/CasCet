@@ -3,18 +3,18 @@
 import * as React from "react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 
-export interface HomeFaqItem {
+export interface FaqAccordionItem {
   /** The anchor of the item ("faq-pay-with"): a link to /#faq-pay-with opens that answer. */
   id: string;
   q: string;
-  a: string;
+  a: React.ReactNode;
 }
 
 /**
- * The old FAQ accordion with an id on every item. When the address points at an item (on load or on a
- * later hash change), that item opens and scrolls into view.
+ * The questions, one open at a time, with an id on every item. When the address points at an item (on load or on
+ * a later hash change), that item opens and scrolls into view, below the sticky header.
  */
-export function HomeFaq({ items }: { items: readonly HomeFaqItem[] }) {
+export function FaqAccordion({ items, className }: { items: readonly FaqAccordionItem[]; className?: string }) {
   const [open, setOpen] = React.useState("");
 
   React.useEffect(() => {
@@ -31,11 +31,11 @@ export function HomeFaq({ items }: { items: readonly HomeFaqItem[] }) {
   }, [items]);
 
   return (
-    <Accordion type="single" collapsible value={open} onValueChange={setOpen} className="text-left">
+    <Accordion type="single" collapsible value={open} onValueChange={setOpen} className={className}>
       {items.map((item) => (
-        <AccordionItem key={item.id} value={item.id} id={item.id} className="scroll-mt-24">
-          <AccordionTrigger>{item.q}</AccordionTrigger>
-          <AccordionContent>{item.a}</AccordionContent>
+        <AccordionItem key={item.id} value={item.id} id={item.id} className="scroll-mt-24 first:border-t">
+          <AccordionTrigger className="gap-6 py-6 text-lg tracking-tight">{item.q}</AccordionTrigger>
+          <AccordionContent className="max-w-[62ch] pb-6 text-[15px]">{item.a}</AccordionContent>
         </AccordionItem>
       ))}
     </Accordion>
