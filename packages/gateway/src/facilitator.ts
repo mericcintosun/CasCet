@@ -266,7 +266,8 @@ export interface SettleFailureClass {
   checkChain: boolean;
 }
 
-// Reasons @make-software/casper-x402 returns before anything is submitted.
+// Reasons @make-software/casper-x402 and @x402/casper return before anything is submitted
+// (2.33 adds malformed_payload and preflight_failed: a chain read failed before submitting).
 const CASPER_PRE_SUBMISSION = /^invalid_exact_casper_facilitator_(?!settle_failed$)/;
 const CASPER_SETTLE_FAILED = "invalid_exact_casper_facilitator_settle_failed";
 // The transfer was submitted and then reverted: final.
@@ -284,7 +285,8 @@ const INDETERMINATE_HINT =
  *   unless it reverted ("transaction execution failed") it may still execute:
  *   unknown.
  * - casper-x402 1.0.0 reports every problem after it built the transaction as
- *   `invalid_exact_casper_facilitator_settle_failed` (and drops the hash);
+ *   `invalid_exact_casper_facilitator_settle_failed` (and drops the hash;
+ *   @x402/casper 2.33 keeps the hash of a submitted transfer);
  *   only "transaction execution failed" means the transfer reverted on-chain.
  *   Anything else under that reason (RPC errors while submitting or polling,
  *   "Timed out waiting for transaction") can hide a transfer that still
