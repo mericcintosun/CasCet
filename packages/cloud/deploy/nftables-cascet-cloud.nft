@@ -1,0 +1,45 @@
+#!/usr/sbin/nft -f
+# Egress rules for the cascet-cloud Unix user only (other users and services are not affected).
+# Replace <VPS_PUBLIC_IPV4> and <VPS_PUBLIC_IPV6> with this server's own public addresses, then:
+#   nft -c -f nftables-cascet-cloud.nft   (check)
+#   nft -f nftables-cascet-cloud.nft      (load; add an include to /etc/nftables.conf to keep it after reboot)
+# The user must exist first (useradd), because the rules match it by name.
+
+table inet cascet_cloud_egress
+delete table inet cascet_cloud_egress
+
+table inet cascet_cloud_egress {
+	set blocked_v4 {
+		type ipv4_addr
+		flags interval
+		elements = { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12,
+			     192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/3, <VPS_PUBLIC_IPV4> }
+	}
+	set blocked_v6 {
+		type ipv6_addr
+		flags interval
+		elements = { ::/127, ::ffff:0:0/96, 64:ff9b::/96, fc00::/7, fe80::/10, ff00::/8, <VPS_PUBLIC_IPV6> }
+	}
+
+	chain output {
+		type filter hook output priority filter; policy accept;
+		meta skuid != "cascet-cloud" return
+		ct state established,related accept
+
+		# Loopback, only what the service needs:
+		ip daddr 127.0.0.1 tcp dport 4501 accept               # the local facilitator
+		ip daddr 127.0.0.53 udp dport 53 accept                # systemd-resolved stub (DNS)
+		ip daddr 127.0.0.53 tcp dport 53 accept
+		# Its own in-process tenant gateways listen on 127.0.0.1:0 (ephemeral range). Check with
+		# `ss -ltn` that no other local service listens in this range.
+		ip daddr 127.0.0.1 tcp dport 32768-60999 accept
+
+		# Never private, loopback, link-local or this server's own public address.
+		ip daddr @blocked_v4 drop
+		ip6 daddr @blocked_v6 drop
+
+		# Public HTTPS (hosted upstreams, Casper RPC, CSPR.cloud).
+		tcp dport 443 accept
+		drop
+	}
+}

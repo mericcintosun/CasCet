@@ -1,0 +1,28 @@
+{
+  "network": "casper:casper-test",
+  "listen": { "host": "127.0.0.1", "port": 4600 },
+  "publicOrigin": "https://<PUBLIC_HOSTNAME>",
+  "dataDir": "/var/lib/cascet-cloud",
+  "adminPublicKeys": ["<OWNER_ADMIN_PUBLIC_KEY_HEX>"],
+  "revenue": { "payTo": "00<REVENUE_ACCOUNT_HASH>" },
+  "facilitator": { "url": "http://127.0.0.1:4501" },
+  "assets": {
+    "wcspr": { "tokensPerUsd": "<WCSPR_PER_USD>", "rateSetAt": "<ISO_TIME_RATE_WAS_SET>", "rateMaxAgeHours": 168 }
+  },
+  "billing": { "salesOpen": false, "requireSession": true, "mainnet": false },
+  "catalog": { "showPrices": false, "prices": {} },
+  "pilot": { "endsAt": "2027-03-31T23:59:59Z" },
+  "lapse": { "graceDays": 7, "suspendDays": 30 },
+  "hosted": {
+    "enabled": false,
+    "maxTenants": 5,
+    "maxGatewaysPerAccount": 1,
+    "maxPaidCallsPerDay": 20,
+    "freeCallsPerMinute": 30,
+    "ownHostnames": ["<PUBLIC_HOSTNAME>"],
+    "blockedIps": ["<VPS_PUBLIC_IPV4>"],
+    "allowLoopbackUpstream": false
+  },
+  "usageFee": { "enabled": false, "perCallNanoUsd": "0", "legalMemoRef": "" },
+  "teams": { "enabled": false, "maxAgentsPerTeam": 10, "approvalTtlMinutes": 30 }
+}

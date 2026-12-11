@@ -1,0 +1,12 @@
+# Nightly CasCet Cloud backup. Install: /etc/systemd/system/cascet-cloud-backup.timer, then
+#   systemctl enable --now cascet-cloud-backup.timer
+[Unit]
+Description=Nightly CasCet Cloud sealed backup
+
+[Timer]
+OnCalendar=*-*-* 03:17:00 UTC
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

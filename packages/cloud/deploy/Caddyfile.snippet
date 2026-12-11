@@ -1,0 +1,22 @@
+# CasCet Cloud routes. Paste INSIDE the existing site block of <PUBLIC_HOSTNAME>, above the catch-all
+# reverse_proxy of the public gateway. The public gateway keeps /mcp, /tools/*, /pricing, /health and
+# /.well-known/*; CasCet Cloud only gets the paths below.
+
+@cascet_cloud path /v1/* /g/*
+handle @cascet_cloud {
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy 127.0.0.1:4600
+}
+
+# /pay/* (buying plans) stays UNROUTED until the owner sets prices and opens sales
+# (billing.salesOpen in cloud.json). Uncomment only then:
+#
+# @cascet_cloud_pay path /pay/*
+# handle @cascet_cloud_pay {
+# 	request_body {
+# 		max_size 1MB
+# 	}
+# 	reverse_proxy 127.0.0.1:4600
+# }
