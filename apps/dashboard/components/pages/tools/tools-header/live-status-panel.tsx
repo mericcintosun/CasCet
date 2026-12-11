@@ -68,7 +68,6 @@ export function LiveStatusPanel({ name, total, checksHref, t }: LiveStatusPanelP
         sizes="(min-width: 1024px) 40vw, 100vw"
         position={LEDGER_IMAGE.position}
         framed="never"
-        priority
         className="!absolute inset-0 -z-10 lg:dark:hidden"
       />
       <div className="dark relative bg-gradient-to-t from-stage from-35% via-stage/85 to-stage/35 p-6 text-stage-foreground sm:p-7 lg:dark:bg-stage/70 lg:dark:bg-none lg:dark:backdrop-blur-md">

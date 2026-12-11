@@ -23,7 +23,8 @@ export interface ToolsHeaderProps {
  *
  * The ledger image is the dark theme's backdrop from lg only, kept to the right half (56% from xl) behind the
  * panel: below lg it would run under the lead, where its lime streaks leave the text short of AA contrast. Narrower
- * screens and the light theme get the image inside the panel instead (LiveStatusPanel).
+ * screens and the light theme get the image inside the panel instead (LiveStatusPanel). Neither copy is `priority`:
+ * a preload would fetch the hidden one too, while a lazy image that is not displayed is never fetched.
  */
 export function ToolsHeader({ t, liveName, checkCount, checksHref }: ToolsHeaderProps) {
   return (
@@ -36,7 +37,6 @@ export function ToolsHeader({ t, liveName, checkCount, checksHref }: ToolsHeader
         position={LEDGER_IMAGE.position}
         mask="fade-l"
         framed="never"
-        priority
         className="!absolute inset-y-0 right-0 -z-10 hidden w-1/2 opacity-60 lg:dark:block xl:w-[56%]"
       />
       <PageHeader
