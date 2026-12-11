@@ -29,7 +29,7 @@ prepaid channels for high-frequency traffic.
 | Repository | https://github.com/mericcintosun/CasCet (public, Apache-2.0) |
 | Frozen commit | the `main` commit named in our intake message |
 | Directory | `contracts/` |
-| Framework | Odra 2.11.0 (`odra`, `odra-modules`), casper-types 6.1.0 |
+| Framework | Odra 2.12.0 (`odra`, `odra-modules`), casper-types 6.1.0 |
 | Toolchain | `nightly-2026-01-01`, pinned in `contracts/rust-toolchain.toml` |
 | Release profile | `overflow-checks = true`, `lto = true`, `codegen-units = 1` |
 
@@ -191,7 +191,7 @@ and the official Wrapped CSPR. DemoToken is only for demos.
 
 - **Mainnet packages are installed and locked** (`docs/onchain.md`). They were installed before the October hardening, so they do not contain:
   - the two-step ownership and saturating counters in ReceiptRegistry;
-  - Odra 2.11.0 (they were built with Odra 2.8.2, which lacks the 2.9 CEP-18 `transfer_from` fix);
+  - Odra 2.12.0 (they were built with Odra 2.8.2, which lacks the 2.9 CEP-18 `transfer_from` fix, and whose `verify_signature` ignores any bytes after a voucher signature, where 2.12.0 rejects them);
   - the `overflow-checks` profile.
 - **After the audit** we will install fresh packages from the audited commit and point the gateway at them. No fix is applied to the locked packages.
 - **Keys:** today one mainnet key holds every role. Splitting it into least-privilege keys comes before external sellers (`docs/mainnet-readiness.md` §2).
