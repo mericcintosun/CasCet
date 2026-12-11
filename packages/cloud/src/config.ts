@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import net from "node:net";
 import { isLoopbackHostname, isValidEnvTemplate, normalizePayTo, resolveEnvTemplate, type EnvSource } from "@cascet/core";
 import { z } from "zod";
 import { SKUS, type Sku } from "./catalog.js";
@@ -13,7 +14,8 @@ export const TESTNET = "casper:casper-test";
 export const MAINNET = "casper:casper";
 
 const PUBLIC_KEY = /^(01[0-9a-f]{64}|02[0-9a-f]{66})$/;
-const DECIMAL = /^\d+(\.\d+)?$/;
+/** At most 9 decimals: the gateways and the plans list compute the same amount from it. */
+const DECIMAL = /^\d+(\.\d{1,9})?$/;
 const USD = /^\$\d+(\.\d{1,9})?$/;
 const ENV_ONLY = /^\$\{[A-Z_][A-Z0-9_]*\}$/;
 
@@ -36,9 +38,12 @@ const facilitatorSchema = z.strictObject({
 });
 
 const rateSchema = z.strictObject({
-  tokensPerUsd: z.string().regex(DECIMAL, "tokensPerUsd must be a decimal string like \"585\""),
+  tokensPerUsd: z
+    .string()
+    .regex(DECIMAL, "tokensPerUsd must be a decimal string like \"585\" (at most 9 decimals)")
+    .refine(value => Number(value) > 0, "tokensPerUsd must be above zero"),
   rateSetAt: isoDate,
-  rateMaxAgeHours: z.number().int().positive().default(168),
+  rateMaxAgeHours: z.number().int().positive().default(24),
 });
 
 const skuPrices = z
@@ -87,8 +92,15 @@ export const cloudConfigSchema = z.strictObject({
       maxPaidCallsPerDay: z.number().int().min(0).default(20),
       freeCallsPerMinute: z.number().int().min(0).default(30),
       ownHostnames: z.array(z.string()).default([]),
-      blockedIps: z.array(z.string()).default([]),
+      blockedIps: z.array(z.string().refine(isIpOrCidr, "blockedIps holds IP addresses or CIDR ranges (e.g. 203.0.113.7 or 2001:db8::/64)")).default([]),
       allowLoopbackUpstream: z.boolean().default(false),
+      /** Loopback address the in-process gateways (tenants and billing) listen on (production: 127.0.0.2, so nft can allow only it). */
+      tenantHost: z
+        .string()
+        .refine(value => net.isIP(value) === 4 && value.startsWith("127."), "tenantHost must be a 127.x.y.z address")
+        .default("127.0.0.1"),
+      /** DNS servers for upstream lookups (production: ["127.0.0.53"]); empty = the system's. */
+      dnsServers: z.array(z.string().refine(value => net.isIP(value) !== 0, "dnsServers holds IP addresses")).default([]),
       facilitator: facilitatorSchema.optional(),
     })
     .default({
@@ -100,6 +112,8 @@ export const cloudConfigSchema = z.strictObject({
       ownHostnames: [],
       blockedIps: [],
       allowLoopbackUpstream: false,
+      tenantHost: "127.0.0.1",
+      dnsServers: [],
     }),
   usageFee: z
     .strictObject({
@@ -113,8 +127,10 @@ export const cloudConfigSchema = z.strictObject({
       enabled: z.boolean().default(false),
       maxAgentsPerTeam: z.number().int().min(1).default(10),
       approvalTtlMinutes: z.number().int().min(1).default(30),
+      /** Teams one account may own: the team plan is priced per team. */
+      maxTeamsPerAccount: z.number().int().min(1).default(1),
     })
-    .default({ enabled: false, maxAgentsPerTeam: 10, approvalTtlMinutes: 30 }),
+    .default({ enabled: false, maxAgentsPerTeam: 10, approvalTtlMinutes: 30, maxTeamsPerAccount: 1 }),
 });
 
 export type CloudConfig = z.infer<typeof cloudConfigSchema> & { catalog: { prices: Partial<Record<Sku, string>> } };
@@ -155,6 +171,16 @@ export class CloudConfigError extends Error {
   }
 }
 
+/** An IPv4/IPv6 address, or a CIDR range of one. */
+export function isIpOrCidr(value: string): boolean {
+  const [address = "", prefix, ...rest] = value.split("/");
+  const family = net.isIP(address);
+  if (family === 0 || rest.length > 0) return false;
+  if (prefix === undefined) return true;
+  if (!/^\d{1,3}$/.test(prefix)) return false;
+  return Number(prefix) <= (family === 4 ? 32 : 128);
+}
+
 function listenIsLoopback(cfg: Pick<CloudConfig, "listen">): boolean {
   return isLoopbackHostname(cfg.listen.host);
 }
@@ -183,6 +209,14 @@ export function parseCloudConfig(input: unknown, env: EnvSource): CloudConfig {
     if (cfg.hosted.enabled) throw new CloudConfigError("hosted gateways are testnet only in this version: set hosted.enabled to false on mainnet");
     if (cfg.assets.cx402) throw new CloudConfigError("assets.cx402 is a test token: testnet only");
     if (cfg.hosted.allowLoopbackUpstream) throw new CloudConfigError("hosted.allowLoopbackUpstream is for testnet tests only");
+    const missing = SKUS.filter(sku => cfg.catalog.prices[sku] === undefined);
+    if (missing.length > 0) throw new CloudConfigError(`mainnet needs a price for every SKU in catalog.prices; missing: ${missing.join(", ")}`);
+  }
+  if (cfg.hosted.allowLoopbackUpstream && env.NODE_ENV === "production") {
+    throw new CloudConfigError("hosted.allowLoopbackUpstream is for tests only: refused with NODE_ENV=production");
+  }
+  if (cfg.hosted.enabled && !cfg.hosted.blockedIps.some(ip => net.isIP(ip.split("/")[0]!) === 4)) {
+    throw new CloudConfigError("hosted.enabled needs hosted.blockedIps with this server's public IPv4 address (and its IPv6 address, if it has one)");
   }
   if (devOn && !listenIsLoopback(cfg)) {
     throw new CloudConfigError("CASCET_CLOUD_DEV=on is only allowed with a loopback listen host");

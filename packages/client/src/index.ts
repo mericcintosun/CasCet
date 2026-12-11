@@ -93,6 +93,9 @@ export {
   type SignInFields,
   type TeamPolicyTextFields,
   type TeamPolicyV1,
+  PAYTO_CLAIM_TITLE,
+  payToClaimText,
+  type PayToClaimFields,
 } from "./cloud-protocol.js";
 export { canonicalJson } from "./tool-pins.js";
 export type { TeamGateDecision, TeamGateLike, TeamGateRequest } from "./paying-fetch.js";

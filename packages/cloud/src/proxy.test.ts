@@ -93,4 +93,21 @@ describe("proxy", () => {
     const res = await fetch(`${frontUrl}/g/demo/slow`, { method: "POST", body: "{}" });
     assert.equal(res.status, 504);
   });
+
+  it("caps requests in flight per client IP, and frees the slot when one ends", async () => {
+    const app = express();
+    app.use("/g/:slug", createProxyHandler({ resolve: req => ({ port: targetPort, path: req.url }), maxBodyBytes: 1024, timeoutMs: 400, maxInFlightPerIp: 2 }));
+    const small = app.listen(0, "127.0.0.1");
+    await new Promise<void>(resolve => small.once("listening", resolve));
+    const url = `http://127.0.0.1:${(small.address() as AddressInfo).port}/g/demo`;
+    try {
+      const slow = [fetch(`${url}/slow`, { method: "POST", body: "{}" }), fetch(`${url}/slow`, { method: "POST", body: "{}" })];
+      await new Promise(resolve => setTimeout(resolve, 100));
+      assert.equal((await fetch(`${url}/mcp`, { method: "POST", body: "{}" })).status, 429);
+      for (const res of await Promise.all(slow)) assert.equal(res.status, 504);
+      assert.equal((await fetch(`${url}/mcp`, { method: "POST", body: "{}" })).status, 200);
+    } finally {
+      await new Promise<void>(resolve => small.close(() => resolve()));
+    }
+  });
 });

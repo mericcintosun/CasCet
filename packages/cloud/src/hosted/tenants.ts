@@ -2,15 +2,16 @@ import { join } from "node:path";
 import { startGateway, type AdmissionDecision, type RunningGateway } from "@cascet/gateway";
 import type { CloudContext } from "../context.js";
 import { logSafe } from "../context.js";
+import { rateFresh } from "../catalog.js";
 import type { EntitlementState } from "../ledger.js";
 import { compileTenantConfig, platformEnv, specOf, type GatewayRow } from "./compile.js";
 import { createMeter, feePerCallNano, replayReceipts, settledCountSince } from "./meter.js";
 import type { Secrets } from "./secrets.js";
-import type { GuardedFetch } from "./ssrf.js";
+import { upstreamFailure, type GuardedFetch } from "./ssrf.js";
 
 /**
  * The tenant manager (design §7.3, §7.6): one startGateway per active or
- * seller-paused hosted gateway on 127.0.0.1:0, reached through the proxy at
+ * seller-paused hosted gateway on <hosted.tenantHost>:0, reached through the proxy at
  * /g/<slug>. Admission runs before any 402, so a gateway whose seller has no
  * active plan never asks a buyer to sign anything.
  */
@@ -24,6 +25,7 @@ export const PAUSED_PLAN_MESSAGE =
 export const PAUSED_GATEWAY_MESSAGE = "This gateway is paused by its seller. Nothing was charged, and nothing was asked for.";
 export const DAILY_CAP_MESSAGE = "This gateway reached its paid-call limit for today. Nothing was charged; try again tomorrow.";
 export const FREE_RATE_MESSAGE = "Too many free calls to this gateway; try again in a minute.";
+export const RATE_STALE_MESSAGE = "The WCSPR/USD rate is out of date; nothing was charged. Try again later.";
 
 interface Running {
   gateway: RunningGateway;
@@ -105,6 +107,10 @@ export function createTenantManager(ctx: CloudContext, deps: { secrets: () => Se
         return freeAllowed(gatewayId) ? { ok: true } : { ok: false, httpStatus: 429, message: FREE_RATE_MESSAGE, retryAfterS: 60, status: "rate_limited" };
       }
       if (!live) return { ok: false, httpStatus: 503, message: PAUSED_PLAN_MESSAGE, status: s.entitlement };
+      // A stale rate would turn the seller's USD prices into the wrong token amounts.
+      if (!rateFresh(ctx.config, "wcspr", ctx.now())) {
+        return { ok: false, httpStatus: 503, message: RATE_STALE_MESSAGE, retryAfterS: 3600, status: "rate_stale" };
+      }
       const fee = feePerCallNano(ctx);
       if (fee > 0n && s.creditNano < fee) return { ok: false, httpStatus: 503, message: PAUSED_PLAN_MESSAGE, status: "no_credit" };
       const dayStart = new Date(ctx.now());
@@ -132,13 +138,17 @@ export function createTenantManager(ctx: CloudContext, deps: { secrets: () => Se
       basePath: `/g/${gw.slug}`,
       upstreamFetch: deps.guarded.fetch,
       admission: admission(gw.id),
-      onReceipt: receipt => meter(receipt),
+      onReceipt: receipt => {
+        meter(receipt);
+        // The credit may have changed: the next admission reads it again.
+        cache.delete(gw.id);
+      },
       onFatal: err => {
         ctx.log.error(`[g:${gw.slug}] upstream gone: ${logSafe(err)}; retrying every ${DEAD_RETRY_MS / 60_000} min`);
         const r = running.get(gw.id);
         running.delete(gw.id);
         dead.add(gw.id);
-        setError(gw.id, `upstream gone: ${logSafe(err, 200)}`);
+        setError(gw.id, `upstream gone: ${upstreamFailure(err)}`);
         void r?.gateway.close().catch(() => undefined);
       },
     });
@@ -189,7 +199,7 @@ export function createTenantManager(ctx: CloudContext, deps: { secrets: () => Se
       await serial(gatewayId, () => startNow(gatewayId));
     } catch (err) {
       dead.add(gatewayId);
-      setError(gatewayId, logSafe(err, 200));
+      setError(gatewayId, upstreamFailure(err));
       const gw = row(gatewayId);
       ctx.log.warn(`[g:${gw?.slug ?? gatewayId}] not started: ${logSafe(err)}; retrying every ${DEAD_RETRY_MS / 60_000} min`);
     }
@@ -208,7 +218,7 @@ export function createTenantManager(ctx: CloudContext, deps: { secrets: () => Se
         try {
           await startNow(id);
         } catch (err) {
-          setError(id, logSafe(err, 200));
+          setError(id, upstreamFailure(err));
           throw err;
         }
       }),

@@ -122,7 +122,7 @@ function writeCache(file: string, cache: SessionCache): void {
 
 const cacheKey = (url: string, publicKey: string) => `${url}|${publicKey}`;
 
-async function request(url: string, init: RequestInit): Promise<{ status: number; body: Record<string, unknown> }> {
+export async function request(url: string, init: RequestInit): Promise<{ status: number; body: Record<string, unknown> }> {
   let res: Response;
   try {
     res = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(CLOUD_TIMEOUT_MS) });

@@ -19,6 +19,21 @@ export const MAX_TOOLS = 64;
 export const MAX_HEADERS = 8;
 export const MAX_HEADER_TEMPLATE = 512;
 export const MAX_NAME = 80;
+/** Headers that frame the request or carry the MCP session: never set by a seller. */
+export const PLATFORM_HEADERS = new Set([
+  "host",
+  "content-length",
+  "transfer-encoding",
+  "connection",
+  "keep-alive",
+  "upgrade",
+  "te",
+  "trailer",
+  "proxy-authorization",
+  "cookie",
+  "mcp-session-id",
+  "mcp-protocol-version",
+]);
 
 const DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const BLOCKED_SUFFIXES = [".local", ".internal", ".localhost", ".localdomain", ".home.arpa", ".lan"];
@@ -79,7 +94,7 @@ export function checkUpstreamUrl(
   return url.href;
 }
 
-/** An account hash payee, never the revenue account. Uniqueness among gateways is checked by the caller. */
+/** An account hash payee, never the revenue account. Ownership and uniqueness are checked by the caller. */
 export function checkPayTo(value: unknown, cfg: Pick<CloudConfig, "revenue">): string {
   if (typeof value !== "string") throw bad("payTo must be an account hash (\"00\" + 64 hex)");
   let payTo: string;
@@ -138,6 +153,7 @@ export function checkHeaders(body: unknown, secretNames: readonly string[]): Rec
   const out: Record<string, string> = {};
   for (const [name, template] of entries) {
     if (!HEADER_NAME.test(name)) throw bad(`"${name.slice(0, 40)}" is not a header name`);
+    if (PLATFORM_HEADERS.has(name.toLowerCase())) throw bad(`header ${name} is set by the platform`);
     if (typeof template !== "string" || template.length === 0 || template.length > MAX_HEADER_TEMPLATE) {
       throw bad(`header ${name}: the template must be 1-${MAX_HEADER_TEMPLATE} characters`);
     }

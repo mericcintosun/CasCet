@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from "node:crypto";
 import type { CloudDb } from "../db.js";
 
 /**
@@ -75,8 +75,13 @@ function unwrapDek(kek: Buffer, gatewayId: string, wrapped: Uint8Array): Buffer 
   return open(kek, buf.subarray(0, 12), buf.subarray(12, 28), buf.subarray(28), `dek|${gatewayId}`);
 }
 
-export function fingerprintOf(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex").slice(0, 8);
+/**
+ * A keyed fingerprint (HMAC-SHA256 under a key derived from the KEK), so a
+ * database or backup copy alone cannot be used to guess a short secret.
+ */
+export function fingerprintOf(kek: Buffer, gatewayId: string, name: string, value: string): string {
+  const key = Buffer.from(hkdfSync("sha256", kek, Buffer.alloc(0), Buffer.from("cascet-secret-fp"), 32));
+  return createHmac("sha256", key).update(`${gatewayId}|${name}|${value}`, "utf8").digest("hex").slice(0, 12);
 }
 
 export function createSecrets(db: CloudDb, kek: () => Buffer): Secrets {
@@ -108,7 +113,7 @@ export function createSecrets(db: CloudDb, kek: () => Buffer): Secrets {
         const { dek, wrapped } = dekFor(gatewayId, existing);
         const version = (prior?.version ?? 0) + 1;
         const { iv, tag, ct } = seal(dek, Buffer.from(value, "utf8"), `${gatewayId}|${name}|${version}`);
-        const meta: SecretMeta = { name, version, fingerprint: fingerprintOf(value), setAt: new Date().toISOString() };
+        const meta: SecretMeta = { name, version, fingerprint: fingerprintOf(kek(), gatewayId, name, value), setAt: new Date().toISOString() };
         sql
           .prepare(
             `INSERT INTO gateway_secrets(gateway_id, name, version, dek_wrapped, iv, tag, ciphertext, fingerprint, set_at)

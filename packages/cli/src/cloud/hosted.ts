@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { accountHashFromPublicKey, payToClaimText, publicKeyFromPem, signCasperText } from "@cascet/client";
+import { normalizePayTo } from "@cascet/core";
 import { checkArgs, CliError, type ParsedArgs } from "../args.js";
-import { cloudEnv, cloudFetch, CLOUD_COMMON_FLAGS, type CloudEnv } from "./http.js";
+import { cloudEnv, cloudFetch, CLOUD_COMMON_FLAGS, readPem, request, type CloudEnv } from "./http.js";
 
 /**
  * `cascet cloud gateway ...`: hosted gateways (testnet only). Secret values
@@ -8,7 +11,8 @@ import { cloudEnv, cloudFetch, CLOUD_COMMON_FLAGS, type CloudEnv } from "./http.
  */
 
 export const GATEWAY_USAGE = `usage: cascet cloud gateway <command> [--url=<origin>] [--key=<pem>]
-  create --slug=<slug> --name=<name> --upstream=<https url> --payto=<account hash>
+  create --slug=<slug> --name=<name> --upstream=<https url> [--payto=<account hash> --payto-key=<pem of that account>]
+                                (payTo defaults to your own account; another account needs its key to sign a claim)
   list | show <id> | probe <id>
   price <id> <tool> <$0.01|free|hidden> [--settle-first]
   header <id> <Header-Name> '<template with \${SECRET}>' | header <id> <Header-Name> --remove
@@ -46,6 +50,7 @@ const FLAGS = {
   "--name": "value",
   "--upstream": "value",
   "--settle-first": "switch",
+  "--payto-key": "value",
   "--remove": "switch",
   "--from": "value",
   "--to": "value",
@@ -135,9 +140,20 @@ export async function run(args: ParsedArgs, io: HostedIo = { stdin: process.stdi
       const slug = flag("--slug");
       const name = flag("--name") ?? slug;
       const upstreamUrl = flag("--upstream");
-      const payTo = flag("--payto");
-      if (!slug || !upstreamUrl || !payTo) throw new CliError(`create needs --slug, --upstream and --payto\n${GATEWAY_USAGE}`);
-      const gw = await send<GatewayView>("POST", "/v1/gateways", { slug, name, upstreamUrl, payTo });
+      if (!slug || !upstreamUrl) throw new CliError(`create needs --slug and --upstream\n${GATEWAY_USAGE}`);
+      const own = accountHashFromPublicKey(publicKeyFromPem(readPem(env), env.keyAlgorithm)).toLowerCase();
+      let payTo = own;
+      const given = flag("--payto");
+      if (given) {
+        try {
+          payTo = normalizePayTo(given);
+        } catch {
+          throw new CliError('--payto must be an account hash ("00" + 64 hex)');
+        }
+      }
+      const body: Record<string, unknown> = { slug, name, upstreamUrl, payTo };
+      if (payTo !== own) body.payToProof = await payToProof(env, payTo, flag("--payto-key"));
+      const gw = await send<GatewayView>("POST", "/v1/gateways", body);
       show(gw);
       io.print(`next: cascet cloud gateway probe ${gw.id}`);
       return;
@@ -232,7 +248,7 @@ export async function run(args: ParsedArgs, io: HostedIo = { stdin: process.stdi
     case "delete": {
       check(1);
       await send("DELETE", `/v1/gateways/${gatewayId(rest[0])}`, undefined);
-      io.print("deleted (secrets destroyed; receipts and usage kept)");
+      io.print("deleted (secrets destroyed on the server; copies inside sealed backups last until those backups expire, at most 8 weeks; receipts and usage kept)");
       return;
     }
     case "usage": {
@@ -251,9 +267,35 @@ export async function run(args: ParsedArgs, io: HostedIo = { stdin: process.stdi
       for (const d of u.days) io.print(`${d.day}  ${d.settledCalls} settled  sales ${d.salesUsd}  fee ${d.feeUsd}`);
       io.print(`total: ${u.totals.settledCalls} settled calls, sales ${u.totals.salesUsd} (paid straight to you), fee ${u.totals.feeUsd}`);
       io.print(`usage fee: ${u.usageFee.live ? "on" : "off"}; CasCet credit: ${u.creditUsd}`);
+      if (u.creditUsd.startsWith("-")) io.print("⚠️  your CasCet credit is below zero: top it up (cascet cloud buy credit_small) before paid calls stop");
       return;
     }
     default:
       throw new CliError(`unknown gateway command "${action}"\n${GATEWAY_USAGE}`);
   }
+}
+
+/**
+ * Sign a "CasCet payTo claim v1" with the key of the payTo account, so the
+ * server knows the payee lets this CasCet account host a gateway for it.
+ */
+async function payToProof(env: CloudEnv, payTo: string, keyPath: string | undefined): Promise<Record<string, string>> {
+  if (!keyPath) throw new CliError("--payto is not your own account: add --payto-key=<pem of that account> to sign a claim (the key never leaves this machine)");
+  let pem: string;
+  try {
+    pem = readFileSync(keyPath, "utf8");
+  } catch (err) {
+    throw new CliError(`cannot read --payto-key ${keyPath}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const publicKey = publicKeyFromPem(pem, env.keyAlgorithm);
+  if (accountHashFromPublicKey(publicKey).toLowerCase() !== payTo) {
+    throw new CliError("--payto-key is not the key of the --payto account");
+  }
+  const me = await cloudFetch<{ accountId: string }>(env, "GET", "/v1/me");
+  const json = { "content-type": "application/json", accept: "application/json" };
+  const ch = (await request(`${env.url}/v1/auth/challenge`, { method: "POST", headers: json, body: JSON.stringify({ publicKey }) })).body;
+  const nonce = String(ch.nonce ?? "");
+  if (!/^[0-9a-f]{32}$/.test(nonce) || ch.origin !== env.url || ch.network !== env.network) throw new CliError("the server sent an odd challenge; refusing to sign");
+  const text = payToClaimText({ origin: env.url, network: env.network, payTo, accountId: me.accountId, nonce });
+  return { publicKey, nonce, signature: signCasperText(pem, env.keyAlgorithm, text) };
 }

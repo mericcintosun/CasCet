@@ -112,7 +112,7 @@ export function compileTenantConfig(spec: TenantSpec, cfg: CloudConfig): CascetC
       freeTools: [...spec.freeTools],
     },
     receipts: { expose: "off" },
-    host: "127.0.0.1",
+    host: cfg.hosted.tenantHost,
     port: 0,
     publicUrl: cfg.publicOrigin,
     timeouts: { upstreamMs: 30_000 },

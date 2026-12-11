@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { CATALOG, priceUsd, rateFresh, tokenAmountRaw } from "./catalog.js";
 import { featureFlags, parseCloudConfig } from "./config.js";
 import { nanoToUsd, usdToNano } from "./money.js";
-import { testCloudConfigInput } from "./testing.js";
+import { TEST_MAINNET_PRICES, testCloudConfigInput } from "./testing.js";
 
 const base = (overrides: Record<string, unknown> = {}) => testCloudConfigInput("/tmp/cascet-cloud-config-test", overrides);
 
@@ -21,7 +21,7 @@ describe("config", () => {
   });
 
   it("refuses mainnet without both locks, and hosted on mainnet always", () => {
-    const mainnet = base({ network: "casper:casper" });
+    const mainnet = base({ network: "casper:casper", catalog: { prices: TEST_MAINNET_PRICES } });
     assert.throws(() => parseCloudConfig(mainnet, {}), /both locks/);
     assert.throws(() => parseCloudConfig(mainnet, { CASCET_CLOUD_MAINNET: "on" }), /both locks/);
     assert.throws(() => parseCloudConfig({ ...mainnet, billing: { mainnet: true } }, {}), /both locks/);
@@ -30,6 +30,24 @@ describe("config", () => {
     assert.throws(
       () => parseCloudConfig({ ...mainnet, billing: { mainnet: true }, hosted: { enabled: true } }, { CASCET_CLOUD_MAINNET: "on" }),
       /testnet only/,
+    );
+  });
+
+  it("refuses a mainnet config that misses a SKU price, odd rates, and odd blocked IPs", () => {
+    const mainnet = base({ network: "casper:casper", billing: { mainnet: true } });
+    assert.throws(() => parseCloudConfig(mainnet, { CASCET_CLOUD_MAINNET: "on" }), /missing: hosted_gateway_month/);
+    const rate = (tokensPerUsd: string) => base({ assets: { wcspr: { tokensPerUsd, rateSetAt: new Date().toISOString() } } });
+    assert.throws(() => parseCloudConfig(rate("585.0000000001"), {}), /at most 9 decimals/);
+    assert.throws(() => parseCloudConfig(rate("0"), {}), /above zero/);
+    assert.equal(parseCloudConfig(rate("585.5"), {}).assets.wcspr.rateMaxAgeHours, 24);
+    assert.throws(() => parseCloudConfig(base({ hosted: { blockedIps: ["<VPS_PUBLIC_IPV4>"] } }), {}), /blockedIps/);
+    assert.throws(() => parseCloudConfig(base({ hosted: { enabled: true } }), {}), /public IPv4/);
+    assert.throws(() => parseCloudConfig(base({ hosted: { enabled: true, blockedIps: ["2001:db8::1"] } }), {}), /public IPv4/);
+    const ok = parseCloudConfig(base({ hosted: { enabled: true, blockedIps: ["203.0.113.7", "2001:db8::/64"] } }), {});
+    assert.deepEqual(ok.hosted.blockedIps, ["203.0.113.7", "2001:db8::/64"]);
+    assert.throws(
+      () => parseCloudConfig(base({ hosted: { allowLoopbackUpstream: true } }), { CASCET_CLOUD_DEV: "on", NODE_ENV: "production" }),
+      /NODE_ENV=production/,
     );
   });
 

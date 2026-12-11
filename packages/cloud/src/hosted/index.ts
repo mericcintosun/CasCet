@@ -1,19 +1,22 @@
 import { randomBytes } from "node:crypto";
+import { networkInterfaces } from "node:os";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { createUpstreamTransport, listAllTools } from "@cascet/gateway";
+import { payToClaimText, verifyCasperText } from "@cascet/client";
 import { OFFICIAL_WCSPR_PACKAGES, resolveEnvTemplate } from "@cascet/core";
 import { Router, type Request, type RequestHandler, type Response } from "express";
+import { accountHashOf, normalizePublicKey } from "../auth.js";
 import { TESTNET } from "../config.js";
 import { CloudHttpError, logSafe, type CloudContext, type CloudModule } from "../context.js";
 import { loadKek } from "../kek.js";
 import { nanoToUsd } from "../money.js";
 import { createProxyHandler } from "../proxy.js";
-import { byIp, rateLimit } from "../rate-limit.js";
+import { byAccount, byIp, rateLimit } from "../rate-limit.js";
 import { compileTenantConfig, specOf, type GatewayRow } from "./compile.js";
 import { feePerCallNano } from "./meter.js";
 import { assertHostedAvailable, checkHeaders, checkName, checkPayTo, checkSlug, checkTools, checkUpstreamUrl } from "./policy.js";
 import { createSecrets, SecretError, type Secrets } from "./secrets.js";
-import { createGuardedFetch, isSsrfRefusal, type GuardedFetch } from "./ssrf.js";
+import { createGuardedFetch, upstreamFailure, type GuardedFetch } from "./ssrf.js";
 import { createTenantManager, type TenantManager } from "./tenants.js";
 
 /**
@@ -26,6 +29,11 @@ export const PROXY_TIMEOUT_MS = 200_000;
 export const PROBE_TIMEOUT_MS = 15_000;
 /** Non-deleted gateways one account may hold (drafts included). */
 export const MAX_GATEWAYS_HELD = 5;
+/** Upstream probes per account: each one makes this server send requests the seller chose. */
+export const PROBES_PER_MINUTE = 2;
+export const PROBES_PER_DAY = 20;
+/** Plan states that may create, change, probe and activate hosted gateways. */
+const PLAN_LIVE = new Set(["active", "pilot", "grace"]);
 const PROXIED = /^\/(mcp|pricing|health|\.well-known\/x402\.json|tools\/[A-Za-z0-9_.-]{1,128})$/;
 
 export interface Hosted {
@@ -43,7 +51,11 @@ export function hostedOf(ctx: CloudContext): Hosted {
     let secrets: Secrets | undefined;
     // The KEK is read on first use, from the env the cloud was started with.
     const secretsOf = () => (secrets ??= createSecrets(ctx.db, () => loadKek(ctx.env)));
-    const guarded = createGuardedFetch({ blockedIps: ctx.config.hosted.blockedIps, allowLoopback: ctx.flags.devLoopback });
+    const guarded = createGuardedFetch({
+      blockedIps: ctx.config.hosted.blockedIps,
+      allowLoopback: ctx.flags.devLoopback,
+      dnsServers: ctx.config.hosted.dnsServers,
+    });
     h = { secrets: secretsOf, guarded, tenants: createTenantManager(ctx, { secrets: secretsOf, guarded }) };
     states.set(ctx, h);
   }
@@ -117,7 +129,9 @@ async function probeUpstream(ctx: CloudContext, h: Hosted, gw: GatewayRow): Prom
     const tools = await listAllTools(client, PROBE_TIMEOUT_MS);
     return tools.map(t => (t.description ? { name: t.name, description: t.description.slice(0, 300) } : { name: t.name }));
   } catch (err) {
-    const reason = isSsrfRefusal(err) ? "the upstream resolves to a non-public address" : logSafe(err, 200);
+    if (err instanceof CloudHttpError) throw err;
+    const reason = upstreamFailure(err);
+    ctx.log.warn(`probe of ${gw.id} failed (${reason}): ${logSafe(err, 300)}`);
     throw new CloudHttpError(502, "probe_failed", `could not list the upstream's tools: ${reason}`);
   } finally {
     await client.close().catch(() => undefined);
@@ -136,6 +150,29 @@ function routes(ctx: CloudContext): Router {
   };
   const session = ctx.auth.requireSession();
   const apiLimit = rateLimit({ perMinute: 120, key: byIp });
+  const accountLimit = rateLimit({ perMinute: 60, key: byAccount });
+  const probeLimit = rateLimit({ perMinute: PROBES_PER_MINUTE, key: byAccount });
+  /** Changing or reaching out needs a live hosted plan (pilot included); reading and removing do not. */
+  const entitled: RequestHandler = (req, _res, next) => {
+    const state = ctx.ledger.entitlementState(req.cloud!.accountId, "hosted_gateway", ctx.now()).state;
+    if (!PLAN_LIVE.has(state)) {
+      next(new CloudHttpError(403, "no_plan", `your hosted gateway plan is ${state}: a pilot grant or a paid plan comes first`));
+      return;
+    }
+    next();
+  };
+  /** At most PROBES_PER_DAY probes per account in 24 h, counted in the audit log (survives restarts). */
+  const probeDailyCap: RequestHandler = (req, _res, next) => {
+    const since = new Date(ctx.now().getTime() - 86_400_000).toISOString();
+    const row = sql
+      .prepare("SELECT COUNT(*) AS n FROM audit_log WHERE actor = ? AND action = 'gateway.probe' AND at > ?")
+      .get(req.cloud!.accountId, since) as { n: number };
+    if (Number(row.n) >= PROBES_PER_DAY) {
+      next(new CloudHttpError(429, "probe_cap", `at most ${PROBES_PER_DAY} probes per day; try again tomorrow`));
+      return;
+    }
+    next();
+  };
 
   const owned = (req: Request): GatewayRow => {
     const gw = sql.prepare("SELECT * FROM gateways WHERE id = ?").get(String(req.params.id)) as GatewayRow | undefined;
@@ -150,34 +187,69 @@ function routes(ctx: CloudContext): Router {
   };
 
   // Middlewares per route, never router.use: other modules' /v1 routes pass through this router.
-  const guard = [available, apiLimit, session];
+  const guard = [available, apiLimit, session, accountLimit];
   const api = {
     get: (path: string, handler: RequestHandler) => router.get(`/v1${path}`, ...guard, handler),
-    post: (path: string, handler: RequestHandler) => router.post(`/v1${path}`, ...guard, handler),
-    put: (path: string, handler: RequestHandler) => router.put(`/v1${path}`, ...guard, handler),
+    post: (path: string, ...handlers: RequestHandler[]) => router.post(`/v1${path}`, ...guard, ...handlers),
+    put: (path: string, ...handlers: RequestHandler[]) => router.put(`/v1${path}`, ...guard, ...handlers),
     delete: (path: string, handler: RequestHandler) => router.delete(`/v1${path}`, ...guard, handler),
+  };
+
+  /**
+   * The payee must be the seller's own account, or the seller shows a "CasCet
+   * payTo claim v1" signed by the payee's key over a sign-in challenge nonce.
+   */
+  const checkPayToOwner = (req: Request, payTo: string, proof: unknown) => {
+    const accountId = req.cloud!.accountId;
+    if (payTo === accountHashOf(req.cloud!.publicKey)) return;
+    if (proof === undefined) {
+      throw new CloudHttpError(
+        403,
+        "payto_not_yours",
+        "payTo must be your own account, or add payToProof signed by the payTo account's key (cascet cloud gateway create --payto-key)",
+      );
+    }
+    const p = (typeof proof === "object" && proof !== null ? proof : {}) as { publicKey?: unknown; nonce?: unknown; signature?: unknown };
+    const publicKey = normalizePublicKey(p.publicKey);
+    if (accountHashOf(publicKey) !== payTo) throw new CloudHttpError(403, "payto_not_yours", "payToProof is signed by a key of another account");
+    if (typeof p.nonce !== "string" || !/^[0-9a-f]{32}$/.test(p.nonce) || typeof p.signature !== "string" || !/^[0-9a-fA-F]{128,130}$/.test(p.signature)) {
+      throw new CloudHttpError(400, "invalid", "payToProof needs {publicKey, nonce, signature}");
+    }
+    const at = nowIso();
+    const used = sql
+      .prepare("UPDATE auth_challenges SET used_at = ? WHERE nonce = ? AND public_key = ? AND used_at IS NULL AND expires_at > ?")
+      .run(at, p.nonce, publicKey, at);
+    if (Number(used.changes) !== 1) throw new CloudHttpError(403, "payto_not_yours", "the payToProof challenge is unknown, used or expired");
+    const text = payToClaimText({ origin: ctx.config.publicOrigin, network: ctx.config.network, payTo, accountId, nonce: p.nonce });
+    if (!verifyCasperText(publicKey, text, p.signature)) throw new CloudHttpError(403, "payto_not_yours", "the payToProof signature does not match");
+  };
+  /** A payTo serves one live gateway (drafts do not reserve it, so a draft cannot block anyone). */
+  const assertPayToFree = (gw: GatewayRow) => {
+    const other = sql
+      .prepare("SELECT id FROM gateways WHERE pay_to = ? AND id != ? AND status IN ('approved','active','paused')")
+      .get(gw.pay_to, gw.id);
+    if (other) throw new CloudHttpError(409, "payto_taken", "this payTo already belongs to a hosted gateway; each gateway needs its own account");
   };
 
   api.post(
     "/gateways",
+    entitled,
     wrap((req, res) => {
       const body = (req.body ?? {}) as Record<string, unknown>;
       for (const key of Object.keys(body)) {
-        if (!["slug", "name", "upstreamUrl", "payTo"].includes(key)) throw new CloudHttpError(400, "invalid", `"${key.slice(0, 40)}" cannot be set`);
+        if (!["slug", "name", "upstreamUrl", "payTo", "payToProof"].includes(key)) throw new CloudHttpError(400, "invalid", `"${key.slice(0, 40)}" cannot be set`);
       }
       const slug = checkSlug(body.slug);
       const name = checkName(body.name);
       const upstreamUrl = checkUpstreamUrl(body.upstreamUrl, ctx.config, ctx.flags);
       const payTo = checkPayTo(body.payTo, ctx.config);
       const accountId = req.cloud!.accountId;
+      checkPayToOwner(req, payTo, body.payToProof);
       const id = newGatewayId();
       ctx.db.tx(() => {
         const held = sql.prepare("SELECT COUNT(*) AS n FROM gateways WHERE account_id = ? AND status != 'deleted'").get(accountId) as { n: number };
         if (Number(held.n) >= MAX_GATEWAYS_HELD) throw new CloudHttpError(409, "too_many", `at most ${MAX_GATEWAYS_HELD} gateways per account`);
         if (sql.prepare("SELECT id FROM gateways WHERE slug = ?").get(slug)) throw new CloudHttpError(409, "slug_taken", "this slug is taken");
-        if (sql.prepare("SELECT id FROM gateways WHERE pay_to = ?").get(payTo)) {
-          throw new CloudHttpError(409, "payto_taken", "this payTo already belongs to a hosted gateway; each gateway needs its own account");
-        }
         const at = nowIso();
         sql
           .prepare(
@@ -210,8 +282,12 @@ function routes(ctx: CloudContext): Router {
 
   api.post(
     "/gateways/:id/probe",
+    entitled,
+    probeLimit,
+    probeDailyCap,
     wrap(async (req, res) => {
       const gw = owned(req);
+      ctx.audit(req.cloud!.accountId, "gateway.probe", gw.id);
       const tools = await probeUpstream(ctx, h, gw);
       touch(gw.id, "last_error = ?", null);
       res.json({ tools });
@@ -220,6 +296,7 @@ function routes(ctx: CloudContext): Router {
 
   api.put(
     "/gateways/:id/tools",
+    entitled,
     wrap(async (req, res) => {
       const gw = owned(req);
       const table = checkTools(req.body);
@@ -233,6 +310,7 @@ function routes(ctx: CloudContext): Router {
 
   api.put(
     "/gateways/:id/headers",
+    entitled,
     wrap(async (req, res) => {
       const gw = owned(req);
       const headers = checkHeaders(req.body, secretsOrFail(h).names(gw.id));
@@ -250,6 +328,7 @@ function routes(ctx: CloudContext): Router {
 
   api.put(
     "/gateways/:id/secrets/:name",
+    entitled,
     wrap(async (req, res) => {
       const gw = owned(req);
       const value = (req.body as { value?: unknown } | undefined)?.value;
@@ -260,7 +339,7 @@ function routes(ctx: CloudContext): Router {
         if (err instanceof SecretError) throw new CloudHttpError(400, "invalid", err.message);
         throw err;
       }
-      ctx.audit(req.cloud!.accountId, "gateway.secret.set", gw.id, { name: meta.name, fingerprint: meta.fingerprint });
+      ctx.audit(req.cloud!.accountId, "gateway.secret.set", gw.id, { name: meta.name, version: meta.version });
       await reloadIfRunning(gw);
       res.json(meta);
     }),
@@ -282,6 +361,7 @@ function routes(ctx: CloudContext): Router {
 
   api.post(
     "/gateways/:id/activate",
+    entitled,
     wrap(async (req, res) => {
       const gw = owned(req);
       const accountId = req.cloud!.accountId;
@@ -297,6 +377,7 @@ function routes(ctx: CloudContext): Router {
       if (Number(own.n) >= ctx.config.hosted.maxGatewaysPerAccount) {
         throw new CloudHttpError(409, "account_cap", `your plan allows ${ctx.config.hosted.maxGatewaysPerAccount} active gateway(s)`);
       }
+      assertPayToFree(gw);
       const all = sql.prepare("SELECT COUNT(*) AS n FROM gateways WHERE status = 'active'").get() as { n: number };
       if (Number(all.n) >= ctx.config.hosted.maxTenants) throw new CloudHttpError(503, "full", "no hosting capacity right now; try again later");
       const before = gw.status;
@@ -307,7 +388,9 @@ function routes(ctx: CloudContext): Router {
       } catch (err) {
         touch(gw.id, "status = ?", before);
         h.tenants.invalidate(gw.id);
-        throw new CloudHttpError(502, "start_failed", `the gateway did not start: ${isSsrfRefusal(err) ? "the upstream resolves to a non-public address" : logSafe(err, 200)}`);
+        const reason = upstreamFailure(err);
+        ctx.log.warn(`activation of ${gw.id} failed (${reason}): ${logSafe(err, 300)}`);
+        throw new CloudHttpError(502, "start_failed", `the gateway did not start: ${reason}`);
       }
       ctx.audit(accountId, "gateway.activate", gw.id);
       res.json(activation(ctx, h, reread(gw.id)));
@@ -388,6 +471,7 @@ function routes(ctx: CloudContext): Router {
     wrap((req, res) => {
       const gw = sql.prepare("SELECT * FROM gateways WHERE id = ?").get(String(req.params.id)) as GatewayRow | undefined;
       if (!gw || gw.status === "deleted") throw new CloudHttpError(404, "not_found", "no such gateway");
+      assertPayToFree(gw);
       if (gw.status === "draft") touch(gw.id, "status = 'approved', approved_by = ?", req.cloud!.publicKey);
       else touch(gw.id, "approved_by = ?", req.cloud!.publicKey);
       ctx.audit(req.cloud!.publicKey, "admin.gateway.approve", gw.id, { slug: gw.slug, payTo: gw.pay_to });
@@ -396,6 +480,7 @@ function routes(ctx: CloudContext): Router {
   );
 
   const proxy = createProxyHandler({
+    host: ctx.config.hosted.tenantHost,
     maxBodyBytes: PROXY_MAX_BODY,
     timeoutMs: PROXY_TIMEOUT_MS,
     resolve: req => {
@@ -406,7 +491,12 @@ function routes(ctx: CloudContext): Router {
     },
   });
   const proxyLimit = rateLimit({ perMinute: 300, key: byIp });
-  router.all(/^\/g\/.*/, available, proxyLimit, (req, res) => proxy(req, res));
+  router.all(/^\/g\/.*/, available, proxyLimit, (req, res) => {
+    // A CasCet session or cookie never reaches the seller's gateway (or its logs).
+    delete req.headers.authorization;
+    delete req.headers.cookie;
+    proxy(req, res);
+  });
   return router;
 }
 
@@ -428,6 +518,9 @@ export const module: CloudModule = {
   routes,
   async start(ctx) {
     if (ctx.config.network !== TESTNET || !ctx.config.hosted.enabled) return { close: async () => undefined };
+    if (!ctx.flags.devLoopback && hasGlobalIpv6() && !ctx.config.hosted.blockedIps.some(ip => ip.includes(":"))) {
+      throw new Error("this server has a public IPv6 address: add it to hosted.blockedIps, or an upstream name could point back at this server");
+    }
     const h = hostedOf(ctx);
     await h.tenants.startAll();
     return {
@@ -438,6 +531,13 @@ export const module: CloudModule = {
     };
   },
 };
+
+/** Whether this machine has a global (public) IPv6 address. */
+function hasGlobalIpv6(): boolean {
+  return Object.values(networkInterfaces()).some(list =>
+    (list ?? []).some(a => a.family === "IPv6" && !a.internal && /^[23]/.test(a.address)),
+  );
+}
 
 /** Kept for callers of the wave0 stub. */
 export function notBuilt(): never {

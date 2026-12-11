@@ -15,7 +15,8 @@ import { compileTenantConfig, CompileError, type TenantSpec } from "./compile.js
 import { meterReceipt } from "./meter.js";
 import { checkHeaders, checkPayTo, checkSlug, checkTools, checkUpstreamUrl } from "./policy.js";
 import { createSecrets } from "./secrets.js";
-import { addressFilter, createGuardedFetch, guardedLookup, isSsrfRefusal, SSRF_CODE } from "./ssrf.js";
+import { ipKey } from "../rate-limit.js";
+import { addressFilter, createGuardedFetch, guardedLookup, isSsrfRefusal, SSRF_CODE, upstreamFailure } from "./ssrf.js";
 
 const dirs: string[] = [];
 const tempDir = () => {
@@ -175,6 +176,35 @@ describe("ssrf", () => {
       assert.equal(blocked(a), true, a);
     }
   });
+
+  it("blocks ranges that embed or route to internal addresses, and CIDR entries of blockedIps", () => {
+    const blocked = addressFilter({ blockedIps: ["198.51.100.0/24", "2a01:4f8:1:2::/64"] });
+    for (const a of ["2002:7f00:1::1", "2002:a00:1::", "2001:0:1::1", "64:ff9b:1::1", "100::1", "fec0::1", "::7f00:1", "192.88.99.1", "198.51.100.9", "2a01:4f8:1:2::7"]) {
+      assert.equal(blocked(a), true, a);
+    }
+    // Outside the blocked /64: allowed.
+    assert.equal(blocked("2a01:4f8:1:3::7"), false);
+  });
+
+  it("names upstream failures with a fixed reason, never the upstream's text", () => {
+    assert.equal(upstreamFailure(Object.assign(new Error("Error POSTing (HTTP 500): <secret body>"), { code: 500 })), "http_status 500");
+    assert.equal(upstreamFailure(new Error("Streamable HTTP error: Error POSTing to endpoint (HTTP 404): nope")), "http_status 404");
+    assert.equal(upstreamFailure(Object.assign(new Error("fetch failed"), { cause: { code: "CERT_HAS_EXPIRED" } })), "tls");
+    assert.equal(upstreamFailure(Object.assign(new Error("x"), { cause: { code: "ENOTFOUND" } })), "dns");
+    assert.equal(upstreamFailure(Object.assign(new Error("x"), { cause: { code: "ECONNREFUSED" } })), "unreachable");
+    assert.equal(upstreamFailure(new Error("timed out")), "timeout");
+    assert.equal(upstreamFailure(Object.assign(new Error("refused"), { code: SSRF_CODE })), "non_public_address");
+    assert.equal(upstreamFailure(new Error("<html>whatever the upstream said</html>")), "not_mcp");
+  });
+
+  it("rate-limit keys: IPv4 as is, IPv4-mapped stripped, IPv6 cut to the /64", () => {
+    assert.equal(ipKey("203.0.113.5"), "203.0.113.5");
+    assert.equal(ipKey("::ffff:203.0.113.5"), "203.0.113.5");
+    assert.equal(ipKey("2001:db8:1:2:aaaa:bbbb:cccc:dddd"), "2001:db8:1:2::/64");
+    assert.equal(ipKey("2001:db8:1:2::1"), ipKey("2001:db8:1:2:ffff::9"));
+    assert.equal(ipKey("2001:db8::1"), "2001:db8:0:0::/64");
+    assert.notEqual(ipKey("2001:db8:1:2::1"), ipKey("2001:db8:1:3::1"));
+  });
 });
 
 describe("secrets", () => {
@@ -192,7 +222,7 @@ describe("secrets", () => {
       assert.deepEqual(secrets.decryptAll("gw_1"), { OTHER: "two", UPSTREAM_AUTH: "s3cret-value" });
       const listed = JSON.stringify(secrets.list("gw_1"));
       assert.ok(!listed.includes("s3cret-value"));
-      assert.match(listed, /"fingerprint":"[0-9a-f]{8}"/);
+      assert.match(listed, /"fingerprint":"[0-9a-f]{12}"/);
       secrets.set("gw_1", "UPSTREAM_AUTH", "rotated");
       assert.equal(secrets.decryptAll("gw_1").UPSTREAM_AUTH, "rotated");
       assert.equal(secrets.list("gw_1").find(s => s.name === "UPSTREAM_AUTH")?.version, 2);
@@ -341,6 +371,9 @@ describe("policy", () => {
     assert.deepEqual(checkTools({ tools: { q: { price: "$0.01" } }, freeTools: ["p"] }), { tools: { q: { price: "$0.01" } }, freeTools: ["p"] });
     assert.deepEqual(checkHeaders({ Authorization: "Bearer ${TOKEN}" }, ["TOKEN"]), { Authorization: "Bearer ${TOKEN}" });
     assert.throws(() => checkHeaders({ Authorization: "Bearer ${MISSING}" }, ["TOKEN"]), /not a secret/);
+    for (const name of ["Host", "content-length", "Transfer-Encoding", "Cookie", "Mcp-Session-Id", "MCP-Protocol-Version", "Connection"]) {
+      assert.throws(() => checkHeaders({ [name]: "x" }, []), /set by the platform/, name);
+    }
     assert.throws(() => checkHeaders({ Authorization: "Bearer $${TOKEN}" }, ["TOKEN"]));
     assert.throws(() => checkHeaders({ "Bad Header": "x" }, []));
   });

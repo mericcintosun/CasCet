@@ -18,6 +18,8 @@ export const SIGN_IN_TITLE = "CasCet Cloud sign-in v1";
 export const AGENT_REQUEST_TITLE = "CasCet agent request v1";
 export const TEAM_POLICY_TITLE = "CasCet team policy v1";
 export const GRANT_TITLE = "CasCet approval grant v1";
+/** Proof that the holder of a payTo account lets a CasCet Cloud account host a gateway paying it. */
+export const PAYTO_CLAIM_TITLE = "CasCet payTo claim v1";
 export const SIGN_IN_NOTICE = "This signature does not move funds or authorize any payment.";
 
 export type CloudKeyAlgorithm = "ed25519" | "secp256k1";
@@ -111,6 +113,28 @@ export function signInText(f: SignInFields): string {
     ["nonce", f.nonce],
     ["issued", f.issued],
     ["expires", f.expires],
+  ]);
+  return `${body}\n${SIGN_IN_NOTICE}`;
+}
+
+export interface PayToClaimFields {
+  origin: string;
+  network: string;
+  /** The payee account hash ("00" + 64 hex). */
+  payTo: string;
+  /** The CasCet Cloud account allowed to host a gateway that pays it. */
+  accountId: string;
+  /** A sign-in challenge nonce issued to the payTo key (single use). */
+  nonce: string;
+}
+
+export function payToClaimText(f: PayToClaimFields): string {
+  const body = lines(PAYTO_CLAIM_TITLE, [
+    ["origin", f.origin],
+    ["network", f.network],
+    ["pay to", f.payTo],
+    ["account", f.accountId],
+    ["nonce", f.nonce],
   ]);
   return `${body}\n${SIGN_IN_NOTICE}`;
 }

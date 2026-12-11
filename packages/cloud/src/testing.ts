@@ -14,6 +14,12 @@ import { startCloud, type RunningCloud, type StartCloudOptions } from "./server.
 
 export const TEST_REVENUE = `00${"aa".repeat(32)}`;
 export const TEST_WCSPR = "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e";
+/** A price for every SKU: a mainnet config needs them all. */
+export const TEST_MAINNET_PRICES: Record<string, string> = Object.fromEntries(
+  ["hosted_gateway_month", "team_month", "support_month", "credit_small", "credit_large", "setup_quickstart", "setup_full", "support_block_5h"].map(
+    sku => [sku, "$1"],
+  ),
+);
 
 export interface ThrowawayKey {
   algorithm: CloudKeyAlgorithm;

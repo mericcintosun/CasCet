@@ -57,7 +57,7 @@ before(async () => {
   const fake = (await import(FAKE_FACILITATOR)) as { startFakeFacilitator(): Promise<typeof facilitator> };
   facilitator = await fake.startFakeFacilitator();
   cloud = await testing.tempCloud(
-    { hosted: { enabled: true, allowLoopbackUpstream: true }, facilitator: { url: facilitator.url } },
+    { hosted: { enabled: true, allowLoopbackUpstream: true, blockedIps: ["203.0.113.250"] }, facilitator: { url: facilitator.url } },
     { env: { CASCET_CLOUD_DEV: "on", CASCET_CLOUD_KEK_FILE: kek } },
   );
 });
@@ -87,7 +87,22 @@ async function gateway(key: Key, words: string[], stdin = ""): Promise<string[]>
 describe("cascet cloud gateway", () => {
   it("create, probe, price, secret from stdin, header, approve, activate (connect line), usage, pause, delete", async () => {
     const seller = testing.throwawayKey();
-    const created = await gateway(seller, ["create", "--slug=cli-quotes", "--name=CLI quotes", `--upstream=${upstream.url}`, `--payto=${seller.accountHash}`]);
+    // Hosted gateways need a plan (here a pilot grant) before anything is created.
+    cloud.ctx.ledger.grantPeriod({
+      accountId: cloud.ctx.ledger.accountForKey(seller.publicKey),
+      product: "hosted_gateway",
+      source: "pilot",
+      until: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      ref: "pilot:cli",
+    });
+    // Another account as payTo needs that account's key to sign a claim.
+    const other = testing.throwawayKey();
+    await assert.rejects(
+      gateway(seller, ["create", "--slug=cli-other", "--name=x", `--upstream=${upstream.url}`, `--payto=${other.accountHash}`]),
+      /--payto-key/,
+    );
+    // Without --payto the gateway pays the seller's own account.
+    const created = await gateway(seller, ["create", "--slug=cli-quotes", "--name=CLI quotes", `--upstream=${upstream.url}`]);
     const id = /^(gw_[0-9a-f]{16})/.exec(created[0]!)?.[1];
     assert.ok(id, created.join("\n"));
 
@@ -97,7 +112,7 @@ describe("cascet cloud gateway", () => {
     assert.match(priced, /tool quote: \$0\.01 \(settle first\)/);
     assert.match(priced, /tool ping: free/);
 
-    assert.match((await gateway(seller, ["secret", "set", id, "UPSTREAM_AUTH"], `${SECRET}\n`)).join("\n"), /fingerprint [0-9a-f]{8}/);
+    assert.match((await gateway(seller, ["secret", "set", id, "UPSTREAM_AUTH"], `${SECRET}\n`)).join("\n"), /fingerprint [0-9a-f]{12}/);
     await gateway(seller, ["header", id, "X-Upstream-Auth", "Bearer ${UPSTREAM_AUTH}"]);
     const shown = (await gateway(seller, ["show", id])).join("\n");
     assert.match(shown, /secret UPSTREAM_AUTH: fingerprint/);
@@ -105,13 +120,6 @@ describe("cascet cloud gateway", () => {
 
     await assert.rejects(gateway(seller, ["approve", id]), /admin|403/i);
     await gateway(cloud.adminKey, ["approve", id]);
-    cloud.ctx.ledger.grantPeriod({
-      accountId: cloud.ctx.ledger.accountForKey(seller.publicKey),
-      product: "hosted_gateway",
-      source: "pilot",
-      until: new Date(Date.now() + 30 * 86_400_000).toISOString(),
-      ref: "pilot:cli",
-    });
     const activated = (await gateway(seller, ["activate", id])).join("\n");
     assert.match(activated, new RegExp(`CASCET_ALLOWED_PAYTO=${seller.accountHash} CASCET_ALLOWED_ASSETS=[0-9a-f]{64} cascet connect ${cloud.url}/g/cli-quotes/mcp`));
     assert.match((await gateway(seller, ["list"])).join("\n"), /cli-quotes {2}active \(running\)/);

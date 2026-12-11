@@ -1,4 +1,4 @@
-import dns from "node:dns";
+import { Resolver } from "node:dns/promises";
 import net from "node:net";
 import { Agent, buildConnector, fetch as undiciFetch } from "undici";
 
@@ -21,6 +21,7 @@ const V4: Array<[string, number]> = [
   ["172.16.0.0", 12],
   ["192.0.0.0", 24],
   ["192.0.2.0", 24],
+  ["192.88.99.0", 24],
   ["192.168.0.0", 16],
   ["198.18.0.0", 15],
   ["198.51.100.0", 24],
@@ -29,9 +30,13 @@ const V4: Array<[string, number]> = [
   ["240.0.0.0", 4],
 ];
 const V6: Array<[string, number]> = [
-  ["::", 128],
-  ["::1", 128],
+  ["::", 96], // unspecified, loopback and IPv4-compatible (::a.b.c.d)
   ["64:ff9b::", 96],
+  ["64:ff9b:1::", 48],
+  ["100::", 64],
+  ["2001::", 32], // Teredo
+  ["2002::", 16], // 6to4 (carries an IPv4 address)
+  ["fec0::", 10],
   ["fc00::", 7],
   ["fe80::", 10],
   ["ff00::", 8],
@@ -43,8 +48,10 @@ export interface GuardOptions {
   blockedIps?: string[];
   /** Allow loopback targets (127.0.0.0/8, ::1) by literal: the dev flag for tests and the e2e only. */
   allowLoopback?: boolean;
-  /** Name resolver (tests). Default dns.lookup with all: true. */
+  /** Name resolver (tests). Default: c-ares A + AAAA lookups (off the libuv thread pool), 3 s. */
   resolve?: (hostname: string) => Promise<Array<{ address: string; family: number }>>;
+  /** DNS servers for the default resolver (e.g. ["127.0.0.53"]); empty = the system's. */
+  dnsServers?: string[];
 }
 
 function ssrfError(message: string): Error {
@@ -62,10 +69,13 @@ export function addressFilter(opts: Pick<GuardOptions, "blockedIps"> = {}): (add
   const block = new net.BlockList();
   for (const [a, p] of V4) block.addSubnet(a, p, "ipv4");
   for (const [a, p] of V6) block.addSubnet(a, p, "ipv6");
-  for (const ip of opts.blockedIps ?? []) {
+  for (const entry of opts.blockedIps ?? []) {
+    const [ip = "", prefix] = entry.split("/");
     const family = net.isIP(ip);
-    if (family === 4) block.addAddress(ip, "ipv4");
-    else if (family === 6) block.addAddress(ip, "ipv6");
+    const type = family === 4 ? "ipv4" : "ipv6";
+    if (family === 0) continue; // the config refuses these
+    if (prefix === undefined) block.addAddress(ip, type);
+    else block.addSubnet(ip, Number(prefix), type);
   }
   return (address: string) => {
     const family = net.isIP(address);
@@ -73,23 +83,63 @@ export function addressFilter(opts: Pick<GuardOptions, "blockedIps"> = {}): (add
       const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
       if (mapped) return block.check(mapped[1]!, "ipv4");
       if (/^::ffff:[0-9a-f]{1,4}:[0-9a-f]{1,4}$/i.test(address)) return true; // hex form of a mapped IPv4
+      const sixToFour = embedded6to4(address);
+      if (sixToFour && block.check(sixToFour, "ipv4")) return true;
       return block.check(address, "ipv6");
     }
     return family === 4 ? block.check(address, "ipv4") : true;
   };
 }
 
-const defaultResolve = (hostname: string) =>
-  new Promise<Array<{ address: string; family: number }>>((resolve, reject) => {
-    dns.lookup(hostname, { all: true, verbatim: true }, (err, addresses) => (err ? reject(err) : resolve(addresses)));
-  });
+/** The IPv4 address inside a 6to4 address (2002:AABB:CCDD::/48), if it is one. */
+function embedded6to4(address: string): string | undefined {
+  const m = /^2002:([0-9a-f]{1,4}):([0-9a-f]{1,4})(:|$)/i.exec(address);
+  if (!m) return undefined;
+  const hi = Number.parseInt(m[1]!, 16);
+  const lo = Number.parseInt(m[2]!, 16);
+  return `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+}
+
+export const DNS_TIMEOUT_MS = 3000;
+
+/**
+ * A + AAAA through c-ares (never the 4-thread libuv pool that fs and crypto
+ * share), both in parallel, the whole lookup capped at 3 s.
+ */
+export function caresResolve(servers: string[] = []): (hostname: string) => Promise<Array<{ address: string; family: number }>> {
+  const resolver = new Resolver({ timeout: DNS_TIMEOUT_MS, tries: 1 });
+  if (servers.length > 0) resolver.setServers(servers);
+  return async hostname => {
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        resolver.cancel();
+        reject(Object.assign(new Error(`DNS lookup of ${hostname} timed out`), { code: "ETIMEOUT" }));
+      }, DNS_TIMEOUT_MS);
+    });
+    try {
+      const [v4, v6] = await Promise.race([Promise.allSettled([resolver.resolve4(hostname), resolver.resolve6(hostname)]), deadline]);
+      const out = [
+        ...(v4.status === "fulfilled" ? v4.value.map(address => ({ address, family: 4 })) : []),
+        ...(v6.status === "fulfilled" ? v6.value.map(address => ({ address, family: 6 })) : []),
+      ];
+      if (out.length === 0) {
+        const reason = v4.status === "rejected" ? (v4.reason as Error) : undefined;
+        throw Object.assign(new Error(`no address for ${hostname}`), { code: (reason as { code?: string } | undefined)?.code ?? "ENOTFOUND" });
+      }
+      return out;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
 
 type LookupCallback = (err: Error | null, address?: string | Array<{ address: string; family: number }>, family?: number) => void;
 
 /** A `lookup` for net.connect that refuses the whole answer if ANY address is not public. */
 export function guardedLookup(opts: GuardOptions = {}) {
   const blocked = addressFilter(opts);
-  const resolve = opts.resolve ?? defaultResolve;
+  const resolve = opts.resolve ?? caresResolve(opts.dnsServers);
   return (hostname: string, options: { all?: boolean } | undefined, callback: LookupCallback): void => {
     resolve(hostname).then(
       addresses => {
@@ -140,4 +190,36 @@ export function isSsrfRefusal(err: unknown): boolean {
     if (e.code === SSRF_CODE) return true;
   }
   return false;
+}
+
+/**
+ * A fixed, short reason for an upstream failure. Never the upstream's own text:
+ * an error body is chosen by whoever runs the upstream, so it is not echoed to
+ * the caller (the detail goes to the service log only).
+ */
+export function upstreamFailure(err: unknown): string {
+  if (isSsrfRefusal(err)) return "non_public_address";
+  const chain: Array<{ code?: unknown; name?: unknown; message?: unknown }> = [];
+  for (let e = err as { cause?: unknown } | undefined, i = 0; e && typeof e === "object" && i < 6; e = e.cause as typeof e, i++) {
+    chain.push(e as { code?: unknown; name?: unknown; message?: unknown });
+  }
+  for (const e of chain) {
+    if (typeof e.code === "number" && e.code >= 100 && e.code <= 599) return `http_status ${e.code}`;
+    const status = typeof e.message === "string" ? /\bHTTP (\d{3})\b/.exec(e.message) : null;
+    if (status) return `http_status ${status[1]}`;
+  }
+  const codes = chain.map(e => String(e.code ?? ""));
+  const names = chain.map(e => String(e.name ?? ""));
+  const messages = chain.map(e => String(e.message ?? ""));
+  if (codes.some(c => /CERT|TLS|SSL|SELF_SIGNED|UNABLE_TO_VERIFY/i.test(c))) return "tls";
+  if (
+    names.some(n => n === "AbortError" || n === "TimeoutError") ||
+    codes.some(c => /TIMEOUT|ETIMEDOUT/.test(c)) ||
+    messages.some(m => /timed out|timeout/i.test(m))
+  ) {
+    return "timeout";
+  }
+  if (codes.some(c => ["ENOTFOUND", "EAI_AGAIN", "ENODATA", "ESERVFAIL", "ENOTIMP", "EREFUSED"].includes(c))) return "dns";
+  if (codes.some(c => ["ECONNREFUSED", "ECONNRESET", "EHOSTUNREACH", "ENETUNREACH", "EPIPE", "UND_ERR_SOCKET"].includes(c))) return "unreachable";
+  return "not_mcp";
 }
