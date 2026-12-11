@@ -49,7 +49,8 @@ test("the palette's sections are the ids the pages render (anchors from the site
   assert.equal(HOW_IT_WORKS_ID, "how-it-works");
   assert.equal(LIMITS_ID, HOME_IDS.limits);
   assert.equal(FAQ_SECTION_ID, HOME_IDS.faq);
-  assert.deepEqual(idsOf("/"), [HOW_IT_WORKS_ID, HOME_IDS.limits, HOME_IDS.tryIt, HOME_IDS.sellers, HOME_IDS.faq]);
+  // In the order the page renders them: the closing band ("try it") comes last.
+  assert.deepEqual(idsOf("/"), [HOW_IT_WORKS_ID, HOME_IDS.limits, HOME_IDS.sellers, HOME_IDS.faq, HOME_IDS.tryIt]);
   // The anchors that README, docs and redirects link to (next.config.mjs, design-v5.md §10).
   assert.ok(idsOf("/tools").includes(PUBLIC_TEST_GATEWAY.id) && PUBLIC_TEST_GATEWAY.id === "public-test-gateway");
   assert.deepEqual(idsOf("/tools"), ["testnet", "public-test-gateway", "mainnet"]);

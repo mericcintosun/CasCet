@@ -112,7 +112,7 @@ export const connect: ConnectDictionary = {
     perSession: { label: "Oturum başına en fazla" },
     unitSr: ", birim: {unit}",
     unitTokens: "token",
-    usd: "yaklaşık {usd} $",
+    usd: "yaklaşık ${usd}",
     example: "Örneğin {example}",
     sessionLine: "Bir oturum, yapay zekâ uygulamanı yeniden başlatana kadar sürer.",
     coverage: {

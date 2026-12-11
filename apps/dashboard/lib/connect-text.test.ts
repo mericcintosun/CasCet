@@ -145,7 +145,7 @@ test("the line under the amounts says how many test tools a call may pay for", (
 
 test("an amount of the official token has a dollar value, with a decimal comma in Turkish", () => {
   assert.equal(usdText(QUOTE, [WCSPR], tokens(60), en, "en"), "about $0.10");
-  assert.equal(usdText(QUOTE, [WCSPR], tokens(60), tr, "tr"), "yaklaşık 0,10 $");
+  assert.equal(usdText(QUOTE, [WCSPR], tokens(60), tr, "tr"), "yaklaşık $0,10");
   // No rate without a listed gateway, with two tokens, without an amount, or for a token of no value.
   assert.equal(usdText(null, [WCSPR], tokens(60), en, "en"), null);
   assert.equal(usdText(QUOTE, [WCSPR, ASSET], tokens(60), en, "en"), null);

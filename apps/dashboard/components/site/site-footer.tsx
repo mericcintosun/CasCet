@@ -19,6 +19,9 @@ import { ThemeChoice } from "./theme-choice";
  */
 const LINK =
   "group inline rounded-sm bg-[linear-gradient(currentColor,currentColor)] bg-[length:0%_1px] bg-[position:0_100%] bg-no-repeat text-muted-foreground box-decoration-clone transition-[color,background-size] duration-base ease-out-expo hover:bg-[length:100%_1px] hover:text-foreground focus-visible:bg-[length:100%_1px] focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+/** On one row (from lg) a hairline leads each credential, so the licence line and the two credentials read as three items. */
+const CREDENTIAL =
+  "lg:before:mr-4 lg:before:inline-block lg:before:h-3 lg:before:w-px lg:before:bg-border lg:before:align-middle lg:before:content-['']";
 const SOCIAL =
   "flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors duration-micro hover:border-primary/40 hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -125,12 +128,12 @@ export function SiteFooter({ lang, t }: { lang: Lang; t: CommonDictionary }) {
         </div>
 
         <div className="flex flex-col gap-5 border-t border-border py-6 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-col gap-2 text-[13px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6">
+          <div className="flex flex-col gap-2 text-[13px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 lg:flex-nowrap lg:gap-x-4">
             <p className="text-muted-foreground">{f.license}</p>
             {credentials.length > 0 && (
-              <ul aria-label={f.credentialsLabel} className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <ul aria-label={f.credentialsLabel} className="flex flex-wrap items-center gap-x-5 gap-y-2 lg:flex-nowrap lg:gap-x-4">
                 {credentials.map((credential) => (
-                  <li key={credential.href}>
+                  <li key={credential.href} className={CREDENTIAL}>
                     <ExternalLink href={credential.href} icon={false} className={LINK}>
                       {credential.text}
                     </ExternalLink>

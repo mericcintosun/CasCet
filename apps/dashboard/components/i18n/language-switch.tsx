@@ -39,7 +39,7 @@ export function LanguageSwitch({ full = false, className }: { full?: boolean; cl
               key={code}
               aria-current="true"
               lang={code}
-              className={cn(segment, "bg-secondary text-foreground shadow-[inset_0_0_0_1px_hsl(var(--border))]")}
+              className={cn(segment, "bg-secondary text-foreground shadow-[inset_0_0_0_1px_hsl(var(--input))]")}
             >
               {label}
               {!full && <span className="sr-only"> ({LANG_LABELS[code].name})</span>}

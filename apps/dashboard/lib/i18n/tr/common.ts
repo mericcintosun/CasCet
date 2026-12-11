@@ -3,7 +3,7 @@ import type { CommonDictionary } from "../en/common";
 /** Ortak metinler (Türkçe). Tip İngilizce dosyadan gelir: eksik ya da fazla bir anahtar typecheck'i bozar. */
 export const common: CommonDictionary = {
   meta: {
-    title: "CasCet · Ajan ödemeleri kontrolünde",
+    title: "CasCet · Ajan ödemeleri, kontrol altında",
     description:
       "CasCet, yapay zekâ ajanının araçlara çağrı başına ödeme yapmasını sağlar. Limitleri sen koyarsın: kime ödeyebilir, hangi token'la, çağrı ve oturum başına en fazla ne kadar. Bugün Casper test ağında çalışıyor.",
     shareDescription: "Yapay zekâ ajanın ödeme yapsın, kontrol sende kalsın. Casper'da çağrı başına ücretli araçlar, senin koyduğun limitlerle.",
@@ -84,10 +84,10 @@ export const common: CommonDictionary = {
   },
 
   facts: {
-    tagline: "Ajan ödemeleri kontrolünde",
+    tagline: "Ajan ödemeleri, kontrol altında",
     feeLine: "Pilot süresince ücret yok: ödemeler doğrudan alıcıdan satıcıya gider.",
     securityLine: "İç güvenlik incelemeleri yapıldı; bağımsız bir denetim yapılmadı",
-    testToken: "CX402 (CasCet'in test token'ı)",
+    testToken: "CX402 (CasCet test token'ı)",
     csprUsdLine: "csprUSD hâlâ geliştiriliyor; ana ağ için kesinleşmiş bir çıkış tarihi ya da takvimi yok.",
     partners: "Üç tasarım ortağı arıyoruz.",
     becomePartner: "Tasarım ortağımız ol",
@@ -147,7 +147,7 @@ export const common: CommonDictionary = {
       checking: "Kontrol ediliyor",
       unavailable: "Durum alınamadı",
       operational: "Canlı",
-      degraded: "Yavaşladı",
+      degraded: "Sorunlu",
       down: "Çalışmıyor",
       checkedAt: "kontrol: {time}",
     },

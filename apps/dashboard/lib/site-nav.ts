@@ -58,9 +58,9 @@ export const PAGE_SECTIONS: Readonly<Record<SiteRoute, readonly PageSection[]>> 
   "/": [
     { key: "howItWorks", id: HOW_IT_WORKS_ID },
     { key: "limits", id: LIMITS_ID },
-    { key: "tryIt", id: "try-it" },
     { key: "sellers", id: "for-sellers" },
     { key: "faq", id: FAQ_SECTION_ID },
+    { key: "tryIt", id: "try-it" },
   ],
   "/connect": [{ key: "setup", id: "setup" }],
   "/tools": [

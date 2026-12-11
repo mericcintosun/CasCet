@@ -74,7 +74,8 @@
     --warning-text: 28 88% 34%; /* 5.4:1 */
     --warning-foreground: 0 0% 100%;
     --border: 228 16% 90%;
-    --input: 228 16% 88%;
+    /* field edges (Input, Textarea) and the current-choice ring: >= 3:1 against the card (WCAG 1.4.11) */
+    --input: 228 10% 58%;
     /* focus ring: a UI indicator needs >= 3:1 against the page; the lime fill was 1.65:1 */
     --ring: 76 80% 24%;
     --radius: 0.65rem;
@@ -119,7 +120,7 @@
     --warning-text: 38 92% 58%;
     --warning-foreground: 228 45% 7%;
     --border: 228 9% 17%;
-    --input: 228 9% 20%;
+    --input: 228 8% 42%;
     --ring: 74 95% 60%;
   }
 }
@@ -130,6 +131,11 @@
   }
   html {
     scroll-behavior: smooth;
+  }
+  /* One focus ring for everything that has none of its own (links, accordion triggers, plain buttons). */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
   }
   body {
     @apply bg-background text-foreground antialiased;

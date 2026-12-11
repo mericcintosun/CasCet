@@ -35,7 +35,7 @@ export function ThemeChoice({ labels = false, className }: { labels?: boolean; c
             aria-label={labels ? undefined : t[theme]}
             title={labels ? undefined : t[theme]}
             className={cn(
-              "h-full data-[state=on]:bg-secondary data-[state=on]:text-foreground data-[state=on]:shadow-[inset_0_0_0_1px_hsl(var(--border))]",
+              "h-full data-[state=on]:bg-secondary data-[state=on]:text-foreground data-[state=on]:shadow-[inset_0_0_0_1px_hsl(var(--input))]",
               labels ? "flex-1" : "w-8 px-0",
             )}
           >
