@@ -12,8 +12,8 @@ What it does not do:
 - It does not take a share of buyer payments. The optional usage fee (below) is charged against a seller's
   prepaid CasCet credit and is off by default.
 
-Prices in the catalog are placeholders until the owner sets them. During the design-partner pilot (January to
-March 2027) access is given with pilot grants, not sold.
+Prices in the catalog are placeholders until the owner sets them. During the design-partner pilot access is
+given with pilot grants, not sold.
 
 ## Run it locally on testnet
 
@@ -46,8 +46,8 @@ again for each admin command. Every admin write is recorded in `audit_log`.
 
 ## Buy a plan (customers)
 
-Sales stay closed during the design-partner pilot (January to March 2027): pilot partners get access through
-pilot grants and pay nothing. Once the owner opens sales, a customer buys like this:
+Sales stay closed during the design-partner pilot: pilot partners get access through pilot grants and pay
+nothing. Once the owner opens sales, a customer buys like this:
 
 ```sh
 cascet cloud login --url=<CasCet Cloud URL> --key=<your pem>
@@ -129,7 +129,7 @@ Deploying is done by the owner.
 
 ## Honest limits
 
-- Testnet only. Mainnet billing waits for the owner's decision and for mainnet in January 2027.
+- Testnet only. Mainnet billing waits for mainnet to open and for the owner's decision.
 - One process, one SQLite file, one small VPS shared with other services. No high availability.
 - Hosted-gateway secrets are encrypted at rest, but the running process (and root on the VPS) can read them
   in memory. If the VPS is lost they cannot be restored elsewhere: sellers set them again.
