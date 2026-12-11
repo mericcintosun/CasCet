@@ -5,7 +5,8 @@
  * with no imports, so server and client components can both use this module.
  *
  * Decision ids (D4, CHAIN-2, ...) refer to the maintainer's internal review of
- * 2026-12-11, which is kept outside the repository.
+ * 2026-12-11, which is kept outside the repository. The owner confirmed every
+ * one of them on 2026-12-11.
  */
 
 // ── Origin and routes ────────────────────────────────────────────────────
@@ -34,13 +35,13 @@ export interface TextLink {
   href: string;
 }
 
-/** G6-2 official links (the source repository): default = recommendation, confirm before merge. */
+/** G6-2 official links (the source repository): owner decision 2026-12-11. */
 export const GITHUB_URL = "https://github.com/mericcintosun/CasCet";
-/** REPO-8 docs index by audience (docs/README.md, created by another PR): default = recommendation, confirm before merge. */
+/** REPO-8 docs index by audience (docs/README.md, created by another PR): owner decision 2026-12-11. */
 export const DOCS_URL = "https://github.com/mericcintosun/CasCet/blob/main/docs/README.md";
-/** G6-2 official links (the CLI package page): default = recommendation, confirm before merge. */
+/** G6-2 official links (the CLI package page): owner decision 2026-12-11. */
 export const NPM_CLI_URL = "https://www.npmjs.com/package/@cascet/cli";
-/** G6-1/G6-3 the one official X account: default = recommendation, confirm before merge. */
+/** G6-1/G6-3 the one official X account: owner decision 2026-12-11. */
 export const X_URL = "https://x.com/cascet_xyz";
 /** The handle of X_URL ("@cascet_xyz"), for twitter:site and the footer. */
 export const X_HANDLE = `@${new URL(X_URL).pathname.split("/").filter(Boolean)[0]}`;
@@ -59,44 +60,46 @@ export const SECURITY_POLICY_URL = `${GITHUB_URL}/blob/main/SECURITY.md`;
 export const X402_MCP_SPEC_URL = `${GITHUB_URL}/blob/main/docs/x402-mcp-spec.md`;
 export const ONCHAIN_DOC_URL = `${GITHUB_URL}/blob/main/docs/onchain.md`;
 
-// ── Owner decisions not yet confirmed ────────────────────────────────────
+// ── Owner decisions (2026-12-11) ─────────────────────────────────────────
 // Always use these constants; never copy their text into a page.
 
-// A placeholder until the owner picks an email alias or a booking link. Render the link with
+// X for now; an email address comes later. Render the link with
 // SmartLink (components/links.tsx), so a mailto: or /path value works without a page edit.
-/** D4 partner contact channel and reply time: default = recommendation, confirm before merge. */
+/** D4 partner contact channel and reply time: owner decision 2026-12-11. */
 export const PARTNER_CONTACT = {
   label: "Become a design partner",
   href: "https://x.com/cascet_xyz",
   replyTime: "We reply within two business days.",
 } as const;
 
-/** D5 test-token channel (an issue form; the maintainer sends a small amount by hand): default = recommendation, confirm before merge. */
+/** D5 test-token channel (an issue form; the maintainer sends a small amount by hand): owner decision 2026-12-11. */
 export const TEST_TOKENS_URL = "https://github.com/mericcintosun/CasCet/issues/new?template=testnet_tokens.yml";
 /** D5 the text of every TEST_TOKENS_URL button: a request, not an instant faucet. Changes with the channel. */
 export const TEST_TOKENS_LABEL = "Request test tokens";
 /** D5 the line beside every TEST_TOKENS_URL button. Changes with the channel. */
 export const TEST_TOKENS_NOTE = "A maintainer sends a small amount of test tokens by hand.";
 
-/** D6 credential (cohort), null to hide it everywhere: default = recommendation, confirm before merge. */
+/** D6 credential (cohort), null to hide it everywhere: owner decision 2026-12-11. */
 export const COHORT: TextLink | null = { text: "Casper Forward · Cohort 1", href: "https://forward.casper.network/teams" };
-/** D6 credential (buildathon result, DoraHacks winners page, no prize amount), null to hide it: default = recommendation, confirm before merge. */
+/** D6 credential (buildathon result, DoraHacks winners page, no prize amount), null to hide it: owner decision 2026-12-11. */
 export const BUILDATHON: TextLink | null = {
   text: "2nd place, Casper Agentic Buildathon 2026",
   href: "https://dorahacks.io/hackathon/casper-agentic-buildathon-finals/winner",
 };
 
-/** D7 the only public wording on fees; nothing about future fees or a take-rate anywhere: default = recommendation, confirm before merge. */
-export const FEE_LINE =
-  "CasCet is free, open-source software (Apache-2.0) and takes no fee. Payments go straight from the buyer to the seller.";
+/** D7 the only public wording on fees: no permanent "free" or "no fee" promise, and nothing about a take-rate: owner decision 2026-12-11. */
+export const FEE_LINE = "No fees during the pilot: payments go straight from the buyer to the seller.";
 
-/** D7 offer wording: how many design partners the site names (whether "three" is public is pending): default = recommendation, confirm before merge. */
+/** D7 offer wording: how many design partners the site names: owner decision 2026-12-11. */
 export const PARTNER_COUNT_TEXT = "three";
 
-/** CHAIN-2 mainnet wording until the first official Wrapped CSPR payment on mainnet is recorded in docs/onchain.md: default = recommendation, confirm before merge. */
+/** CHAIN-2 mainnet wording until the first official Wrapped CSPR payment on mainnet is recorded in docs/onchain.md: owner decision 2026-12-11. */
 export const MAINNET_PLANNED_TEXT = "Mainnet planned for January 2027";
-/** CHAIN-2 the one status line (hero pill, /sell, README): default = recommendation, confirm before merge. */
+/** CHAIN-2 the one status line (hero pill, /sell, README): owner decision 2026-12-11. */
 export const STATUS_LINE = `Live on Casper testnet · ${MAINNET_PLANNED_TEXT}`;
+
+/** The approved audit wording: internal reviews only (SECURITY.md); never "audited" or an audit plan. */
+export const AUDIT_LINE = "Internal security reviews, not externally audited";
 
 /** RESEARCH-2 approved csprUSD wording: no attribution, no quarter, no support promise. */
 export const CSPRUSD_LINE = "csprUSD is still in development, with no confirmed mainnet launch date or timeline.";
@@ -119,6 +122,32 @@ export const BANNED_PHRASES = [
   "full security review",
   "Mainnet opens",
   "8dd4f1aa",
+  "takes no fee",
+  "take-rate",
+  "take rate",
+  "Discord",
+  "externally audited by",
+  "audit planned",
+  "five minutes",
+] as const;
+
+/**
+ * The Turkish counterpart of BANNED_PHRASES, for the Turkish dictionaries (matched
+ * case-insensitively with toLocaleLowerCase("tr")). Product names and the 8dd4f1aa
+ * hash are covered by BANNED_PHRASES, which Turkish text is checked against too.
+ */
+export const BANNED_PHRASES_TR = [
+  "mainnet'te canlı",
+  "mainnet'te yayında",
+  "demo değil",
+  "gerçek fon",
+  "Casper'da ilk",
+  "komisyon",
+  "ücretsiz",
+  "denetlendi",
+  "denetimden geçti",
+  "beş dakika",
+  "5 dakika",
 ] as const;
 
 // ── Navigation ───────────────────────────────────────────────────────────

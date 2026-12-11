@@ -101,7 +101,7 @@ test("the packages row names the release every command pins, and the outside-use
 test("the audit wording is the same everywhere: internal reviews, no external audit, none is planned", () => {
   const today = (what: string) => home.STATUS_ROWS.find((r) => r.what === what)?.today ?? "";
   const answer = (id: string) => home.FAQ_ITEMS.find((item) => item.id === id)?.answer ?? "";
-  assert.match(today("Security"), /^Internal reviews; no external audit, and none is planned\./);
+  assert.equal(today("Security"), "Internal security reviews, not externally audited.");
   assert.match(answer("faq-audit"), /^No\. CasCet has had internal reviews only: no external audit has been done, and none is planned\./);
 });
 

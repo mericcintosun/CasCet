@@ -120,7 +120,7 @@ export const OFFER: readonly SellFact[] = [
   {
     term: "You get",
     detail: [
-      "Free setup by CasCet's maintainer, help choosing prices, a listing on ",
+      "Setup help from CasCet's maintainer, help choosing prices, a listing on ",
       { text: "Paid tools", href: "/tools" },
       ", a buyer link for your own docs, and a feedback call every two weeks.",
     ],

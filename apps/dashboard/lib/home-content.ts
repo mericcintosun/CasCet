@@ -12,6 +12,7 @@ import { formatUnits } from "./gateway-prices";
 import { CONNECT_PRESETS, NETWORK_LABELS, PUBLIC_TEST_GATEWAY, PUBLIC_TEST_PRESET_ID } from "./gateways";
 import {
   CSPRUSD_LINE,
+  AUDIT_LINE,
   FEE_LINE,
   GITHUB_URL,
   MAINNET_PLANNED_TEXT,
@@ -110,8 +111,7 @@ export const STATUS_ROWS: readonly StatusRow[] = [
   },
   {
     what: "Security",
-    today:
-      "Internal reviews; no external audit, and none is planned. The January payments do not use the demo contracts CasCet put on mainnet in July 2026.",
+    today: `${AUDIT_LINE}.`,
     checks: [
       { text: "SECURITY.md", href: SECURITY_POLICY_URL },
       { text: "On-chain deployments", href: ONCHAIN_DOC_URL },
@@ -148,8 +148,8 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
   },
   {
     id: "faq-fee",
-    question: "Does CasCet hold my money or take a fee?",
-    answer: `No. ${FEE_LINE}`,
+    question: "Does CasCet hold my money? Is there a fee?",
+    answer: `CasCet never holds your money. ${FEE_LINE}`,
   },
   {
     id: "faq-audit",

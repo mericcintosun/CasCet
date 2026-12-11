@@ -17,7 +17,7 @@ test("SITE_ROUTES lists the four pages of the simplified site", () => {
 });
 
 test("no constant of lib/site.ts uses a banned phrase", () => {
-  const { BANNED_PHRASES, ...rest } = site;
+  const { BANNED_PHRASES, BANNED_PHRASES_TR, ...rest } = site;
   const texts = strings(rest);
   assert.ok(texts.length > 30, "the scan found the constants");
   for (const text of texts) {
@@ -33,9 +33,29 @@ test("the status line says mainnet is planned, never that it is open or live", (
   assert.doesNotMatch(site.STATUS_LINE, /\bopens?\b|live on (casper )?mainnet/i);
 });
 
-test("the fee line says nothing about future fees", () => {
-  assert.match(site.FEE_LINE, /takes no fee/);
-  assert.doesNotMatch(site.FEE_LINE, /take-rate|take rate|future|later|for now|until/i);
+test("the fee line is the owner's wording: no fees during the pilot, no permanent promise, no take-rate", () => {
+  assert.equal(site.FEE_LINE, "No fees during the pilot: payments go straight from the buyer to the seller.");
+  assert.doesNotMatch(site.FEE_LINE, /\bfree\b|takes no fee|take-rate|take rate|commission|future|later|for now|until/i);
+});
+
+test("the owner decisions of 2026-12-11 are the site's constants", () => {
+  assert.equal(site.STATUS_LINE, "Live on Casper testnet · Mainnet planned for January 2027");
+  assert.equal(site.PARTNER_CONTACT.href, "https://x.com/cascet_xyz");
+  assert.equal(site.PARTNER_CONTACT.replyTime, "We reply within two business days.");
+  assert.equal(site.X_HANDLE, "@cascet_xyz");
+  assert.equal(site.PARTNER_COUNT_TEXT, "three");
+  assert.equal(site.TEST_TOKENS_URL, "https://github.com/mericcintosun/CasCet/issues/new?template=testnet_tokens.yml");
+  assert.deepEqual(site.COHORT, { text: "Casper Forward · Cohort 1", href: "https://forward.casper.network/teams" });
+  assert.deepEqual(site.BUILDATHON, {
+    text: "2nd place, Casper Agentic Buildathon 2026",
+    href: "https://dorahacks.io/hackathon/casper-agentic-buildathon-finals/winner",
+  });
+});
+
+test("the Turkish banned list is lower-case safe and has no duplicates", () => {
+  const lower = site.BANNED_PHRASES_TR.map((p) => p.toLocaleLowerCase("tr"));
+  assert.equal(new Set(lower).size, lower.length);
+  assert.ok(lower.every((p) => p.trim().length > 0));
 });
 
 test("every link constant is an absolute https URL", () => {
