@@ -9,8 +9,9 @@ import { join, relative } from "node:path";
  * component. Words that are the same in every language (product names, codes) are allowed; a reviewed
  * exception carries `// i18n-ignore` on its line.
  *
- * CHECKED lists what the new site renders. When a page builder moves a component onto the new pages, add
- * its file or folder here (the old components that no page renders any more are not checked).
+ * CHECKED lists what the new site renders. components/site is the shared old-look kit and components/pages/<page>
+ * holds each page's own components, so a new page component is checked without editing this list. An older
+ * component a page keeps using in place can still be added here (the old components no page renders are not checked).
  */
 const root = new URL("../..", import.meta.url).pathname;
 const CHECKED = [
@@ -21,6 +22,8 @@ const CHECKED = [
   "components/mobile-menu.tsx",
   "components/mode-toggle.tsx",
   "components/links.tsx",
+  "components/site",
+  "components/pages",
 ];
 const ALLOWED = new Set(["CasCet", "GitHub", "npm", "MCP", "x402", "Casper", "CX402", "WCSPR", "EN", "TR", "404", "500", "ms", "UTC", "·", "→", "←", "✓", "✗", "$", "≈"]);
 const SKIP_DIRS = new Set(["node_modules", "ui", "api"]); // components/ui: shadcn primitives; app/api: JSON only
