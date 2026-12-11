@@ -20,16 +20,17 @@ runs and whom it trusts. To use CasCet, start with the [buyer guide](buyers.md) 
 ## A paid call, step by step
 
 ```
- buyer's machine                               seller                          Casper
-┌──────────┐ stdio ┌──────────┐  HTTPS   ┌──────────┐ stdio/HTTP ┌──────────┐
-│ MCP host │──────▶│  bridge  │─────────▶│ gateway  │───────────▶│ seller's │
-│ + agent  │◀──────│ (limits) │◀─────────│          │◀───────────│MCP server│
-└──────────┘       └──────────┘          └────┬─────┘            └──────────┘
+        buyer's machine                          seller
+┌──────────┐ stdio ┌──────────┐  HTTPS   ┌──────────┐ stdio or HTTP ┌────────────┐
+│ MCP host │──────▶│  bridge  │─────────▶│ gateway  │──────────────▶│  seller's  │
+│ + agent  │◀──────│ (limits) │◀─────────│          │◀──────────────│ MCP server │
+└──────────┘       └──────────┘          └────┬─────┘               └────────────┘
                                               │ verify, settle
-                                         ┌────▼───────┐  transaction  ┌──────────┐
-                                         │facilitator │──────────────▶│  token   │
-                                         │ (fee payer)│               │ contract │
-                                         └────────────┘               └──────────┘
+                                        ┌─────▼──────┐  transaction  ┌────────────┐
+                                        │facilitator │──────────────▶│   token    │
+                                        │(fee payer) │               │  contract  │
+                                        └────────────┘               │ on Casper  │
+                                                                     └────────────┘
 ```
 
 1. The agent calls a tool. The MCP host sends `tools/call` to the bridge over stdio.
