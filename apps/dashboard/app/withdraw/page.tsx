@@ -1,6 +1,5 @@
 "use client";
 
-import { SiteHeader } from "@/components/site-header";
 import { RevenueSplitPanel } from "@/components/revenue-split-panel";
 import { WalletProvider } from "@/lib/wallet-context";
 
@@ -8,7 +7,6 @@ export default function WithdrawPage() {
   return (
     <WalletProvider>
       <div className="min-h-screen">
-        <SiteHeader showWallet />
 
         <main className="mx-auto max-w-3xl space-y-6 px-6 py-8">
           <div>

@@ -22,7 +22,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Logo, LogoMark } from "@/components/logo";
-import { MarketingHeader } from "@/components/landing/marketing-header";
 import { CinematicIntro } from "@/components/landing/cinematic-intro";
 import { Steps } from "@/components/landing/steps";
 import { GetStarted } from "@/components/landing/get-started";
@@ -92,7 +91,6 @@ const LIMITS = [
 export default function LandingPage() {
   return (
     <div className="relative min-h-screen">
-      <MarketingHeader />
       <CinematicIntro />
       <Hero />
       <Limits />

@@ -1,4 +1,3 @@
-import { SiteHeader } from "@/components/site-header";
 import { BuildWizard } from "@/components/build-wizard";
 
 export const metadata = {
@@ -11,7 +10,6 @@ export const metadata = {
 export default function BuildPage() {
   return (
     <div className="min-h-screen">
-      <SiteHeader />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         <div>

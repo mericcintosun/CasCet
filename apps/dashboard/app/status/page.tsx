@@ -4,7 +4,6 @@ import Link from "next/link";
 import { CircleAlert, CircleCheck, CircleDashed, FlaskConical, LoaderCircle, TriangleAlert, type LucideIcon } from "lucide-react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { CopyButton } from "@/components/copy-button";
-import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -63,7 +62,6 @@ const checkedAtFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", 
 export default function StatusPage() {
   return (
     <div className="min-h-screen">
-      <SiteHeader />
       <AutoRefresh seconds={REFRESH_SECONDS} />
 
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">

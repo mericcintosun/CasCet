@@ -5,7 +5,6 @@ import Link from "next/link";
 import { FlaskConical, Radio } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { SiteHeader } from "@/components/site-header";
 import { StatTiles } from "@/components/stat-tiles";
 import { PaymentGraph } from "@/components/payment-graph";
 import { ReceiptsTable } from "@/components/receipts-table";
@@ -28,7 +27,6 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen">
-      <SiteHeader status={status} />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         <div>

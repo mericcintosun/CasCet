@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { SiteHeader } from "@/components/site-header";
 import { ConnectBuilder } from "@/components/connect/connect-builder";
 
 export const metadata = {
@@ -12,7 +11,6 @@ export const metadata = {
 export default function ConnectPage() {
   return (
     <div className="min-h-screen">
-      <SiteHeader />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         <div>
