@@ -6,13 +6,13 @@ import * as m from "motion/react-m";
 import { Ban, Check, CircleSlash } from "lucide-react";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
+import { tokenUnit } from "@/lib/connect/summary";
 import { coverageText, usdText, type ConnectText } from "@/lib/connect/text";
 import { format } from "@/lib/i18n/format";
 import { limitCoverage, type QuoteTools } from "@/lib/connect/limit-coverage";
 import { DURATION, EASE } from "@/lib/motion/tokens";
 import { cn } from "@/lib/utils";
 import { AmountField, Small } from "./field";
-import { tokenUnit } from "./summary";
 import type { ConnectFormState } from "./use-connect-form";
 
 const COVERAGE_STYLE = {

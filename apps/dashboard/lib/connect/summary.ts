@@ -1,9 +1,13 @@
-import { knownToken, listedSellerName } from "@/lib/connect/config";
-import { knownTokenLabel, localNumber, usdText, type ConnectText } from "@/lib/connect/text";
-import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways/registry";
-import type { Lang } from "@/lib/i18n/config";
-import { shortHex } from "@/lib/utils";
-import type { ConnectFormState } from "./use-connect-form";
+/**
+ * The /connect setup in plain words (components/pages/connect/setup): the unit its amounts are typed in, and the
+ * four limits as the setup box lists them. Pure, so lib/connect/summary.test.ts can check it.
+ */
+import { PUBLIC_TEST_GATEWAY } from "../gateways/registry";
+import type { Lang } from "../i18n/config";
+import { shortHex } from "../utils";
+import { knownToken, listedSellerName, type GatewayQuote, type LimitValues } from "./config";
+import type { ConnectForm, SharedSettings } from "./form";
+import { knownTokenLabel, localNumber, usdText, type ConnectText } from "./text";
 
 /** The unit the amounts are typed in: the one allowed token's symbol, or "tokens". */
 export function tokenUnit(allowedAssets: readonly string[], t: ConnectText): string {
@@ -24,8 +28,18 @@ export interface SummaryRow {
   amount: boolean;
 }
 
+/** What the summary reads of the setup's state (useConnectForm of the setup components). */
+export interface SummaryInput {
+  form: Pick<ConnectForm, "allowedPayTo" | "allowedAssets" | "perCallRaw" | "sessionRaw">;
+  shared: Pick<SharedSettings, "allowAnySeller" | "allowUnlimitedBudget">;
+  /** The amounts as typed. */
+  values: Pick<LimitValues, "perCall" | "session">;
+  /** The live prices of the chosen gateway, when the site lists it. */
+  quote: GatewayQuote | null;
+}
+
 /** The four limits as the setup box lists them, in the names of the home page's playground. */
-export function summaryRows(f: ConnectFormState, t: ConnectText, lang: Lang): SummaryRow[] {
+export function summaryRows(f: SummaryInput, t: ConnectText, lang: Lang): SummaryRow[] {
   const { form, shared, values } = f;
   const unit = tokenUnit(form.allowedAssets, t);
 
