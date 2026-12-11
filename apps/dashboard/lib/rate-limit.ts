@@ -1,10 +1,10 @@
 /**
- * A small fixed-window rate limiter for the RPC relay routes (finding L33).
+ * A small fixed-window rate limiter for the API routes (app/api/status).
  *
  * In memory, so it is per server instance and best effort: on a serverless
  * host every warm instance counts on its own. That is enough to stop one client
- * from turning /api/revenue/* into a free relay to the Casper node. It is not a
- * quota system.
+ * from turning a route into a free relay to the gateway and the Casper node it
+ * reads. It is not a quota system.
  */
 
 export interface RateLimitOptions {

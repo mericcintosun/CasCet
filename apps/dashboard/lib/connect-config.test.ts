@@ -5,7 +5,6 @@ import { closeSync, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, 
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { PaymentReceipt } from "@cascet/core";
 import { KeyAlgorithm, PrivateKey } from "casper-js-sdk";
 import {
   allowedPayToOf,
@@ -57,7 +56,6 @@ import {
   type ConnectPreset,
 } from "./gateways";
 import { BANNED_PHRASES } from "./site";
-import { spendByAsset } from "./spend";
 
 const SELLER = `00${"ab".repeat(32)}`;
 const ASSET = "cd".repeat(32);
@@ -343,34 +341,6 @@ test("token amounts convert exactly to raw units", () => {
 test("server names are safe mcpServers keys", () => {
   assert.equal(sanitizeServerName("  CasCet Data (prod) "), "cascet-data-prod");
   assert.equal(sanitizeServerName("!!!"), "cascet");
-});
-
-test("session spend sums settled receipts per asset for the matching payer", () => {
-  const r = (payer: string, asset: string, amountRaw: string, status: "settled" | "failed" = "settled"): PaymentReceipt => ({
-    id: Math.random().toString(36),
-    createdAt: "2026-10-01T00:00:00Z",
-    network: "casper:casper-test",
-    server: "s",
-    tool: "t",
-    payer,
-    payTo: SELLER,
-    amountRaw,
-    asset,
-    assetSymbol: "WCSPR",
-    status,
-  });
-  const me = `00${"11".repeat(32)}`;
-  const rows = spendByAsset(
-    [r(me, `hash-${ASSET}`, "10"), r(me, ASSET.toUpperCase(), "5"), r(me, "ee".repeat(32), "100"), r("other", ASSET, "999"), r(me, ASSET, "7", "failed")],
-    (p) => p === me,
-  );
-  assert.deepEqual(
-    rows.map((x) => [x.asset, x.raw, x.calls]),
-    [
-      ["ee".repeat(32), 100n, 1],
-      [ASSET, 15n, 2],
-    ],
-  );
 });
 
 // ── /connect rebuild: the reviewed preset, the Claude Code line, the hints and the key command ──
