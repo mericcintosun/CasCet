@@ -5,9 +5,9 @@ import { Reveal } from "@/components/motion/reveal";
 import { Spotlight } from "@/components/motion/spotlight";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { Button } from "@/components/ui/button";
-import { HOME_IDS, type HomeView } from "@/lib/home-view";
+import { HOME_IDS, type HomeView } from "@/lib/home/view";
 import { localizedHref } from "@/lib/i18n/paths";
-import { PARTNER_CONTACT } from "@/lib/site";
+import { PARTNER_CONTACT } from "@/lib/site/constants";
 import { HomeSection } from "./home-section";
 import { SeatMap } from "./seat-map";
 

@@ -4,21 +4,21 @@ import { HowSellingWorks } from "@/components/pages/sell/how-selling-works";
 import { PartnerSheet } from "@/components/pages/sell/partner-sheet";
 import { SellFaq } from "@/components/pages/sell/sell-faq";
 import { SellHeader } from "@/components/pages/sell/sell-header";
-import { getGatewayPrices } from "@/lib/gateway-prices";
-import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways";
+import { getGatewayPrices } from "@/lib/gateways/prices";
+import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways/registry";
 import { readLang } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { pageMetadata } from "@/lib/i18n/metadata";
-import { sellPageView } from "@/lib/sell-page";
-import { liveRatesOf } from "@/lib/sell-setup";
+import { sellPageView } from "@/lib/sell/page";
+import { liveRatesOf } from "@/lib/sell/setup";
 
 /**
- * /sell and /tr/sell: the seller page, in plain words. lib/sell-page.ts builds the view from lib/i18n/{en,tr}/sell.ts;
+ * /sell and /tr/sell: the seller page, in plain words. lib/sell/page.ts builds the view from lib/i18n/{en,tr}/sell.ts;
  * each section is one component of components/pages/sell.
  */
 export const dynamicParams = false;
 // The folded setup form fills in the public test gateway's live rates: rebuilt as often as they are read
-// (lib/gateway-prices.ts).
+// (lib/gateways/prices.ts).
 export const revalidate = 120;
 
 type PageParams = { params: Promise<{ lang: string }> };

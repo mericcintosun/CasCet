@@ -2,18 +2,18 @@ import type { Metadata } from "next";
 import { ConnectHeader } from "@/components/pages/connect/connect-header";
 import { Preflight } from "@/components/pages/connect/preflight";
 import { SetupSection } from "@/components/pages/connect/setup-section";
-import { gatewayQuote, type GatewayQuote } from "@/lib/connect-config";
-import { tokenSuggestions } from "@/lib/connect-tokens";
-import { getGatewayPrices } from "@/lib/gateway-prices";
-import { CONNECT_PRESETS, getGateway } from "@/lib/gateways";
+import { gatewayQuote, type GatewayQuote } from "@/lib/connect/config";
+import { tokenSuggestions } from "@/lib/connect/tokens";
+import { getGatewayPrices } from "@/lib/gateways/prices";
+import { CONNECT_PRESETS, getGateway } from "@/lib/gateways/registry";
 import { readLang } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { pageMetadata } from "@/lib/i18n/metadata";
-import { quoteToolsOf, type QuoteTools } from "@/lib/limit-coverage";
+import { quoteToolsOf, type QuoteTools } from "@/lib/connect/limit-coverage";
 
 /** /connect and /tr/connect: the buyer's spending limits as a short setup (where, how much, one box to copy). */
 export const dynamicParams = false;
-// The live prices behind "about $" and the line under the amounts: rebuilt as often as lib/gateway-prices.ts reads them.
+// The live prices behind "about $" and the line under the amounts: rebuilt as often as lib/gateways/prices.ts reads them.
 export const revalidate = 120;
 
 type PageParams = { params: Promise<{ lang: string }> };

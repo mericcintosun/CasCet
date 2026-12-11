@@ -17,7 +17,7 @@ export const sell = {
     diyButton: "Set it up yourself",
   },
 
-  /** The earnings estimator beside the title (lib/sell-estimator.ts). */
+  /** The earnings estimator beside the title (lib/sell/estimator.ts). */
   estimator: {
     title: "What could one tool earn?",
     badge: "Estimate",

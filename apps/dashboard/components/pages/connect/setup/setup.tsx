@@ -2,11 +2,11 @@
 
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { readConnectStart, type ConnectNetwork, type ConnectStart, type GatewayQuote } from "@/lib/connect-config";
-import { DETAILS_INPUT_IDS } from "@/lib/connect-form";
-import type { ConnectText } from "@/lib/connect-text";
-import type { TokenSuggestion } from "@/lib/connect-tokens";
-import type { QuoteTools } from "@/lib/limit-coverage";
+import { readConnectStart, type ConnectNetwork, type ConnectStart, type GatewayQuote } from "@/lib/connect/config";
+import { DETAILS_INPUT_IDS } from "@/lib/connect/form";
+import type { ConnectText } from "@/lib/connect/text";
+import type { TokenSuggestion } from "@/lib/connect/tokens";
+import type { QuoteTools } from "@/lib/connect/limit-coverage";
 import { AmountsPart } from "./amounts-part";
 import { PartHeading } from "./part-heading";
 import { SetupBox } from "./setup-box";

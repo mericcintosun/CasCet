@@ -15,11 +15,11 @@ const securityHeaders = [
 /**
  * public/media/* (the hero clips and posters, the brand renders) is cached for a year without revalidation: a file
  * there never changes in place. A new version gets a new name; scripts/encode-hero-video.mjs puts a content hash in
- * each hero file's name, and lib/hero-media.test.ts checks it.
+ * each hero file's name, and lib/home/hero-media.test.ts checks it.
  */
 export const MEDIA_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
-/** docs/onchain.md on GitHub (the repository is GITHUB_URL in lib/site.ts). */
+/** docs/onchain.md on GitHub (the repository is GITHUB_URL in lib/site/constants.ts). */
 const ONCHAIN_DOC_URL = "https://github.com/mericcintosun/CasCet/blob/main/docs/onchain.md";
 
 /** URL prefix of each language ("" = English, the default; Turkish lives under /tr). */

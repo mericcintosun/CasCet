@@ -1,5 +1,5 @@
 /**
- * Glossary strings in English: the source of GlossaryDictionary. One entry per key of lib/glossary.ts:
+ * Glossary strings in English: the source of GlossaryDictionary. One entry per key of lib/shared/glossary.ts:
  * `term` is the popover's title, `definition` one or two plain sentences. Product names (x402, MCP, WCSPR)
  * read the same in every language.
  */

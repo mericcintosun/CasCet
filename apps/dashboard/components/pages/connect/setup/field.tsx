@@ -5,8 +5,8 @@ import { Info, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { AmountResult } from "@/lib/connect-config";
-import { amountErrorText, type ConnectText } from "@/lib/connect-text";
+import type { AmountResult } from "@/lib/connect/config";
+import { amountErrorText, type ConnectText } from "@/lib/connect/text";
 import { format } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils";
 

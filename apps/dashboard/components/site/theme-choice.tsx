@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { THEME_MODES, isThemeMode } from "@/lib/theme";
+import { THEME_MODES, isThemeMode } from "@/lib/site/theme";
 import { cn } from "@/lib/utils";
 import { THEME_ICONS, useThemeMode } from "./theme-mode";
 

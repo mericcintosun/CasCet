@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { HomeView } from "@/lib/home-view";
+import type { HomeView } from "@/lib/home/view";
 import type { Lang } from "@/lib/i18n/config";
 import type { PlaygroundDictionary } from "@/lib/i18n/en/playground";
 import { format } from "@/lib/i18n/format";

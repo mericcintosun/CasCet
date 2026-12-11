@@ -67,7 +67,7 @@ export default async function LangLayout({ children, params }: LayoutParams & { 
                       it is still pending as hydration gets here, React suspends inside <main>, replays <main> and
                       meets its first child where it expects <main> itself: React error #418 and a full client
                       re-render (seen on about one load in five on a busy machine). With a keyed Fragment the
-                      Fragment suspends instead, and it claims no DOM node. lib/layout-hydration.test.ts pins it. */}
+                      Fragment suspends instead, and it claims no DOM node. lib/site/layout-hydration.test.ts pins it. */}
                   <Fragment key="page">{children}</Fragment>
                 </main>
                 <SiteFooter lang={lang} t={t} />

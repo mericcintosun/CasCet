@@ -6,8 +6,8 @@ import { useI18n } from "@/components/i18n/i18n-provider";
 import { TypedTerminal, type TerminalLine } from "@/components/motion/typed-terminal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Lang } from "@/lib/i18n/config";
-import type { CheckCommandId } from "@/lib/tools-page";
-import type { CommandView } from "@/lib/tools-view";
+import type { CheckCommandId } from "@/lib/tools/page";
+import type { CommandView } from "@/lib/tools/view";
 
 /** Prompt of a continued command line: as wide as "$ ", so the words line up under the command. */
 const CONTINUATION_PROMPT = "  ";

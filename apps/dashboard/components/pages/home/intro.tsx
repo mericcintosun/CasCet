@@ -1,4 +1,4 @@
-import type { HomeView } from "@/lib/home-view";
+import type { HomeView } from "@/lib/home/view";
 import { HeroBeat, LockupBeat, QuestionBeat } from "./hero-beats";
 import { ScrollVideo } from "./scroll-video";
 

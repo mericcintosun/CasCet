@@ -2,10 +2,10 @@ import type * as React from "react";
 import { ShieldAlert } from "lucide-react";
 import { ExternalLink } from "@/components/shared/links";
 import { Button } from "@/components/ui/button";
-import { KEYGEN_COMMAND } from "@/lib/connect-config";
+import { KEYGEN_COMMAND } from "@/lib/connect/config";
 import type { CommonDictionary } from "@/lib/i18n/en/common";
 import type { ConnectDictionary } from "@/lib/i18n/en/connect";
-import { TEST_TOKENS_URL } from "@/lib/site";
+import { TEST_TOKENS_URL } from "@/lib/site/constants";
 import { CopyButton } from "./copy-button";
 
 export interface PreflightProps {

@@ -3,8 +3,8 @@
 import { LiveDot } from "@/components/shared/live-dot";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ToolsDictionary } from "@/lib/i18n/en/tools";
-import { toolOnline } from "@/lib/tools-health";
-import type { ToolRowView } from "@/lib/tools-view";
+import { toolOnline } from "@/lib/tools/health";
+import type { ToolRowView } from "@/lib/tools/view";
 import { cn } from "@/lib/utils";
 import { usePanelHealth } from "../live-report";
 
@@ -16,7 +16,7 @@ export interface ToolListProps {
 
 /**
  * The gateway's paid tools: plain name and one line, the price of one call in dollars, and online or offline from
- * the live report once it arrives (lib/tools-health.ts). A real table for screen readers; narrow screens show the
+ * the live report once it arrives (lib/tools/health.ts). A real table for screen readers; narrow screens show the
  * price and the status on one line under the tool, and keep the column headings for screen readers only.
  */
 export function ToolList({ rows, caption, t }: ToolListProps) {

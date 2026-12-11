@@ -2,8 +2,8 @@ import { rich } from "@/components/i18n/rich";
 import { ExternalLink } from "@/components/shared/links";
 import { Reveal } from "@/components/motion/reveal";
 import { SectionHeading } from "@/components/shared/section-heading";
-import { HOME_IDS, type HomeView } from "@/lib/home-view";
-import { DOCS_URL } from "@/lib/site";
+import { HOME_IDS, type HomeView } from "@/lib/home/view";
+import { DOCS_URL } from "@/lib/site/constants";
 import { FaqAccordion } from "./faq-accordion";
 import { HomeSection } from "./home-section";
 

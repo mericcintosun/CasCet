@@ -16,7 +16,7 @@ import {
 } from "./scenario";
 
 test("the sample payees and tokens are visibly made up and none of them is real", () => {
-  const registry = readFileSync(new URL("../gateways.ts", import.meta.url), "utf8").toLowerCase();
+  const registry = readFileSync(new URL("../gateways/registry.ts", import.meta.url), "utf8").toLowerCase();
   const realHex = new Set(registry.match(/[0-9a-f]{64,66}/g) ?? []);
   assert.ok(realHex.size >= 4, "the registry's keys and hashes were read");
   const synthetic = [...SIM_SELLER_IDS.map((id) => SIM_SELLERS[id].payTo), ...SIM_TOKEN_IDS.map((id) => SIM_TOKENS[id].hash)];

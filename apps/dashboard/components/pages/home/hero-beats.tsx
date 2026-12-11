@@ -4,12 +4,12 @@ import { rich } from "@/components/i18n/rich";
 import { ExternalLink } from "@/components/shared/links";
 import { LogoMark } from "@/components/site/logo";
 import { Beam, BeamTrack } from "@/components/motion/beam";
-import { HOW_IT_WORKS_ID } from "@/lib/site-nav";
+import { HOW_IT_WORKS_ID } from "@/lib/site/nav";
 import { Button } from "@/components/ui/button";
-import type { HomeView } from "@/lib/home-view";
+import type { HomeView } from "@/lib/home/view";
 import type { Lang } from "@/lib/i18n/config";
 import { localizedHref } from "@/lib/i18n/paths";
-import { BUILDATHON, COHORT, SET_LIMITS_HREF } from "@/lib/site";
+import { BUILDATHON, COHORT, SET_LIMITS_HREF } from "@/lib/site/constants";
 import { cn } from "@/lib/utils";
 
 /** The vertical line of the skip cue: a payment pulse runs down it, toward the page below. */

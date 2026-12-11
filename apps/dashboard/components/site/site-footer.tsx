@@ -7,8 +7,8 @@ import type { Lang } from "@/lib/i18n/config";
 import type { CommonDictionary } from "@/lib/i18n/en/common";
 import { format } from "@/lib/i18n/format";
 import { localizedHref } from "@/lib/i18n/paths";
-import { BUILDATHON, COHORT, DOCS_URL, GITHUB_URL, PARTNER_CONTACT, SET_LIMITS_HREF, X_HANDLE, X_URL } from "@/lib/site";
-import { PRODUCT_LINKS, SELL_HREF } from "@/lib/site-nav";
+import { BUILDATHON, COHORT, DOCS_URL, GITHUB_URL, PARTNER_CONTACT, SET_LIMITS_HREF, X_HANDLE, X_URL } from "@/lib/site/constants";
+import { PRODUCT_LINKS, SELL_HREF } from "@/lib/site/nav";
 import { OutArrow, TextWithArrow } from "./link-arrows";
 import { GitHubIcon, XIcon } from "./social-icons";
 import { ThemeChoice } from "./theme-choice";
@@ -49,7 +49,7 @@ function Column({ title, children }: { title: string; children: React.ReactNode 
  * The footer of every page (app/[lang]/layout.tsx), on the site grid: the logo, tagline, one line and the two
  * accounts (5 of 12 columns), then two short lists between hairlines: the site's pages, and docs, GitHub, X and the
  * partner offer. A bottom row holds the open-source line, the credentials and the language and theme controls.
- * Text from common; links from lib/site.ts and lib/site-nav.ts.
+ * Text from common; links from lib/site/constants.ts and lib/site/nav.ts.
  */
 export function SiteFooter({ lang, t }: { lang: Lang; t: CommonDictionary }) {
   const f = t.footer;

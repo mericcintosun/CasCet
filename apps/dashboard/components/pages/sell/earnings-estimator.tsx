@@ -21,7 +21,7 @@ import {
   parseCallsPerDay,
   positionOfCalls,
   usdDigits,
-} from "@/lib/sell-estimator";
+} from "@/lib/sell/estimator";
 import { cn } from "@/lib/utils";
 
 export interface EarningsEstimatorProps {
@@ -37,7 +37,7 @@ const ANNOUNCE_DELAY_MS = 600;
 /**
  * "What could one tool earn?": price per call (a slider over PRICE_STOPS) × calls a day (a log-scale slider, or a
  * typed number) × 30 days, counted up in US dollars with a NumberTicker. The caption says it is an estimate and that
- * test-network payments have no value. All math is lib/sell-estimator.ts.
+ * test-network payments have no value. All math is lib/sell/estimator.ts.
  */
 export function EarningsEstimator({ t, lang, className }: EarningsEstimatorProps) {
   const id = React.useId();

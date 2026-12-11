@@ -15,9 +15,9 @@ import { CopyButton } from "@/components/shared/copy-button";
 import { ExternalLink } from "@/components/shared/links";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { parseAssetInput, parsePayeeInput, resolvePayTo } from "@/lib/casper/keys";
-import { cliCommand, keygenCommand, rawToTokens } from "@/lib/connect-config";
-import { localNumber } from "@/lib/connect-text";
-import { formatUtcDate } from "@/lib/format-date";
+import { cliCommand, keygenCommand, rawToTokens } from "@/lib/connect/config";
+import { localNumber } from "@/lib/connect/text";
+import { formatUtcDate } from "@/lib/shared/format-date";
 import { format } from "@/lib/i18n/format";
 import type { SellDictionary } from "@/lib/i18n/en/sell";
 import { localizedHref } from "@/lib/i18n/paths";
@@ -35,14 +35,14 @@ import {
   type Settlement,
   type SetupForm,
   type ToolRow,
-} from "@/lib/sell-setup";
-import { GITHUB_URL, ONCHAIN_DOC_URL } from "@/lib/site";
-import { useAccountHashes } from "@/lib/use-account-hashes";
+} from "@/lib/sell/setup";
+import { GITHUB_URL, ONCHAIN_DOC_URL } from "@/lib/site/constants";
+import { useAccountHashes } from "@/lib/casper/use-account-hashes";
 import { shortHex } from "@/lib/utils";
 import { richFormat } from "@/components/i18n/rich-format";
 
 /*
- * Settlement setups that actually settle (M03 / M40), with their tokens in lib/sell-setup.ts. The hosted
+ * Settlement setups that actually settle (M03 / M40), with their tokens in lib/sell/setup.ts. The hosted
  * facilitator sends the CEP-3009 `value` argument; CX402, CasCet's test token, expects `amount`, so it only
  * settles through the self-hosted facilitator.
  */
@@ -195,7 +195,7 @@ export interface BuildWizardProps {
   t: SellDictionary["wizard"];
   /** How the page names the token of each setup: CX402 (self-hosted) and the official test Wrapped CSPR (hosted). */
   tokens: { selfHosted: string; hosted: string };
-  /** Tokens per US dollar of the public test gateway's live prices (lib/sell-setup.ts), or null when unavailable. */
+  /** Tokens per US dollar of the public test gateway's live prices (lib/sell/setup.ts), or null when unavailable. */
   rates?: LiveRates | null;
 }
 

@@ -4,8 +4,8 @@ import * as React from "react";
 import { NumberTicker, formatTickerNumber } from "@/components/motion/number-ticker";
 import type { Lang } from "@/lib/i18n/config";
 import type { SellDictionary } from "@/lib/i18n/en/sell";
-import type { SellPageView } from "@/lib/sell-page";
-import { usdDigits } from "@/lib/sell-estimator";
+import type { SellPageView } from "@/lib/sell/page";
+import { usdDigits } from "@/lib/sell/estimator";
 import { SceneRow, type SceneCue } from "./scene-parts";
 import { useSceneStep } from "./use-scene-step";
 
@@ -14,7 +14,7 @@ const COUNT_DELAY_MS = 380;
 
 export interface PriceSceneProps {
   t: SellDictionary["steps"]["price"];
-  /** The example tools and their dollar prices (EXAMPLE_PRICES of lib/sell-content.ts). */
+  /** The example tools and their dollar prices (EXAMPLE_PRICES of lib/sell/content.ts). */
   prices: SellPageView["steps"]["prices"];
   lang: Lang;
   cue: SceneCue;

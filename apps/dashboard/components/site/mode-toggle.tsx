@@ -7,7 +7,7 @@ import { useI18n } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { format } from "@/lib/i18n/format";
 import { SPRING } from "@/lib/motion/tokens";
-import { nextThemeMode, type ThemeMode } from "@/lib/theme";
+import { nextThemeMode, type ThemeMode } from "@/lib/site/theme";
 import { cn } from "@/lib/utils";
 import { THEME_ICONS, useThemeMode } from "./theme-mode";
 

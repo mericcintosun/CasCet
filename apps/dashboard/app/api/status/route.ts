@@ -1,5 +1,5 @@
-import { clientKey, createRateLimiter, tooManyRequests } from "@/lib/rate-limit";
-import { getStatus } from "@/lib/status";
+import { clientKey, createRateLimiter, tooManyRequests } from "@/lib/api/rate-limit";
+import { getStatus } from "@/lib/status/check";
 
 export const dynamic = "force-dynamic";
 

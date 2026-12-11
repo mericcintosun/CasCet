@@ -6,7 +6,7 @@ import { NOT_FOUND_PATH, isPagePath } from "./lib/i18n/paths";
  * One page tree (app/[lang]) for every language. English keeps unprefixed URLs: "/connect" is rewritten inside the
  * server to "/en/connect" and the address bar keeps "/connect". "/en/…" is never a public address: it answers 308
  * to the unprefixed URL. Other languages carry their prefix ("/tr/connect" passes through). A path that is not one
- * of lib/site.ts SITE_ROUTES is rewritten to the prerendered 404 page of its language with status 404.
+ * of lib/site/constants.ts SITE_ROUTES is rewritten to the prerendered 404 page of its language with status 404.
  * next.config.mjs redirects run before this, so the retired routes still answer 308.
  */
 export function middleware(request: NextRequest) {

@@ -10,7 +10,7 @@ import { Logo } from "@/components/site/logo";
 import { Button } from "@/components/ui/button";
 import type { CommonDictionary } from "@/lib/i18n/en/common";
 import { localizedHref } from "@/lib/i18n/paths";
-import { GITHUB_URL, SET_LIMITS_HREF } from "@/lib/site";
+import { GITHUB_URL, SET_LIMITS_HREF } from "@/lib/site/constants";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "./command-palette";
 import { DesktopNav } from "./desktop-nav";

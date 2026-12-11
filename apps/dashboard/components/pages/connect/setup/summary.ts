@@ -1,6 +1,6 @@
-import { knownToken, listedSellerName } from "@/lib/connect-config";
-import { knownTokenLabel, localNumber, usdText, type ConnectText } from "@/lib/connect-text";
-import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways";
+import { knownToken, listedSellerName } from "@/lib/connect/config";
+import { knownTokenLabel, localNumber, usdText, type ConnectText } from "@/lib/connect/text";
+import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways/registry";
 import type { Lang } from "@/lib/i18n/config";
 import { shortHex } from "@/lib/utils";
 import type { ConnectFormState } from "./use-connect-form";

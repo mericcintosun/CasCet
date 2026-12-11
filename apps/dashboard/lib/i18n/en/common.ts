@@ -2,7 +2,7 @@
  * Strings every page shares, in English: the source of the dictionary type (CommonDictionary).
  * Rules: plain strings only (no functions, so any slice can be a client component's prop); "{name}" is a
  * value the code fills in with format(); "<em>…</em>", "<link>…</link>" are parts the component renders
- * with rich(). URLs, commands, ids, key caps and numbers stay in lib/ (site.ts, site-nav.ts…), never in here.
+ * with rich(). URLs, commands, ids, key caps and numbers stay in lib/ (site/constants.ts, site/nav.ts…), never in here.
  * No `as const`: the literals widen to string, so the Turkish file may say something else.
  */
 export const common = {
@@ -14,13 +14,13 @@ export const common = {
     shareImageAlt: "CasCet: let your AI agent pay, without losing control",
   },
 
-  /** The header, the mobile menu and the footer's Product column. Hrefs live in lib/site-nav.ts. */
+  /** The header, the mobile menu and the footer's Product column. Hrefs live in lib/site/nav.ts. */
   nav: {
     label: "Main",
     homeLabel: "CasCet home",
     /** The trigger of the Product panel (desktop) and the heading of the same links in the mobile menu. */
     product: "Product",
-    /** The Product links (lib/site-nav.ts PRODUCT_LINKS): a title and one line each. */
+    /** The Product links (lib/site/nav.ts PRODUCT_LINKS): a title and one line each. */
     items: {
       howItWorks: { title: "How it works", body: "See one payment go from your agent to a tool." },
       playground: { title: "Limits playground", body: "Try the four limits on a simulated agent." },
@@ -34,13 +34,13 @@ export const common = {
     githubLabel: "CasCet on GitHub (opens in a new tab)",
   },
 
-  /** The main button of the site (SET_LIMITS_HREF in lib/site.ts). */
+  /** The main button of the site (SET_LIMITS_HREF in lib/site/constants.ts). */
   cta: {
     setLimits: "Set your agent's limits",
     setLimitsShort: "Set limits",
   },
 
-  /** The Cmd+K / Ctrl+K command palette (components/site/command-palette.tsx). Key caps come from lib/command-palette.ts. */
+  /** The Cmd+K / Ctrl+K command palette (components/site/command-palette.tsx). Key caps come from lib/site/command-palette.ts. */
   palette: {
     /** Dialog title and description, for screen readers. */
     title: "Search the site",
@@ -59,7 +59,7 @@ export const common = {
       tools: "Paid tools",
       sell: "Sell your tools",
     },
-    /** Sections of each page (lib/site-nav.ts PAGE_SECTIONS); FAQ answers are listed by their question. */
+    /** Sections of each page (lib/site/nav.ts PAGE_SECTIONS); FAQ answers are listed by their question. */
     sections: {
       howItWorks: "How it works",
       limits: "Limits playground",

@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Lang } from "@/lib/i18n/config";
 import type { SellDictionary } from "@/lib/i18n/en/sell";
 import { useReducedMotionAfterMount } from "@/lib/motion/use-reduced-motion";
-import type { SellPageView } from "@/lib/sell-page";
+import type { SellPageView } from "@/lib/sell/page";
 import { cn } from "@/lib/utils";
 import { ConnectScene } from "./connect-scene";
 import { PaidScene } from "./paid-scene";
