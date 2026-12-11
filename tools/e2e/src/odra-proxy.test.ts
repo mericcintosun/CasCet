@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import casperSdk from "casper-js-sdk";
@@ -106,6 +106,13 @@ describe("Odra proxy session (payable calls from an account)", () => {
     const rightSizeWrongBytes = new Uint8Array(ODRA_PROXY_WASM.bytes);
     assert.throws(() => verifyOdraProxyWasm(rightSizeWrongBytes), new RegExp(`expected ${ODRA_PROXY_WASM.bytes} bytes`));
     assert.throws(() => loadOdraProxyWasm("/nowhere/proxy.wasm", () => rightSizeWrongBytes), /refusing the proxy wasm/);
+  });
+
+  test("the pinned crate is the odra-casper-rpc-client version in contracts/Cargo.lock", () => {
+    // A bump of the odra crates that leaves the pin behind fails here, before anyone runs a stale session wasm.
+    const lock = readFileSync(join(import.meta.dirname, "../../../contracts/Cargo.lock"), "utf8");
+    const versions = [...lock.matchAll(/^name = "odra-casper-rpc-client"\r?\nversion = "([^"]+)"/gm)].map(m => m[1]);
+    assert.deepEqual(versions.map(v => `odra-casper-rpc-client-${v}`), [ODRA_PROXY_WASM.crate]);
   });
 
   test("finds the wasm in a cargo registry, or says how to fetch it", () => {
