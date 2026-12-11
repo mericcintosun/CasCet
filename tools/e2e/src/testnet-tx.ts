@@ -140,6 +140,28 @@ export async function readCsprBalance(rpc: CasperRpc, accountHash: string): Prom
   return BigInt(result.balance);
 }
 
+/** JSON-RPC error code of "Purse not found" (`query_balance`): the node's chain has no such purse. */
+export const RPC_PURSE_NOT_FOUND = -32026;
+
+/**
+ * True when `query_balance` says the purse does not exist: for
+ * `main_purse_under_account_hash`, the account does not exist on the node's
+ * chain. Matched strictly (code and text), so every other failure stays unknown.
+ */
+export function isPurseNotFound(err: unknown): boolean {
+  return err instanceof RpcNodeError && err.code === RPC_PURSE_NOT_FOUND && /purse (?:was )?not found/i.test(err.message);
+}
+
+/** Read-only: CSPR balance (motes) of an account's main purse, or undefined when the node's chain has no such account. */
+export async function readCsprBalanceIfAccount(rpc: CasperRpc, accountHash: string): Promise<bigint | undefined> {
+  try {
+    return await readCsprBalance(rpc, accountHash);
+  } catch (err) {
+    if (isPurseNotFound(err)) return undefined;
+    throw err;
+  }
+}
+
 /** Read-only: the names of an account's named keys, or undefined when the account does not exist. */
 export async function readAccountNamedKeys(rpc: CasperRpc, accountHash: string): Promise<string[] | undefined> {
   let result: { stored_value?: { Account?: { named_keys?: Array<{ name?: unknown }> } } };

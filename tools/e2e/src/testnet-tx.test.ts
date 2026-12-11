@@ -8,9 +8,11 @@ import {
   assertTestnetSelection,
   flagValue,
   gasLimitFromFlag,
+  isPurseNotFound,
   parseCli,
   readAccountNamedKeys,
   readCsprBalance,
+  readCsprBalanceIfAccount,
   submitTransaction,
   TESTNET_CHAIN_NAME,
   testnetRpcUrl,
@@ -96,6 +98,24 @@ describe("maintainer CLI: read-only account reads", () => {
     assert.deepEqual(seen, [{ purse_identifier: { main_purse_under_account_hash: `account-hash-${account}` } }]);
     const broken = createCasperRpc("http://node.test/rpc", { fetchImpl: replayFetch({ query_balance: rpcResult({}) }) });
     await assert.rejects(readCsprBalance(broken, account), /no balance/);
+  });
+
+  test("a balance, or undefined only when the node says the account's purse does not exist", async () => {
+    const node = (answer: unknown) => createCasperRpc("http://node.test/rpc", { fetchImpl: replayFetch({ query_balance: answer }) });
+    // The answer of node.testnet.casper.network for a mainnet-only account (2026-12-11).
+    const purseNotFound = rpcError(-32026, "Purse not found", "request for balance has failed: purse was not found for given identifier");
+    assert.equal(await readCsprBalanceIfAccount(node(rpcResult({ balance: "675858234596" })), account), 675_858_234_596n);
+    assert.equal(await readCsprBalanceIfAccount(node(purseNotFound), account), undefined);
+    assert.equal(isPurseNotFound(new Error("Purse not found")), false, "only the node's own answer counts");
+    // Every other failure stays unknown: the caller must not take it for "no account".
+    for (const answer of [
+      rpcError(-32003, "Query failed", "purse not found"),
+      rpcError(-32026, "Invalid purse"),
+      new Error("socket hang up"),
+      rpcResult({}),
+    ]) {
+      await assert.rejects(readCsprBalanceIfAccount(node(answer), account), Error, JSON.stringify(answer instanceof Error ? answer.message : answer));
+    }
   });
 
   test("lists an account's named keys, or undefined when it does not exist", async () => {

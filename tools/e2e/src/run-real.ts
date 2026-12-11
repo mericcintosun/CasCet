@@ -55,8 +55,9 @@ import { startRealFacilitator, type RealFacilitatorHandle } from "./real-facilit
  * reverts with User error 64658). The self-hosted facilitator settles both tokens: it sends the
  * amount argument the token's style takes (SELF_HOSTED_SETTLE_STYLES). A hosted run first checks
  * (read-only) that the hosted testnet fee payer can pay a settle, and stops when it cannot tell
- * (/supported or the balance unreadable): on 2026-11-01 it held 2.145 CSPR, below the 2.5 CSPR a
- * settle needs, so hosted testnet settles fail until MAKE refills it.
+ * (/supported or the balance unreadable). The fee payer is the signer in /supported that has a
+ * testnet main purse (account-hash-81d557c9… on 2026-12-11). It held 2.145 CSPR on 2026-11-01,
+ * below the 2.5 CSPR a settle needs; MAKE has refilled it since (675.858 CSPR on 2026-12-11).
  *
  * There is no dry run: before paying it checks (read-only) the token's ABI, name and chain and
  * the buyer's balance, then the buyer signs and pays. After the settle it waits for the receipt's
@@ -143,8 +144,8 @@ async function main(): Promise<number> {
   } else {
     seller = demoSeller(process.env);
     // Fail closed: an underfunded or unreadable fee payer stops the run before anyone signs.
-    const { feePayer, balanceMotes } = await hostedPreflight({ rpc });
-    console.log(`[demo] hosted fee payer account-hash-${feePayer.slice(0, 8)}… holds ${formatCspr(balanceMotes, 3)} CSPR`);
+    const { feePayer, balanceMotes, source } = await hostedPreflight({ rpc });
+    console.log(`[demo] hosted fee payer account-hash-${feePayer.slice(0, 8)}… (from /supported ${source}) holds ${formatCspr(balanceMotes, 3)} CSPR`);
   }
 
   // --- read-only checks before anyone signs: the token is what the demo expects, the buyer can pay ---
