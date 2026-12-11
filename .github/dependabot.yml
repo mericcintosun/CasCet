@@ -31,7 +31,7 @@ updates:
         patterns: ["*"]
     ignore:
       # Framework majors need code changes in the dashboard; revisit in
-      # February 2027, after the design-partner pilot opens.
+      # February 2027.
       - dependency-name: "next"
         update-types: ["version-update:semver-major"]
       - dependency-name: "tailwindcss"

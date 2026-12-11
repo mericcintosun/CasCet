@@ -15,7 +15,7 @@ host (an app that connects an AI model to MCP servers), start there: it needs
 no code.
 
 Live on Casper testnet, with a public test gateway listed in the official MCP
-Registry. Mainnet is planned for January 2027 with invited design partners,
+Registry. Mainnet is not open yet and will start with invited design partners,
 paid in official Wrapped CSPR. CasCet's own mainnet contracts are July 2026
 demos: not in the payment path, not audited.
 

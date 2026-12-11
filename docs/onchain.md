@@ -1,9 +1,9 @@
 # CasCet on-chain addresses
 
 Live on Casper testnet, with a public test gateway listed in the official MCP
-Registry. Mainnet is planned for January 2027 with invited design partners, paid
-in official Wrapped CSPR. CasCet's own mainnet contracts are July 2026 demos: not
-in the payment path, not audited.
+Registry. Mainnet is not open yet and will start with invited design partners,
+paid in official Wrapped CSPR. CasCet's own mainnet contracts are July 2026
+demos: not in the payment path, not audited.
 
 This page lists CasCet's contract packages and sample transactions on both
 networks. A contract package is the on-chain home of a contract and its
@@ -19,8 +19,8 @@ signed or sent.
 ## Wrapped CSPR (the official token)
 
 Wrapped CSPR (on-chain name "Wrapped CSPR", symbol `WCSPR`) is the official
-token that the January 2027 mainnet plan pays in. It is not CasCet's: CasCet
-does not issue it and has no control over it.
+token that the mainnet plan pays in. It is not CasCet's: CasCet does not issue
+it and has no control over it.
 
 | Network | Package hash |
 | --- | --- |
@@ -38,7 +38,7 @@ yet recorded a payment in Wrapped CSPR on mainnet.
 ## Mainnet (chain "casper")
 
 In July 2026 CasCet installed six contract packages on mainnet as demos. None
-of them is in the payment path planned for January 2027, which pays in the
+of them is in the payment path planned for mainnet, which pays in the
 official Wrapped CSPR, and none is audited. They also predate the fixes from the
 October 2026 internal review (see
 [`contracts/CHANGELOG.md`](../contracts/CHANGELOG.md)). Open any package at
@@ -73,7 +73,7 @@ still upgrade the CX402 package.
 Both tokens CasCet installed on mainnet use the symbol `WCSPR`, but neither is
 Wrapped CSPR. Both are retired demo tokens: they have no value and cannot be
 redeemed, CasCet never sold or distributed them, and they are not accepted on
-the payment path planned for January 2027.
+the payment path planned for mainnet.
 
 | | CX402 | DemoToken |
 | --- | --- | --- |

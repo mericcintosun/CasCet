@@ -1,9 +1,9 @@
 # Security Policy
 
 Live on Casper testnet, with a public test gateway listed in the official MCP
-Registry. Mainnet is planned for January 2027 with invited design partners, paid
-in official Wrapped CSPR. CasCet's own mainnet contracts are July 2026 demos: not
-in the payment path, not audited.
+Registry. Mainnet is not open yet and will start with invited design partners,
+paid in official Wrapped CSPR. CasCet's own mainnet contracts are July 2026
+demos: not in the payment path, not audited.
 
 Please report security problems privately, as described below, and never in a
 public issue, pull request or discussion.
@@ -149,7 +149,7 @@ CasCet.
 - Website: <https://cascet.vercel.app>.
 - Public test gateway: `cascet.mericcintosun.com` (Casper testnet only).
 - Official MCP Registry entry: `io.github.mericcintosun/cascet-casper-defi-data`.
-- X: [@cascet_xyz](https://x.com/cascet_xyz).
+- X: [@cascet_app](https://x.com/cascet_app).
 
 We never send install commands or upgrade links by direct message, and we never
 ask for a private key or a seed phrase. A real release is a `v*` tag in this

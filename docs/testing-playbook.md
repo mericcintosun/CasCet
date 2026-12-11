@@ -4,10 +4,10 @@ Step-by-step instructions to verify CasCet works. No marketing. Each step lists
 the command, what it needs, and what you should observe.
 
 Live on Casper testnet, with a public test gateway listed in the official MCP
-Registry. Mainnet is planned for January 2027 with invited design partners, paid
-in official Wrapped CSPR. CasCet's own mainnet contracts are July 2026 demos: not
-in the payment path, not audited. CasCet has not been externally audited, and
-none is planned (internal review on 2026-10-20; see
+Registry. Mainnet is not open yet and will start with invited design partners,
+paid in official Wrapped CSPR. CasCet's own mainnet contracts are July 2026
+demos: not in the payment path, not audited. CasCet has not been externally
+audited, and none is planned (internal review on 2026-10-20; see
 [`SECURITY.md`](../SECURITY.md)). Everything below runs on testnet or without a
 chain, except where it says mainnet.
 

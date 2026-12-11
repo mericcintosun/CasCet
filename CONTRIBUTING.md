@@ -6,9 +6,9 @@ This guide covers how to build the project, run the tests, and open a pull
 request.
 
 CasCet is live on Casper testnet, with a public test gateway listed in the
-official MCP Registry. Mainnet is planned for January 2027 with invited design
-partners, paid in official Wrapped CSPR. CasCet's own mainnet contracts are
-July 2026 demos: not in the payment path, not audited.
+official MCP Registry. Mainnet is not open yet and will start with invited
+design partners, paid in official Wrapped CSPR. CasCet's own mainnet contracts
+are July 2026 demos: not in the payment path, not audited.
 
 Treat changes to the payment path (`packages/client`, `packages/gateway`,
 `tools/e2e/src/real-facilitator.ts`) and to `contracts/` with extra care, and

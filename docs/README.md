@@ -18,8 +18,8 @@ explains the parts and how a paid call flows through them, and its
 - [Wrap a third-party MCP server](../examples/wrap-third-party/README.md): the whole loop on
   testnet with your own keys.
 - [Gateway reference](../packages/gateway/README.md): the gateway library and its config.
-- [Become a design partner](https://cascet.vercel.app/sell#apply): mainnet is planned for
-  January 2027 with invited design partners.
+- [Become a design partner](https://cascet.vercel.app/sell#apply): mainnet is not open yet
+  and will start with invited design partners.
 
 ## Run a facilitator
 

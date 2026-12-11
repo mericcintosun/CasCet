@@ -9,8 +9,8 @@ path through the hosted CSPR.cloud facilitator is not proven yet: CasCet has not
 recorded a payment in official Wrapped CSPR through it. The first one will be listed in
 [the on-chain record](onchain.md).
 
-Mainnet is planned for January 2027 with invited design partners, paid in official Wrapped
-CSPR: [become a design partner](https://cascet.vercel.app/sell#apply).
+Mainnet is not open yet and will start with invited design partners, paid in official
+Wrapped CSPR: [become a design partner](https://cascet.vercel.app/sell#apply).
 
 A few terms, explained once:
 
@@ -213,9 +213,9 @@ names are not. If that matters to you, block `/receipts` at your proxy.
 
 ## Mainnet
 
-Mainnet is planned for January 2027 with invited design partners, paid in official Wrapped
-CSPR. CasCet has not yet settled a payment in official Wrapped CSPR on mainnet. csprUSD is
-still in development, with no confirmed mainnet launch date or timeline.
+Mainnet is not open yet and will start with invited design partners, paid in official
+Wrapped CSPR. CasCet has not yet settled a payment in official Wrapped CSPR on mainnet.
+csprUSD is still in development, with no confirmed mainnet launch date or timeline.
 Design partners get free setup by the maintainer, help with pricing, a feedback call every
 two weeks, and results published together with their OK.
 [Become a design partner](https://cascet.vercel.app/sell#apply).

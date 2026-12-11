@@ -14,7 +14,7 @@ price in front of an existing MCP server with no code changes.
 
 **Status, December 2026:** Live on Casper testnet, with a public test gateway listed in
 the official MCP Registry ([live checks](https://cascet.vercel.app/tools#public-test-gateway)).
-Mainnet is planned for January 2027 with invited design partners, paid in official Wrapped
+Mainnet is not open yet and will start with invited design partners, paid in official Wrapped
 CSPR. CasCet's own mainnet contracts are July 2026 demos: not in the payment path, not
 audited ([SECURITY.md](SECURITY.md)).
 
@@ -71,7 +71,7 @@ as JSON, and the [buyer guide](docs/buyers.md) explains each step.
 ## Selling tools?
 
 Put a per-call price in front of your MCP server with `cascet wrap`, no code changes.
-**Design partners, January to March 2027:** free setup by the maintainer, help with
+**Design partners on mainnet:** free setup by the maintainer, help with
 pricing, a feedback call every two weeks, and results published together with your OK.
 [Become a design partner](https://cascet.vercel.app/sell#apply) · [Seller guide (testnet)](docs/sellers.md)
 
@@ -159,7 +159,7 @@ audit is planned. Report a vulnerability privately, as [SECURITY.md](SECURITY.md
 
 Official channels: this repository, the `@cascet` packages on npm (version 0.1.1 is
 published with npm provenance; 0.1.0 is deprecated), [cascet.vercel.app](https://cascet.vercel.app),
-the test gateway at `cascet.mericcintosun.com`, and [@cascet_xyz](https://x.com/cascet_xyz)
+the test gateway at `cascet.mericcintosun.com`, and [@cascet_app](https://x.com/cascet_app)
 on X. CasCet has no Discord or Telegram community.
 
 ## License

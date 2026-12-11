@@ -7,8 +7,8 @@ body:
     attributes:
       value: |
         This form is public. To talk privately about the design-partner program
-        (mainnet is planned for January 2027), use **Become a design partner**
-        on the New issue page instead.
+        for mainnet, use **Become a design partner** on the New issue page
+        instead.
 
         Never post a private key, an access token or a seed phrase.
   - type: dropdown
@@ -43,7 +43,7 @@ body:
       label: Network
       options:
         - Casper testnet
-        - Casper mainnet (planned for January 2027)
+        - Casper mainnet (planned)
         - Not sure yet
     validations:
       required: false

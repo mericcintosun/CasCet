@@ -1,7 +1,7 @@
 name: Facilitator watch
 
 # Weekly, read-only check of the hosted CSPR.cloud x402 facilitator that the
-# January payment path settles through. tools/e2e/src/facilitator-watch.ts
+# mainnet payment path settles through. tools/e2e/src/facilitator-watch.ts
 # reads GET https://x402-facilitator.cspr.cloud/supported without credentials
 # and fails when the answer no longer lists the exact scheme on casper:casper
 # or casper:casper-test, or when its shape changed (MAKE dropped

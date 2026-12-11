@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Become a design partner
-    url: https://x.com/cascet_xyz
-    about: For sellers who want to be a design partner on mainnet, planned for January 2027. Send @cascet_xyz a direct message on X; you get a reply within two business days.
+    url: https://x.com/cascet_app
+    about: For sellers who want to be a design partner when CasCet opens on mainnet. Send @cascet_app a direct message on X; you get a reply within two business days.
   - name: Security report
     url: https://github.com/mericcintosun/CasCet/security/policy
     about: Report a vulnerability privately as described in SECURITY.md (never in a public issue).

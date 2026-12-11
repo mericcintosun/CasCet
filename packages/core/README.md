@@ -16,7 +16,7 @@ Most people install one of those. Use `@cascet/core` directly to check a
 gateway config, check a payee, or convert a dollar price into token units.
 
 Live on Casper testnet, with a public test gateway listed in the official MCP
-Registry. Mainnet is planned for January 2027 with invited design partners,
+Registry. Mainnet is not open yet and will start with invited design partners,
 paid in official Wrapped CSPR. CasCet's own mainnet contracts are July 2026
 demos: not in the payment path, not audited.
 

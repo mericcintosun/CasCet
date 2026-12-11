@@ -180,12 +180,12 @@ with Odra 2.11.0 for the contracts.
 - **Now (December 2026).** Live on Casper testnet, with a public test gateway listed in the
   official MCP Registry. `@cascet/cli` and its libraries are at 0.1.1 on npm, published with
   provenance.
-- **January 2027 (planned).** Mainnet with invited design partners, on the x402 payment
+- **Next.** Mainnet with invited design partners, on the x402 payment
   path only: buyers pay sellers in official Wrapped CSPR, and a facilitator settles. CasCet's
   own July 2026 mainnet contracts stay out of that path. The exact route to get official
   Wrapped CSPR will be documented after the maintainer's rehearsal.
-- **By end of March 2027.** The design-partner period runs from January to March 2027. With
-  each partner's OK, the results are published together.
+- **After the design-partner period.** With each partner's OK, the results are published
+  together.
 - **Later (ideas, not scheduled).** Paying over x402's MCP transport as well as HTTP; a
   spending limit that survives a restart; reading gateway secrets from environment variables
   instead of the config file.

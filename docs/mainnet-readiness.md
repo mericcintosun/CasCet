@@ -1,9 +1,9 @@
 # CasCet — Mainnet Readiness & Security Checklist
 
 CasCet is live on Casper testnet, with a public test gateway listed in the
-official MCP Registry. Mainnet is planned for January 2027 with invited design
-partners, paid in official Wrapped CSPR. CasCet's own mainnet contracts are July
-2026 demos: not in the payment path, not audited.
+official MCP Registry. Mainnet is not open yet and will start with invited
+design partners, paid in official Wrapped CSPR. CasCet's own mainnet contracts
+are July 2026 demos: not in the payment path, not audited.
 
 On Casper mainnet, payments and gas cost real money. This page records where
 CasCet's security review stands, what the code enforces, how the mainnet keys
@@ -14,7 +14,7 @@ Steps marked *ops* are configuration and on-chain actions, not code.
 
 **Internal multi-agent review on 2026-10-20; no external audit, and none is
 planned.** Nothing in this repository has been audited by a third party. Do not
-describe CasCet as "audited". Mainnet is planned for January 2027 with invited
+describe CasCet as "audited". Mainnet is not open yet and will start with invited
 design partners, on the x402 payment path only, paid in official Wrapped CSPR.
 `RevenueSplit`, `CascadeController` and `PaymentChannel` are frozen demo
 deployments from July 2026: not audited, not in the payment path, no plan to

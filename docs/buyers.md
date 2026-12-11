@@ -1,8 +1,8 @@
 # Buyer guide: let your agent pay, within your limits
 
 This guide is for people who want an AI agent to pay for MCP tools one call at a time, and
-to stay in control of what it spends. It works on Casper testnet today. Mainnet is planned
-for January 2027 with invited design partners, paid in official Wrapped CSPR.
+to stay in control of what it spends. It works on Casper testnet today. Mainnet is not open
+yet and will start with invited design partners, paid in official Wrapped CSPR.
 
 A few terms, explained once:
 
@@ -49,8 +49,8 @@ what you put on it.
   with your public key or account hash. The maintainer sends a small amount of official
   testnet Wrapped CSPR by hand. You need no CSPR for network fees: the facilitator that
   settles each payment pays them.
-- **Mainnet:** planned for January 2027 with invited design partners. The exact route to get
-  official Wrapped CSPR will be documented after the maintainer's rehearsal.
+- **Mainnet:** not open yet; it will start with invited design partners. The exact route to
+  get official Wrapped CSPR will be documented after the maintainer's rehearsal.
 
 Fund the key with only what you are willing to let the agent spend. The token balance is the
 hard ceiling, whatever the limits say.
