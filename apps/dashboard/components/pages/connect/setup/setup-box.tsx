@@ -18,7 +18,7 @@ import { CLAUDE_CODE, DEFAULT_TOOL_PINS } from "./program-text";
 import { summaryRows } from "./summary";
 import type { ConnectFormState } from "./use-connect-form";
 
-/** The id of the box: the header's "Start the setup" lands above it on small screens. */
+/** The id of the box that holds the setup to copy. */
 export const BOX_ID = "setup-box";
 
 const WARNING_VARIANT: Record<ConnectWarning["level"], NoteVariant> = {

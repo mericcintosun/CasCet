@@ -13,17 +13,17 @@ import { useCopy } from "./copy-action";
 
 export interface CopyButtonProps extends Pick<ButtonProps, "variant" | "size" | "className"> {
   text: string;
-  /** What it copies, in the page's language ("the key command"): common.ui.copy builds the accessible name. */
+  /** What it copies, in the page's language ("the key command"): the status line says "Copied the key command". */
   label: string;
-  /** The visible words: "Copy setup" and "Copied". */
+  /** The visible words, which are also the button's name: "Copy setup" and "Copied". */
   copyText: string;
   copiedText: string;
 }
 
 /**
  * A page button that copies: its words and icon turn into "Copied" and a check on a snappy spring, both words keep
- * their space (the button never changes width), and a polite status line says copied or blocked. CopyAction is the
- * small twin that sits on the always-dark stage.
+ * their space (the button never changes width; the hidden one is out of the name), and a polite status line says
+ * copied or blocked. CopyAction is the small twin that sits on the always-dark stage.
  */
 export function CopyButton({ text, label, copyText, copiedText, variant, size, className }: CopyButtonProps) {
   const { ui } = useI18n();
@@ -36,7 +36,6 @@ export function CopyButton({ text, label, copyText, copiedText, variant, size, c
         variant={variant}
         size={size}
         onClick={() => void copy(text)}
-        aria-label={format(copied ? ui.copy.copied : ui.copy.label, { what: label })}
         className={cn("gap-2 active:scale-[0.98]", className)}
       >
         <span aria-hidden className="relative grid h-4 w-4 place-items-center">
@@ -53,7 +52,7 @@ export function CopyButton({ text, label, copyText, copiedText, variant, size, c
             </m.span>
           </AnimatePresence>
         </span>
-        <span aria-hidden className="grid text-left">
+        <span className="grid text-left">
           <span className={cn("col-start-1 row-start-1", copied && "invisible")}>{copyText}</span>
           <span className={cn("col-start-1 row-start-1", !copied && "invisible")}>{copiedText}</span>
         </span>
