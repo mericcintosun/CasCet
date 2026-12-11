@@ -1,12 +1,9 @@
 "use client";
 
 import * as React from "react";
-import type { FlowExample } from "@/lib/flow/example";
 import { pct, type FlowLayout } from "@/lib/flow/geometry";
-import { readoutValue } from "@/lib/flow/readout";
-import { FLOW_LIMITS, type FlowScenario, type RingState } from "@/lib/flow/timeline";
+import { FLOW_LIMITS, type RingState } from "@/lib/flow/timeline";
 import type { FlowDictionary } from "@/lib/i18n/en/flow";
-import type { Lang } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
 
 const MARK: Record<RingState, { text: string; className: string }> = {
@@ -28,24 +25,20 @@ const SR: Record<RingState, keyof FlowDictionary["check"]> = {
 export interface LimitsReadoutProps {
   layout: FlowLayout;
   rings: readonly RingState[];
-  example: FlowExample;
-  scenario: FlowScenario;
   t: FlowDictionary;
-  lang: Lang;
 }
 
 /**
- * The bridge's instrument: one row per limit ring, with the limit and, once the ring has checked the price, the
- * comparison the bridge made and its mark (✓ passed, ✗ refused, – never checked). The marks are spelled out for
- * screen readers. Wide drawing: a block under the rings; tall drawing: each row beside its ring.
+ * CasCet's checklist: one row per limit ring, with the limit's plain name and, once the ring has checked the
+ * price, its mark (✓ OK, ✗ blocked, – never checked). The marks are spelled out for screen readers. Wide drawing:
+ * a block under the rings; tall drawing: each row beside its ring.
  */
-export function LimitsReadout({ layout, rings, example, scenario, t, lang }: LimitsReadoutProps) {
+export function LimitsReadout({ layout, rings, t }: LimitsReadoutProps) {
   const { rows, align, width } = layout.readout;
   return (
     <ul className="pointer-events-none absolute inset-0">
       {FLOW_LIMITS.map((limit, i) => {
         const state = rings[i] ?? "idle";
-        const value = readoutValue(limit, state, { example, scenario, lang, listed: t.listed });
         const mark = MARK[state];
         return (
           <li
@@ -55,11 +48,10 @@ export function LimitsReadout({ layout, rings, example, scenario, t, lang }: Lim
               align === "center" && "-translate-x-1/2",
               state === "idle" && "opacity-40",
             )}
-            style={{ ...pct(layout, rows[i]!), width: `max(${((width / layout.width) * 100).toFixed(2)}%, 11.5rem)` }}
+            style={{ ...pct(layout, rows[i]!), width: `max(${((width / layout.width) * 100).toFixed(2)}%, 11rem)` }}
           >
-            <span className={cn("transition-colors duration-base", state === "fail" ? "text-warning" : "text-stage-muted")}>{t.limits[limit]}</span>
-            <span className={cn("ml-auto tabular-nums text-stage-foreground", limit !== "payTo" && "font-mono")}>{value}</span>
-            <span aria-hidden className={cn("w-3 text-center font-mono transition-colors duration-base", mark.className)}>
+            <span className={cn("transition-colors duration-base", state === "fail" ? "text-warning" : state === "pass" ? "text-stage-foreground" : "text-stage-muted")}>{t.limits[limit]}</span>
+            <span aria-hidden className={cn("ml-auto w-3 text-center font-mono transition-colors duration-base", mark.className)}>
               {mark.text}
             </span>
             <span className="sr-only">{t.check[SR[state]]}</span>

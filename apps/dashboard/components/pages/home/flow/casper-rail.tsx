@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 const BLOCK = 6;
 
 /**
- * Casper's ledger under the drawing (SVG): a teal rail of blocks. When the settlement lands, its block fills teal
+ * Casper's ledger under the drawing (SVG): a teal rail of blocks. When the payment lands, its block fills teal
  * and rings once. Reduced motion fills it without the ring.
  */
 export function CasperRail({ layout, settled, run, reduce }: { layout: FlowLayout; settled: boolean; run: number; reduce: boolean }) {
@@ -54,8 +54,8 @@ export function CasperRail({ layout, settled, run, reduce }: { layout: FlowLayou
   );
 }
 
-/** The rail's name, "Casper", as a button that explains settlement (HoverPopover), placed over the drawing. */
-export function CasperLabel({ layout, note }: { layout: FlowLayout; note: string }) {
+/** The rail's name ("Paid on Casper") as a button that explains it (HoverPopover), placed over the drawing. */
+export function CasperLabel({ layout, label, note }: { layout: FlowLayout; label: string; note: string }) {
   const { at, align } = layout.rail.label;
   return (
     <div className="absolute" style={pct(layout, at)}>
@@ -63,10 +63,10 @@ export function CasperLabel({ layout, note }: { layout: FlowLayout; note: string
         openOnFocus
         side="top"
         trigger={
-          <span className="flex items-center gap-1.5 text-[13px] font-medium leading-none text-stage-foreground">
+          <span className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium leading-none text-stage-foreground">
             <span aria-hidden className="h-1.5 w-1.5 rounded-[2px] bg-flow" />
             <span className="underline decoration-stage-muted/50 decoration-dotted underline-offset-[3px] transition-colors duration-micro group-hover:decoration-flow">
-              Casper
+              {label}
             </span>
           </span>
         }
@@ -75,7 +75,7 @@ export function CasperLabel({ layout, note }: { layout: FlowLayout; note: string
           align === "end" ? "right-0" : align === "center" ? "left-0 -translate-x-1/2" : "left-0",
         )}
       >
-        <p className="font-medium text-foreground">Casper</p>
+        <p className="font-medium text-foreground">{label}</p>
         <p className="mt-1.5 text-pretty leading-relaxed text-muted-foreground">{note}</p>
       </HoverPopover>
     </div>

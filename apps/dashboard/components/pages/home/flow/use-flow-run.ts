@@ -68,19 +68,16 @@ export interface FlowRun {
 /**
  * The diagram's clock. The server renders the end state of a paid call (complete without JavaScript); once
  * mounted, a diagram still below the fold rewinds and plays when it scrolls into view, then alternates paid and
- * refused runs while it stays on screen, until the visitor picks one, replays, jumps to a step or pauses. Off
+ * blocked runs while it stays on screen, until the visitor picks one, replays, jumps to a step or pauses. Off
  * screen or in a hidden tab the clock waits where it is. With reduced motion nothing plays: the visitor's choices
  * switch between still frames.
  */
-export function useFlowRun(target: React.RefObject<HTMLElement | null>, refusalLength: number): FlowRun {
+export function useFlowRun(target: React.RefObject<HTMLElement | null>): FlowRun {
   const reduce = useReducedMotionAfterMount();
   const inView = useInView(target, { amount: 0.35 });
   const pageVisible = usePageInView();
 
-  const scripts = React.useMemo(
-    () => ({ paid: flowScript("paid", refusalLength), refused: flowScript("refused", refusalLength) }),
-    [refusalLength],
-  );
+  const scripts = React.useMemo(() => ({ paid: flowScript("paid"), refused: flowScript("refused") }), []);
 
   const reducer = React.useCallback(
     (state: RunState, action: Action): RunState => {

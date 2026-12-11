@@ -1,57 +1,48 @@
 import type { FlowDictionary } from "../en/flow";
 
-/** Ana sayfadaki ödeme akışı şeması (components/pages/home/flow, #how-it-works bölümü), "sen" diliyle. */
+/** Ana sayfadaki ödeme akışı şeması (components/pages/home/flow, #how-it-works bölümü), sade ve "sen" diliyle. */
 export const flow: FlowDictionary = {
-  label: "Ücretli bir araç çağrısının yolu",
-  stepsLabel: "Ücretli bir çağrının üç adımı",
-  hint: "Ne işe yaradığını görmek için herhangi bir parçanın üzerine gel, dokun ya da Tab ile seç.",
+  label: "Ücretli bir çağrı nasıl işler",
+  stepsLabel: "Üç adım",
+  hint: "Ne işe yaradığını görmek için herhangi bir parçaya dokun ya da üzerine gel.",
   controls: {
     label: "Bir çağrı göster",
     paid: "Ödenen çağrı",
-    refused: "Reddedilen çağrı",
+    refused: "Engellenen çağrı",
     pause: "Duraklat",
     play: "Oynat",
   },
   nodes: {
     agent: {
-      label: "Ajanın",
-      note: "Claude Code, Cursor ya da herhangi bir MCP istemcisi. Ücretli bir aracı, diğer araçları çağırdığı gibi çağırır.",
+      label: "Yapay zekâ ajanın",
+      note: "Araçları her zamanki gibi kullanır. Bazıları kullanım başına biraz ücret ister.",
     },
-    bridge: {
-      label: "CasCet köprüsü",
-      note: "Bilgisayarında çalışır. Fiyatı dört limitinle karşılaştırır ve yalnızca uyanı imzalar.",
+    cascet: {
+      note: "Senin bilgisayarında çalışır ve ödemeden önce her fiyatı limitlerinle karşılaştırır.",
     },
-    gateway: {
-      label: "Ödeme kapısı",
-      note: "Satıcının araçlarının önünde durur. Fiyatı bildirir, ödeme yapılınca çağrıyı geçirir.",
-    },
-    seller: {
-      label: "Satıcı",
-      note: "Ücretli araçları sunan MCP sunucusu. Ödeme doğrudan satıcının hesabına gider.",
-    },
-    facilitator: {
-      label: "Aracı servis",
-      note: "İmzalı ödemeyi kontrol eder ve Casper'da kesinleştirir. Ağ ücretini o öder, parayı hiçbir zaman tutmaz.",
+    tool: {
+      label: "Ücretli araç",
+      note: "Başka birinin çalıştırdığı, kullanım başına küçük bir ücret alan bir araç.",
     },
     casper: {
-      note: "Her ödeme saniyeler içinde Casper'da kesinleşir ve herkesin bakabileceği açık bir kayıtta durur.",
+      label: "Casper'da ödendi",
+      note: "Ödeme Casper'ın herkese açık ağına kaydedilir. Şimdilik bu, test ağı.",
     },
   },
   limits: {
-    payTo: "Kime öder",
+    payTo: "Kime ödeyebilir",
     asset: "Hangi token",
-    perCall: "Çağrı başına",
-    perSession: "Oturum başına",
+    perCall: "Çağrı başına en fazla",
+    perSession: "Oturum başına en fazla",
   },
-  listed: "listende",
   check: {
     waiting: "henüz kontrol edilmedi",
-    pass: "geçti",
-    fail: "reddedildi",
+    pass: "uygun",
+    fail: "engellendi",
     skip: "kontrol edilmedi",
   },
   outcome: {
-    paid: "Ödendi. Satıcı yanıt verir, ödeme Casper'da kesinleşir.",
-    refused: "Çağrı başına limitine takıldı. Hiçbir şey imzalanmadı.",
+    paid: "Ödendi. Araç yanıt verir, ödeme Casper'a kaydedilir.",
+    refused: "Engellendi: çağrı başına limitini aşıyor. Hiçbir şey ödenmedi.",
   },
 };

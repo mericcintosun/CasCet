@@ -2,12 +2,12 @@ import * as React from "react";
 import type { FlowLayout } from "@/lib/flow/geometry";
 
 /**
- * The bridge's dashed outline: the program on the visitor's computer, holding the four rings and the readout. An
- * HTML box under the drawing, so its top can sit a fixed number of pixels above the bridge's glyph (the bridge's
- * label rides on it in the wide drawing); the dashes are an SVG rect at its full size.
+ * CasCet's dashed outline: the program on the visitor's computer, holding the four rings and their checklist. An
+ * HTML box under the drawing, so its top can sit a fixed number of pixels above CasCet's glyph (its label rides on
+ * it in the wide drawing); the dashes are an SVG rect at its full size.
  */
-export function BridgeOutline({ layout }: { layout: FlowLayout }) {
-  const box = layout.bridgeBox;
+export function CascetOutline({ layout }: { layout: FlowLayout }) {
+  const box = layout.cascetBox;
   const unit = (n: number, of: number) => `${((n / of) * 100).toFixed(3)}%`;
   return (
     <div
@@ -16,7 +16,7 @@ export function BridgeOutline({ layout }: { layout: FlowLayout }) {
       style={{
         left: unit(box.x, layout.width),
         width: unit(box.width, layout.width),
-        top: `calc(${unit(layout.nodes.bridge.at.y, layout.height)} - ${box.topPx}px)`,
+        top: `calc(${unit(layout.nodes.cascet.at.y, layout.height)} - ${box.topPx}px)`,
         bottom: unit(layout.height - box.bottom, layout.height),
       }}
     >

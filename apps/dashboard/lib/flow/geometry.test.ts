@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FLOW_LAYOUTS, FLOW_NODES, fractionOf, pathLength, pct, toPathD, type FlowLayout, type Point } from "./geometry";
-import { FLOW_BEAM_IDS, FLOW_LIMITS, GATEWAY_AT } from "./timeline";
+import { FLOW_BEAM_IDS, FLOW_LIMITS } from "./timeline";
 
 const layouts = Object.values(FLOW_LAYOUTS);
 const same = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) < 0.01;
@@ -18,51 +18,44 @@ test("path helpers: d strings, lengths and places along a path", () => {
   assert.deepEqual(pct({ width: 800, height: 400 }, { x: 200, y: 100 }), { left: "25%", top: "25%" });
 });
 
-test("each beam runs between the nodes the story names", () => {
+test("each beam runs between the parts the story names", () => {
   for (const layout of layouts) {
     const { nodes, paths, rail } = layout;
     const ends = (id: (typeof FLOW_BEAM_IDS)[number]) => [paths[id][0]!, paths[id].at(-1)!] as const;
-    assert.ok(same(ends("request")[0], nodes.agent.at) && same(ends("request")[1], nodes.gateway.at), `${layout.orientation} request`);
-    assert.ok(same(ends("price")[0], nodes.gateway.at) && same(ends("price")[1], nodes.bridge.at), `${layout.orientation} price`);
-    assert.ok(same(ends("payment")[0], nodes.bridge.at) && same(ends("payment")[1], nodes.seller.at), `${layout.orientation} payment`);
-    assert.ok(same(ends("error")[0], nodes.bridge.at) && same(ends("error")[1], nodes.agent.at), `${layout.orientation} error`);
+    assert.ok(same(ends("request")[0], nodes.agent.at) && same(ends("request")[1], nodes.tool.at), `${layout.orientation} request`);
+    assert.ok(same(ends("price")[0], nodes.tool.at) && same(ends("price")[1], nodes.cascet.at), `${layout.orientation} price`);
+    assert.ok(same(ends("payment")[0], nodes.cascet.at) && same(ends("payment")[1], nodes.tool.at), `${layout.orientation} payment`);
+    assert.ok(same(ends("error")[0], nodes.cascet.at) && same(ends("error")[1], nodes.agent.at), `${layout.orientation} error`);
     const [from, to] = ends("settle");
-    assert.ok(same(from, nodes.gateway.at), `${layout.orientation} settle starts at the gateway`);
-    assert.equal(to.y, rail.y, `${layout.orientation} settle lands on the rail`);
-    assert.equal(to.x, rail.blocks[rail.settleAt], `${layout.orientation} settle lands on a block`);
-    assert.ok(!Number.isNaN(fractionOf(paths.settle, nodes.facilitator.at)), `${layout.orientation} settles through the facilitator`);
+    assert.ok(same(from, nodes.tool.at), `${layout.orientation} the payment drops from the tool`);
+    assert.equal(to.y, rail.y, `${layout.orientation} it lands on the rail`);
+    assert.equal(to.x, rail.blocks[rail.settleAt], `${layout.orientation} it lands on a block`);
   }
 });
 
-test("the gateway sits at GATEWAY_AT of the payment's path in both drawings (the timeline lights it then)", () => {
-  for (const layout of layouts) {
-    const at = fractionOf(layout.paths.payment, layout.nodes.gateway.at);
-    assert.ok(Math.abs(at - GATEWAY_AT) < 1e-6, `${layout.orientation}: ${at}`);
-  }
-});
-
-test("the four rings stand on the lane between the bridge and the gateway, in check order", () => {
+test("the four rings stand on the lane between CasCet and the tool, in check order", () => {
   for (const layout of layouts) {
     assert.equal(layout.rings.length, FLOW_LIMITS.length);
     assert.equal(layout.readout.rows.length, FLOW_LIMITS.length);
     const places = layout.rings.map((ring) => fractionOf(layout.paths.payment, ring));
     for (const [i, place] of places.entries()) {
-      assert.ok(place > 0 && place < GATEWAY_AT, `${layout.orientation} ring ${i} at ${place}`);
+      assert.ok(place > 0 && place < 1, `${layout.orientation} ring ${i} at ${place}`);
       if (i > 0) assert.ok(place > places[i - 1]!, `${layout.orientation} ring ${i} after ring ${i - 1}`);
     }
   }
 });
 
-test("the bridge's outline holds its glyph, the four rings and the readout", () => {
+test("CasCet's outline holds its glyph, the four rings and the checklist, and leaves the tool outside", () => {
   for (const layout of layouts) {
-    const box = layout.bridgeBox;
-    const bridge = layout.nodes.bridge.at;
-    const within = (p: Point) => p.x > box.x && p.x < box.x + box.width && p.y >= bridge.y && p.y < box.bottom;
-    assert.ok(within(bridge), `${layout.orientation} glyph`);
+    const box = layout.cascetBox;
+    const cascet = layout.nodes.cascet.at;
+    const within = (p: Point) => p.x > box.x && p.x < box.x + box.width && p.y >= cascet.y && p.y < box.bottom;
+    assert.ok(within(cascet), `${layout.orientation} glyph`);
     // The top sits above the glyph's top edge (20px from its centre).
     assert.ok(box.topPx > 20, `${layout.orientation} top`);
     layout.rings.forEach((ring, i) => assert.ok(within(ring), `${layout.orientation} ring ${i}`));
-    layout.readout.rows.forEach((row, i) => assert.ok(within(row), `${layout.orientation} readout ${i}`));
+    layout.readout.rows.forEach((row, i) => assert.ok(within(row), `${layout.orientation} checklist ${i}`));
+    assert.ok(!within(layout.nodes.tool.at), `${layout.orientation} tool`);
     assert.ok(box.x >= 0 && box.x + box.width <= layout.width && box.bottom <= layout.height, `${layout.orientation} in the drawing`);
   }
 });

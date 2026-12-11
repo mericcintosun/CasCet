@@ -2,13 +2,11 @@
  * The script of the home page's payment flow diagram (components/pages/home/flow, section #how-it-works): one
  * paid tool call told as a list of timed cues, in three phases that match the three captions of home.how.
  *
- *   limits  You set the limits: the four rings of the bridge arm one by one.
- *   ask     Your agent calls a paid tool: the call travels to the gateway, which answers 402 with a price, and
- *           the price travels back to the bridge.
- *   check   CasCet checks, then pays: each ring checks the price. Paid: all four pass, the payment leaves the
- *           bridge for the seller, and as it passes the gateway the settlement drops to Casper through the
- *           facilitator. Refused: the per-call ring refuses, the refusal snaps back to the agent, nothing leaves
- *           the bridge, and its exact refusal line is typed under the canvas.
+ *   limits  You set the limits: the four rings on CasCet arm one by one.
+ *   ask     Your agent calls a paid tool: the call travels to the tool, and the tool's price comes back to CasCet.
+ *   check   CasCet checks, then pays: each ring checks the price. Paid: all four pass, the payment goes to the
+ *           tool and lands on Casper. Blocked: the per-call ring says no, the call snaps back to the agent and
+ *           nothing is paid.
  *
  * Pure data and functions: use-flow-run.ts plays the cues on a clock and renders frameAt(); the tests read them.
  * A pulse's arrival is timed from the same curve the Beam component moves along (EASE.inOut over `duration`),
@@ -22,24 +20,24 @@ export type FlowScenario = (typeof FLOW_SCENARIOS)[number];
 export const FLOW_PHASES = ["limits", "ask", "check"] as const;
 export type FlowPhase = (typeof FLOW_PHASES)[number];
 
-/** The four limits, in the order the bridge checks them (packages/client/src/policy.ts). */
+/** The four limits, in the order CasCet checks them (packages/client/src/policy.ts). */
 export const FLOW_LIMITS = ["payTo", "asset", "perCall", "perSession"] as const;
 export type FlowLimit = (typeof FLOW_LIMITS)[number];
 
-/** The ring of the per-call limit: the one that refuses in the refused scenario. */
+/** The ring of the per-call limit: the one that blocks in the blocked scenario. */
 export const PER_CALL_RING = FLOW_LIMITS.indexOf("perCall");
 
-/** idle: not set yet. armed: set, waiting for a price. pass / fail: checked. skip: never checked (an earlier ring refused). */
+/** idle: not set yet. armed: set, waiting for a price. pass / fail: checked. skip: never checked (an earlier ring blocked). */
 export type RingState = "idle" | "armed" | "pass" | "fail" | "skip";
-/** idle: no call yet. asked: it answered 402 with a price. paid: the payment came through and it let the call pass. */
-export type GatewayState = "idle" | "asked" | "paid";
-/** idle → waiting (its call is out) → answered (the seller's answer) or refused (the bridge's refusal). */
+/** idle: no call yet. asked: it named its price. paid: the payment came through and it answered. */
+export type ToolState = "idle" | "asked" | "paid";
+/** idle → waiting (its call is out) → answered (the tool's answer) or refused (blocked by its limits). */
 export type AgentState = "idle" | "waiting" | "answered" | "refused";
 
 export const FLOW_BEAM_IDS = ["request", "price", "payment", "settle", "error"] as const;
 export type FlowBeamId = (typeof FLOW_BEAM_IDS)[number];
 
-/** quiet: the call and the 402 (no money moves). signal: the payment. settle: settlement on Casper. refuse: the refusal. */
+/** quiet: the call and the price (no money moves). signal: the payment. settle: on Casper. refuse: blocked. */
 export type FlowBeamTone = "quiet" | "signal" | "settle" | "refuse";
 
 export interface FlowBeamSpec {
@@ -56,20 +54,14 @@ export interface FlowBeamSpec {
 /** The five pulses. Each runs on the path of the same name in lib/flow/geometry.ts. */
 export const FLOW_BEAMS: Readonly<Record<FlowBeamId, FlowBeamSpec>> = {
   request: { tone: "quiet", duration: 1.3, segment: 0.16, strokeWidth: 1.5, trail: false },
-  price: { tone: "quiet", duration: 0.9, segment: 0.22, strokeWidth: 1.5, trail: false },
-  payment: { tone: "signal", duration: 1.6, segment: 0.18, strokeWidth: 2.5, trail: true },
-  settle: { tone: "settle", duration: 1.1, segment: 0.3, strokeWidth: 2, trail: true },
+  price: { tone: "quiet", duration: 1.1, segment: 0.2, strokeWidth: 1.5, trail: false },
+  payment: { tone: "signal", duration: 1.3, segment: 0.2, strokeWidth: 2.5, trail: true },
+  settle: { tone: "settle", duration: 1, segment: 0.3, strokeWidth: 2, trail: true },
   error: { tone: "refuse", duration: 0.6, segment: 0.4, strokeWidth: 2.5, trail: true },
 };
 
-/** Where the gateway sits on the payment's path (bridge → seller), as a share of its length (geometry.ts keeps it). */
-export const GATEWAY_AT = 0.68;
-
 /** Milliseconds a finished run rests before the next one starts on its own. */
-export const AUTO_REST_MS = 2200;
-
-/** Characters per second of the refusal line typed under the canvas. */
-export const TYPE_CPS = 62;
+export const AUTO_REST_MS = 2400;
 
 export type FlowCue =
   | { at: number; kind: "phase"; phase: FlowPhase }
@@ -78,11 +70,8 @@ export type FlowCue =
   | { at: number; kind: "beam"; beam: FlowBeamId }
   /** A pulse has arrived: its path stays lit. */
   | { at: number; kind: "trail"; beam: FlowBeamId }
-  | { at: number; kind: "gateway"; state: GatewayState }
+  | { at: number; kind: "tool"; state: ToolState }
   | { at: number; kind: "agent"; state: AgentState }
-  /** The 402's price has reached the bridge: the readout compares it with the limits. */
-  | { at: number; kind: "priced" }
-  | { at: number; kind: "seller" }
   | { at: number; kind: "ledger" }
   /** The run's outcome: the line under the canvas. */
   | { at: number; kind: "outcome"; outcome: FlowScenario }
@@ -100,10 +89,9 @@ export interface FlowScript {
 export interface FlowFrame {
   phase: FlowPhase;
   rings: readonly RingState[];
-  gateway: GatewayState;
+  tool: ToolState;
   agent: AgentState;
-  priced: boolean;
-  seller: boolean;
+  /** The payment has landed on Casper. */
   ledger: boolean;
   /** Paths that stay lit (FlowBeamSpec.trail), in the order they arrived. */
   trails: readonly FlowBeamId[];
@@ -114,10 +102,8 @@ export interface FlowFrame {
 export const START_FRAME: FlowFrame = {
   phase: "limits",
   rings: FLOW_LIMITS.map(() => "idle" as const),
-  gateway: "idle",
+  tool: "idle",
   agent: "idle",
-  priced: false,
-  seller: false,
   ledger: false,
   trails: [],
   outcome: null,
@@ -181,33 +167,28 @@ export function beamArrivalMs(id: FlowBeamId, fraction = 1): number {
 const ARM_FIRST = 160;
 const ARM_STEP = 170;
 const ASK_AT = 1250;
-const PRICE_DELAY = 120;
+const PRICE_DELAY = 160;
 const CHECK_DELAY = 280;
 const RING_FIRST = 200;
-const RING_STEP = 260;
+const RING_STEP = 280;
 const PAY_DELAY = 320;
 const ERROR_DELAY = 420;
-const OUTCOME_DELAY = 150;
-/** How long the outcome stays before the run ends (the refusal also needs time to be typed). */
-const PAID_HOLD = 1400;
-const REFUSED_HOLD = 1200;
+/** How long the outcome stays before the run ends. */
+const PAID_HOLD = 1600;
+const REFUSED_HOLD = 2000;
 
-/**
- * The cues of one run. `refusal` is the length of the refusal line typed under the canvas, so a refused run ends
- * only after it is typed out.
- */
-export function flowScript(scenario: FlowScenario, refusalLength = 0): FlowScript {
+/** The cues of one run. */
+export function flowScript(scenario: FlowScenario): FlowScript {
   const cues: FlowCue[] = [{ at: 0, kind: "phase", phase: "limits" }];
   FLOW_LIMITS.forEach((_, ring) => cues.push({ at: ARM_FIRST + ring * ARM_STEP, kind: "ring", ring, state: "armed" }));
 
-  // ask: the call goes out, the gateway names its price, the price comes back to the bridge.
+  // ask: the call goes out to the tool, the tool names its price, the price comes back to CasCet.
   cues.push({ at: ASK_AT, kind: "phase", phase: "ask" }, { at: ASK_AT, kind: "agent", state: "waiting" }, { at: ASK_AT, kind: "beam", beam: "request" });
   const asked = ASK_AT + beamArrivalMs("request");
-  cues.push({ at: asked, kind: "gateway", state: "asked" });
+  cues.push({ at: asked, kind: "tool", state: "asked" });
   const priceAt = asked + PRICE_DELAY;
   cues.push({ at: priceAt, kind: "beam", beam: "price" });
   const priced = priceAt + beamArrivalMs("price");
-  cues.push({ at: priced, kind: "priced" });
 
   // check: the rings check the price one by one.
   const checkAt = priced + CHECK_DELAY;
@@ -226,41 +207,29 @@ export function flowScript(scenario: FlowScenario, refusalLength = 0): FlowScrip
   let outcomeAt: number;
   let endAt: number;
   if (scenario === "paid") {
-    // The payment leaves the bridge; passing the gateway it lets the call through and settles on Casper.
+    // The payment goes to the tool, which answers; from there it lands on Casper.
     const payAt = lastCheck + PAY_DELAY;
     cues.push({ at: payAt, kind: "beam", beam: "payment" });
-    const throughGateway = payAt + beamArrivalMs("payment", GATEWAY_AT);
-    cues.push({ at: throughGateway, kind: "gateway", state: "paid" }, { at: throughGateway, kind: "beam", beam: "settle" });
-    const atSeller = payAt + beamArrivalMs("payment");
-    const onLedger = throughGateway + beamArrivalMs("settle");
-    const arrivals: FlowCue[] = [
-      { at: atSeller, kind: "seller" },
-      { at: atSeller, kind: "trail", beam: "payment" },
-      { at: onLedger, kind: "ledger" },
-      { at: onLedger, kind: "trail", beam: "settle" },
-    ];
-    cues.push(...arrivals);
-    outcomeAt = Math.max(atSeller, onLedger) + OUTCOME_DELAY;
+    const atTool = payAt + beamArrivalMs("payment");
+    cues.push({ at: atTool, kind: "tool", state: "paid" }, { at: atTool, kind: "trail", beam: "payment" }, { at: atTool, kind: "beam", beam: "settle" });
+    const onLedger = atTool + beamArrivalMs("settle");
+    cues.push({ at: onLedger, kind: "ledger" }, { at: onLedger, kind: "trail", beam: "settle" });
+    outcomeAt = onLedger;
     cues.push({ at: outcomeAt, kind: "agent", state: "answered" });
     endAt = outcomeAt + PAID_HOLD;
   } else {
-    // The refusal snaps back to the agent; nothing leaves the bridge.
+    // Blocked: the call snaps back to the agent; nothing leaves CasCet.
     const errorAt = lastCheck + ERROR_DELAY;
     cues.push({ at: errorAt, kind: "beam", beam: "error" });
     outcomeAt = errorAt + beamArrivalMs("error");
     cues.push({ at: outcomeAt, kind: "agent", state: "refused" }, { at: outcomeAt, kind: "trail", beam: "error" });
-    endAt = outcomeAt + typingMs(refusalLength) + REFUSED_HOLD;
+    endAt = outcomeAt + REFUSED_HOLD;
   }
   cues.push({ at: outcomeAt, kind: "outcome", outcome: scenario }, { at: endAt, kind: "end" });
 
   // Stable sort: cues at the same moment keep the order they were written in.
   const sorted = cues.map((cue, i) => ({ cue, i })).sort((a, b) => a.cue.at - b.cue.at || a.i - b.i).map(({ cue }) => cue);
   return { scenario, cues: sorted, duration: endAt };
-}
-
-/** Milliseconds to type `length` characters of the refusal line. */
-export function typingMs(length: number): number {
-  return Math.round((Math.max(0, length) / TYPE_CPS) * 1000);
 }
 
 /** The frame after one more cue. */
@@ -272,14 +241,10 @@ export function applyCue(frame: FlowFrame, cue: FlowCue): FlowFrame {
       return { ...frame, rings: frame.rings.map((state, i) => (i === cue.ring ? cue.state : state)) };
     case "trail":
       return frame.trails.includes(cue.beam) ? frame : { ...frame, trails: [...frame.trails, cue.beam] };
-    case "gateway":
-      return { ...frame, gateway: cue.state };
+    case "tool":
+      return { ...frame, tool: cue.state };
     case "agent":
       return { ...frame, agent: cue.state };
-    case "priced":
-      return { ...frame, priced: true };
-    case "seller":
-      return { ...frame, seller: true };
     case "ledger":
       return { ...frame, ledger: true };
     case "outcome":
@@ -320,18 +285,16 @@ export function phaseSpans(script: FlowScript): Record<FlowPhase, { start: numbe
   ) as Record<FlowPhase, { start: number; length: number }>;
 }
 
-/** idle: nothing reached it. active: the call is there. paid / refused: how it ended for it. settled: on Casper. */
-export type NodeState = "idle" | "active" | "paid" | "refused" | "settled";
+/** idle: nothing reached it. active: the call is there. paid / refused: how it ended for it. */
+export type NodeState = "idle" | "active" | "paid" | "refused";
 
 /** How each node of the diagram looks in a frame. */
-export function nodeStates(frame: FlowFrame): Record<"agent" | "bridge" | "gateway" | "seller" | "facilitator", NodeState> {
+export function nodeStates(frame: FlowFrame): Record<"agent" | "cascet" | "tool", NodeState> {
   const refused = frame.rings.includes("fail");
   return {
     agent: frame.agent === "answered" ? "paid" : frame.agent === "refused" ? "refused" : frame.agent === "waiting" ? "active" : "idle",
-    bridge: refused ? "refused" : frame.rings.every((ring) => ring === "pass") ? "paid" : "active",
-    gateway: frame.gateway === "paid" ? "paid" : frame.gateway === "asked" ? "active" : "idle",
-    seller: frame.seller ? "paid" : "idle",
-    facilitator: frame.ledger ? "settled" : "idle",
+    cascet: refused ? "refused" : frame.rings.every((ring) => ring === "pass") ? "paid" : "active",
+    tool: frame.tool === "paid" ? "paid" : frame.tool === "asked" ? "active" : "idle",
   };
 }
 

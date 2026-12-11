@@ -6,7 +6,6 @@ import {
   FLOW_BEAMS,
   FLOW_LIMITS,
   FLOW_PHASES,
-  GATEWAY_AT,
   PER_CALL_RING,
   START_FRAME,
   beamArrivalMs,
@@ -22,14 +21,12 @@ import {
   phaseSpans,
   progressFor,
   travelEase,
-  typingMs,
   type FlowCue,
   type FlowScript,
 } from "./timeline";
 
-const REFUSAL_LENGTH = 76;
 const paid = flowScript("paid");
-const refused = flowScript("refused", REFUSAL_LENGTH);
+const refused = flowScript("refused");
 const end = (script: FlowScript) => frameAt(script, script.cues.length - 1);
 const cueAt = (script: FlowScript, match: (cue: FlowCue) => boolean) => {
   const cue = script.cues.find(match);
@@ -69,13 +66,11 @@ test("a script is sorted, starts with the limits phase and ends with one end cue
   }
 });
 
-test("the paid run: every ring passes, the payment reaches the seller and settles on Casper", () => {
+test("the paid run: every ring passes, the payment reaches the tool and lands on Casper", () => {
   const frame = end(paid);
   assert.deepEqual(frame.rings, ["pass", "pass", "pass", "pass"]);
-  assert.equal(frame.gateway, "paid");
+  assert.equal(frame.tool, "paid");
   assert.equal(frame.agent, "answered");
-  assert.equal(frame.priced, true);
-  assert.equal(frame.seller, true);
   assert.equal(frame.ledger, true);
   assert.deepEqual([...frame.trails].sort(), ["payment", "settle"]);
   assert.equal(frame.outcome, "paid");
@@ -83,32 +78,29 @@ test("the paid run: every ring passes, the payment reaches the seller and settle
   assert.deepEqual(beamsInFlight(paid, -1, paid.cues.length - 1), ["request", "price", "payment", "settle"]);
 });
 
-test("the refused run: the per-call ring refuses, the one after it is never checked, nothing leaves the bridge", () => {
+test("the blocked run: the per-call ring blocks, the one after it is never checked, nothing is paid", () => {
   const frame = end(refused);
   assert.equal(FLOW_LIMITS[PER_CALL_RING], "perCall");
   assert.deepEqual(frame.rings, ["pass", "pass", "fail", "skip"]);
-  assert.equal(frame.gateway, "asked", "the gateway named a price and got no payment");
+  assert.equal(frame.tool, "asked", "the tool named a price and got no payment");
   assert.equal(frame.agent, "refused");
-  assert.equal(frame.seller, false);
   assert.equal(frame.ledger, false);
   assert.deepEqual(frame.trails, ["error"]);
   assert.equal(frame.outcome, "refused");
   assert.deepEqual(beamsInFlight(refused, -1, refused.cues.length - 1), ["request", "price", "error"]);
-  // The run lasts until the refusal line is typed out.
-  const outcome = cueAt(refused, (c) => c.kind === "outcome");
-  assert.ok(refused.duration - outcome >= typingMs(REFUSAL_LENGTH));
+  // The outcome stays long enough to read before the next run.
+  assert.ok(refused.duration - cueAt(refused, (c) => c.kind === "outcome") >= 1500);
 });
 
 test("things light when the pulse's head reaches them", () => {
   const request = cueAt(paid, (c) => c.kind === "beam" && c.beam === "request");
-  assert.equal(cueAt(paid, (c) => c.kind === "gateway" && c.state === "asked"), request + beamArrivalMs("request"));
+  assert.equal(cueAt(paid, (c) => c.kind === "tool" && c.state === "asked"), request + beamArrivalMs("request"));
   const payment = cueAt(paid, (c) => c.kind === "beam" && c.beam === "payment");
-  const through = cueAt(paid, (c) => c.kind === "gateway" && c.state === "paid");
-  assert.equal(through, payment + beamArrivalMs("payment", GATEWAY_AT));
-  assert.equal(cueAt(paid, (c) => c.kind === "beam" && c.beam === "settle"), through, "the settlement sets off at the gateway");
-  assert.equal(cueAt(paid, (c) => c.kind === "seller"), payment + beamArrivalMs("payment"));
-  assert.equal(cueAt(paid, (c) => c.kind === "ledger"), through + beamArrivalMs("settle"));
-  // The payment leaves only after the last ring has passed; the refusal only after the per-call ring refused.
+  const atTool = cueAt(paid, (c) => c.kind === "tool" && c.state === "paid");
+  assert.equal(atTool, payment + beamArrivalMs("payment"));
+  assert.equal(cueAt(paid, (c) => c.kind === "beam" && c.beam === "settle"), atTool, "the payment drops to Casper from the tool");
+  assert.equal(cueAt(paid, (c) => c.kind === "ledger"), atTool + beamArrivalMs("settle"));
+  // The payment leaves only after the last ring has passed; the blocked call goes back only after the per-call ring.
   const lastPass = Math.max(...paid.cues.filter((c) => c.kind === "ring" && c.state === "pass").map((c) => c.at));
   assert.ok(payment > lastPass);
   const fail = cueAt(refused, (c) => c.kind === "ring" && c.state === "fail");
@@ -122,10 +114,9 @@ test("frames build up cue by cue from the start frame", () => {
   assert.deepEqual(frameAt(paid, -1), START_FRAME);
   const armed = frameAt(paid, phaseCueIndex(paid, "ask") - 1);
   assert.deepEqual(armed.rings, ["armed", "armed", "armed", "armed"]);
-  assert.equal(armed.gateway, "idle");
+  assert.equal(armed.tool, "idle");
   const asked = frameAt(paid, phaseEndIndex(paid, "ask"));
-  assert.equal(asked.gateway, "asked");
-  assert.equal(asked.priced, true);
+  assert.equal(asked.tool, "asked");
   assert.equal(asked.outcome, null);
   assert.equal(phaseEndIndex(paid, "check"), paid.cues.length - 1);
 });
@@ -147,18 +138,16 @@ test("beamsInFlight skips beams before a seek point", () => {
   assert.deepEqual(beamsInFlight(paid, paid.cues.length - 1, paid.cues.length - 1), []);
 });
 
-test("node states follow the frame: who got paid, who refused, what settled", () => {
-  assert.deepEqual(nodeStates(START_FRAME), { agent: "idle", bridge: "active", gateway: "idle", seller: "idle", facilitator: "idle" });
-  assert.deepEqual(nodeStates(end(paid)), { agent: "paid", bridge: "paid", gateway: "paid", seller: "paid", facilitator: "settled" });
-  assert.deepEqual(nodeStates(end(refused)), { agent: "refused", bridge: "refused", gateway: "active", seller: "idle", facilitator: "idle" });
+test("node states follow the frame: who got paid, who was blocked", () => {
+  assert.deepEqual(nodeStates(START_FRAME), { agent: "idle", cascet: "active", tool: "idle" });
+  assert.deepEqual(nodeStates(end(paid)), { agent: "paid", cascet: "paid", tool: "paid" });
+  assert.deepEqual(nodeStates(end(refused)), { agent: "refused", cascet: "refused", tool: "active" });
   const asking = frameAt(paid, phaseEndIndex(paid, "ask"));
   assert.equal(nodeStates(asking).agent, "active");
-  assert.equal(nodeStates(asking).gateway, "active");
+  assert.equal(nodeStates(asking).tool, "active");
 });
 
 test("the scenarios alternate", () => {
   assert.equal(otherScenario("paid"), "refused");
   assert.equal(otherScenario("refused"), "paid");
-  assert.equal(typingMs(0), 0);
-  assert.ok(typingMs(62) >= 990 && typingMs(62) <= 1010);
 });
