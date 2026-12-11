@@ -1,6 +1,6 @@
 /**
  * The logic of the /sell "Set it up yourself (testnet)" form
- * (components/build-wizard.tsx), kept pure so lib/sell-setup.test.ts can
+ * (components/pages/sell/build-wizard.tsx), kept pure so lib/sell-setup.test.ts can
  * check it:
  *
  * - the token each settlement setup fills in, labelled as lib/gateways.ts
