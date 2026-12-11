@@ -113,7 +113,7 @@ runs and whom it trusts. To use CasCet, start with the [buyer guide](buyers.md) 
 
 ## How CasCet relates to x402's own spend controls
 
-Checked in December 2026, against `@x402/core` and `@x402/casper` 2.29. CasCet builds on
+Checked in December 2026, against `@x402/core` and `@x402/casper` 2.33. CasCet builds on
 these packages. Their client already has spend controls: a cap per payment, and a list of
 allowed tokens. By default it allows only the network's default token, capped at $1.
 
@@ -171,7 +171,7 @@ which works with what it already bought. How to run it:
 Every folder and what it holds is listed once, in
 [CONTRIBUTING.md](../CONTRIBUTING.md#repository-layout).
 
-Built with TypeScript on Node.js (pnpm workspaces), `@x402/core` and `@x402/casper` 2.29,
+Built with TypeScript on Node.js (pnpm workspaces), `@x402/core` and `@x402/casper` 2.33,
 the MCP TypeScript SDK, Next.js 15 for the website, Python for the second client, and Rust
 with Odra 2.9.1 for the contracts.
 

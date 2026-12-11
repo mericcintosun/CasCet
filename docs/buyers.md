@@ -278,7 +278,7 @@ error, and MCP hosts differ in where they show that output.
 
 A CasCet gateway also serves each paid tool at `POST /tools/<tool name>`, with the tool's
 arguments as a JSON body, for plain x402 HTTP clients. The standard TypeScript client
-(`@x402/core` and `@x402/casper`, version 2.29) pays only in a network's default token
+(`@x402/core` and `@x402/casper`, version 2.33) pays only in a network's default token
 unless you opt in to others, so by default it skips a gateway that offers Wrapped CSPR.
 Opt in like this, with a cap in raw units:
 
@@ -295,5 +295,5 @@ client.setSpendControls({
 ```
 
 The four limits above live in `cascet connect`. With your own client, its spend controls are
-your only limits: in version 2.29 they cap each payment and list the tokens, but they do not
+your only limits: in version 2.33 they cap each payment and list the tokens, but they do not
 limit sellers or a session total, and they do not pin tool definitions.
