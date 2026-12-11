@@ -119,6 +119,12 @@ block at the top of the Caddyfile, then `caddy validate --config /etc/caddy/Cadd
 `systemctl reload caddy`. It routes `/v1/*` and `/g/*` only, with a 1 MB body limit, a 30 s limit for reading
 a request body and a 200 s limit for the service's answer.
 
+Rate limits count per client address (and per account or agent key after sign-in). The service trusts only the
+loopback hop, Caddy, and takes the client address Caddy passes in `X-Forwarded-For`; Caddy replaces any value a
+client sends there. Keep Caddy the first hop: behind a CDN or another proxy in front of Caddy, every visitor would
+arrive from that proxy's few addresses and share their limits. Such a setup needs Caddy's `trusted_proxies` and
+a matching `TRUST_PROXY` in `packages/cloud/src/server.ts` first.
+
 **Do not route `/pay/*` until prices are set** and you have turned on `billing.salesOpen`. The snippet keeps
 it commented out.
 

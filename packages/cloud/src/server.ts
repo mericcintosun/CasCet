@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import type { EnvSource } from "@cascet/core";
 import express, { type NextFunction, type Request, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import { accountHashOf, createAuth } from "./auth.js";
 import { module as billingModule } from "./billing/index.js";
 import { featureFlags, type CloudConfig } from "./config.js";
@@ -10,11 +11,20 @@ import { cloudLog, CloudHttpError, logSafe, sendError, type CloudContext, type C
 import { openDb } from "./db.js";
 import { module as hostedModule } from "./hosted/index.js";
 import { createLedger } from "./ledger.js";
-import { byIp, rateLimit } from "./rate-limit.js";
+import { byIp, limitOptions } from "./rate-limit.js";
 import { module as supportModule } from "./support/index.js";
 import { module as teamsModule } from "./teams/index.js";
 
 export const CLOUD_VERSION = "0.0.0";
+
+/**
+ * Express "trust proxy": the service listens on loopback behind Caddy on the
+ * same host, and only that hop is trusted. req.ip, the key of the IP rate limits,
+ * is then the address Caddy saw. Caddy replaces any X-Forwarded-For a client
+ * sends; were the header ever a chain, Express takes its right-most address that
+ * is not loopback, so addresses a client adds in front change nothing.
+ */
+export const TRUST_PROXY = "loopback";
 
 export interface StartCloudOptions {
   /** Clock (tests). */
@@ -61,7 +71,7 @@ export async function startCloud(config: CloudConfig, env: EnvSource, opts: Star
 
   const app = express();
   app.disable("x-powered-by");
-  app.set("trust proxy", "loopback");
+  app.set("trust proxy", TRUST_PROXY);
   const json = express.json({
     limit: "64kb",
     verify: (req, _res, buf) => {
@@ -75,7 +85,7 @@ export async function startCloud(config: CloudConfig, env: EnvSource, opts: Star
     res.json({ ok: true, version: CLOUD_VERSION, network: config.network, tenants: Number(row.n) });
   });
 
-  const authLimit = rateLimit({ perMinute: opts.authPerMinute ?? 20, key: byIp });
+  const authLimit = rateLimit(limitOptions({ perMinute: opts.authPerMinute ?? 20, key: byIp }));
   app.post("/v1/auth/challenge", authLimit, (req, res) => {
     res.json(auth.challenge((req.body as { publicKey?: unknown } | undefined)?.publicKey as string, byIp(req)));
   });

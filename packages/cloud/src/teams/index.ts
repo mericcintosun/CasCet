@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import { canonicalJson, grantText, policySha256, sha256Hex, teamPolicyText, verifyCasperText, type GrantV1, type TeamPolicyV1 } from "@cascet/client";
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { normalizePublicKey } from "../auth.js";
 import { CloudHttpError, sendError, type CloudContext, type CloudModule } from "../context.js";
-import { byAccount, byAgent, byIp, rateLimit } from "../rate-limit.js";
+import { byAccount, byAgent, byIp, limitOptions } from "../rate-limit.js";
 import { ACCOUNT_HASH_RE, AMOUNT_RE, ASSET_RE, checkTeamPolicy, MAX_POLICY_DAYS, NETWORK_RE } from "./policy-check.js";
 
 /**
@@ -215,7 +216,7 @@ export function createTeamsRouter(ctx: CloudContext): Router {
   const nowIso = () => ctx.now().toISOString();
   const r = Router();
 
-  r.use(["/v1/teams", "/v1/agents"], rateLimit({ perMinute: 120, key: byIp }), (_req: Request, res: Response, next: NextFunction) => {
+  r.use(["/v1/teams", "/v1/agents"], rateLimit(limitOptions({ perMinute: 120, key: byIp })), (_req: Request, res: Response, next: NextFunction) => {
     if (!config.teams.enabled) return sendError(res, 404, "teams_disabled", "the team panel is not enabled on this server");
     next();
   });
@@ -297,10 +298,10 @@ export function createTeamsRouter(ctx: CloudContext): Router {
     (req, res, next) =>
       first(req, res, err => (err ? next(err) : second(req, res, next)));
   const sessionAuth = ctx.auth.requireSession();
-  const accountLimit = rateLimit({ perMinute: 60, key: byAccount });
+  const accountLimit = rateLimit(limitOptions({ perMinute: 60, key: byAccount }));
   /** Session, then a per-account limit (an attacker rotating IPs still has one account). */
   const session = chain(sessionAuth, accountLimit);
-  const agentLimit = rateLimit({ perMinute: 60, key: byAgent });
+  const agentLimit = rateLimit(limitOptions({ perMinute: 60, key: byAgent }));
   const agentAuth = chain(ctx.auth.requireAgent(), agentLimit);
   const joinAuth = chain(ctx.auth.requireAgent({ enrolled: false }), agentLimit);
 

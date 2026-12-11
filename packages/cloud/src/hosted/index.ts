@@ -5,13 +5,14 @@ import { createUpstreamTransport, listAllTools } from "@cascet/gateway";
 import { payToClaimText, verifyCasperText } from "@cascet/client";
 import { OFFICIAL_WCSPR_PACKAGES, resolveEnvTemplate } from "@cascet/core";
 import { Router, type Request, type RequestHandler, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import { accountHashOf, normalizePublicKey } from "../auth.js";
 import { TESTNET } from "../config.js";
 import { CloudHttpError, logSafe, type CloudContext, type CloudModule } from "../context.js";
 import { loadKek } from "../kek.js";
 import { nanoToUsd } from "../money.js";
 import { createProxyHandler } from "../proxy.js";
-import { byAccount, byIp, rateLimit } from "../rate-limit.js";
+import { byAccount, byIp, limitOptions } from "../rate-limit.js";
 import { compileTenantConfig, specOf, type GatewayRow } from "./compile.js";
 import { feePerCallNano } from "./meter.js";
 import { assertHostedAvailable, checkHeaders, checkName, checkPayTo, checkSlug, checkTools, checkUpstreamUrl } from "./policy.js";
@@ -149,9 +150,9 @@ function routes(ctx: CloudContext): Router {
     next();
   };
   const session = ctx.auth.requireSession();
-  const apiLimit = rateLimit({ perMinute: 120, key: byIp });
-  const accountLimit = rateLimit({ perMinute: 60, key: byAccount });
-  const probeLimit = rateLimit({ perMinute: PROBES_PER_MINUTE, key: byAccount });
+  const apiLimit = rateLimit(limitOptions({ perMinute: 120, key: byIp }));
+  const accountLimit = rateLimit(limitOptions({ perMinute: 60, key: byAccount }));
+  const probeLimit = rateLimit(limitOptions({ perMinute: PROBES_PER_MINUTE, key: byAccount }));
   /** Changing or reaching out needs a live hosted plan (pilot included); reading and removing do not. */
   const entitled: RequestHandler = (req, _res, next) => {
     const state = ctx.ledger.entitlementState(req.cloud!.accountId, "hosted_gateway", ctx.now()).state;
@@ -490,7 +491,7 @@ function routes(ctx: CloudContext): Router {
       return port === undefined ? undefined : { port, path: m[2]! + (m[3] ?? "") };
     },
   });
-  const proxyLimit = rateLimit({ perMinute: 300, key: byIp });
+  const proxyLimit = rateLimit(limitOptions({ perMinute: 300, key: byIp }));
   router.all(/^\/g\/.*/, available, proxyLimit, (req, res) => {
     // A CasCet session or cookie never reaches the seller's gateway (or its logs).
     delete req.headers.authorization;

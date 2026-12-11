@@ -119,19 +119,26 @@ describe("sign-in", () => {
 });
 
 describe("rate limit", () => {
-  it("limits sign-in requests per IP", async () => {
+  it("limits sign-in requests per client IP (the address the local proxy names); other clients keep their own bucket", async () => {
     const limited = await tempCloud({}, { authPerMinute: 2 });
     try {
       const key = throwawayKey();
-      const ask = () =>
-        fetch(`${limited.url}/v1/auth/challenge`, {
+      const send = (path: string, forwardedFor: string, body: unknown) =>
+        fetch(`${limited.url}${path}`, {
           method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ publicKey: key.publicKey }),
+          headers: { "content-type": "application/json", "x-forwarded-for": forwardedFor },
+          body: JSON.stringify(body),
         });
-      assert.equal((await ask()).status, 200);
-      assert.equal((await ask()).status, 200);
-      assert.equal((await ask()).status, 429);
+      const ask = (forwardedFor: string) => send("/v1/auth/challenge", forwardedFor, { publicKey: key.publicKey });
+      assert.equal((await ask("203.0.113.60")).status, 200);
+      assert.equal((await ask("203.0.113.60")).status, 200);
+      const refused = await ask("203.0.113.60");
+      assert.equal(refused.status, 429);
+      assert.equal(((await refused.json()) as { error: { code: string } }).error.code, "rate_limited");
+      assert.ok(Number(refused.headers.get("retry-after")) >= 1);
+      // verify counts in the same bucket; an address written in front of the proxy's entry changes nothing.
+      assert.equal((await send("/v1/auth/verify", "198.51.100.3, 203.0.113.60", {})).status, 429);
+      assert.equal((await ask("203.0.113.61")).status, 200);
     } finally {
       await limited.close();
     }

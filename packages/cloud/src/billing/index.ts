@@ -1,11 +1,12 @@
 import { existsSync } from "node:fs";
 import { Router, type NextFunction, type Request, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import { ReceiptStore, type RunningGateway } from "@cascet/gateway";
 import { CATALOG, isSku, SKUS, tokenAmountRaw, type Product } from "../catalog.js";
 import { logSafe, sendError, type CloudContext, type CloudModule } from "../context.js";
 import { nanoToUsd } from "../money.js";
 import { createProxyHandler } from "../proxy.js";
-import { byIp, rateLimit } from "../rate-limit.js";
+import { byIp, limitOptions } from "../rate-limit.js";
 import {
   BILLING_BASE_PATH,
   billingAssetIds,
@@ -143,7 +144,7 @@ export function createBillingModule(opts: BillingGatewayOptions = {}): CloudModu
   return {
     routes(ctx) {
       const router = Router();
-      const apiLimit = rateLimit({ perMinute: 120, key: byIp });
+      const apiLimit = rateLimit(limitOptions({ perMinute: 120, key: byIp }));
       router.get("/v1/plans", apiLimit, ctx.auth.requireSession(), (req, res) => {
         res.json(plansView(ctx, { admin: ctx.config.adminPublicKeys.includes(req.cloud!.publicKey) }));
       });
@@ -166,7 +167,7 @@ export function createBillingModule(opts: BillingGatewayOptions = {}): CloudModu
       const session = ctx.auth.requireSession();
       router.use(
         BILLING_BASE_PATH,
-        rateLimit({ perMinute: 300, key: byIp }),
+        rateLimit(limitOptions({ perMinute: 300, key: byIp })),
         (req: Request, res: Response, next: NextFunction) => (ctx.config.billing.requireSession ? session(req, res, next) : next()),
         (req: Request, res: Response) => {
           if (!gateways.has(ctx)) {
