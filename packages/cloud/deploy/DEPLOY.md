@@ -63,13 +63,26 @@ Fill in every `<PLACEHOLDER>`:
 - `publicOrigin`: `https://<PUBLIC_HOSTNAME>` (the hostname Caddy serves).
 - `adminPublicKeys`: your admin public key (`cascet cloud whoami --key=<pem>` on your laptop prints it).
 - `revenue.payTo`: `00` + the account hash of CasCet's testnet revenue account. Only the hash goes here.
-- `assets.wcspr`: the WCSPR per USD rate and the time you set it (`rateSetAt`); refresh it within
-  `rateMaxAgeHours`, or plan purchases stop.
-- `hosted.ownHostnames` / `hosted.blockedIps`: this server's hostname and public IP.
+- `assets.wcspr`: the WCSPR per USD rate and the time you set it (`rateSetAt`). `rateMaxAgeHours` defaults
+  to 24: while sales are open or hosted gateways run, **refresh the rate at least once a day** (edit
+  `tokensPerUsd` and `rateSetAt`, then `systemctl restart cascet-cloud`). With a stale rate, plan purchases
+  and paid calls on hosted gateways stop (503, nothing charged) instead of using an old price.
+- `hosted.ownHostnames`: this server's hostname.
+- `hosted.blockedIps`: **both** of this server's public addresses, `<VPS_PUBLIC_IPV4>` and `<VPS_PUBLIC_IPV6>`
+  (`ip -4 addr` / `ip -6 addr show scope global`). This list, not the hostname check, is what stops an
+  upstream name that resolves to this server. CIDR ranges are accepted. The service refuses to start with
+  hosted gateways on and no IPv4 entry, or with a public IPv6 address on the machine and no IPv6 entry.
+- `hosted.tenantHost`: keep `127.0.0.2` (the in-process billing and tenant gateways listen there; the egress
+  rules allow only it). Check with `ss -ltn` that nothing else listens on 127.0.0.2.
+- `hosted.dnsServers`: keep `["127.0.0.53"]` (systemd-resolved; lookups do not use the libuv thread pool).
 
 Keep `billing.salesOpen: false`, `hosted.enabled: false`, `teams.enabled: false` and `usageFee.enabled: false`
 until you decide otherwise. A facilitator API key, if one is needed, goes in the config only as `"${NAME}"`,
 with the value in `/etc/cascet-cloud/cloud.env` (root:root, 0600).
+
+Hosted-gateway secrets are encrypted per gateway. Deleting a gateway destroys its key in the live database,
+but sealed backups made before the delete still hold the encrypted secret until those backups expire (at
+most 8 weeks with the timer's retention). Tell sellers to rotate a secret if that matters to them.
 
 ## 5. Facilitator allowlist for hosted gateways
 
@@ -101,8 +114,10 @@ systemctl start cascet-cloud-backup.service && journalctl -u cascet-cloud-backup
 
 ## 7. Caddy
 
-Paste `Caddyfile.snippet` inside the existing site block, then `caddy validate --config /etc/caddy/Caddyfile`
-and `systemctl reload caddy`. It routes `/v1/*` and `/g/*` only, with a 1 MB body limit.
+Paste `Caddyfile.snippet` inside the existing site block, and its `servers` timeouts into the global options
+block at the top of the Caddyfile, then `caddy validate --config /etc/caddy/Caddyfile` and
+`systemctl reload caddy`. It routes `/v1/*` and `/g/*` only, with a 1 MB body limit, a 30 s limit for reading
+a request body and a 200 s limit for the service's answer.
 
 **Do not route `/pay/*` until prices are set** and you have turned on `billing.salesOpen`. The snippet keeps
 it commented out.
@@ -125,7 +140,10 @@ node packages/cloud/dist/bin.js backup --restore-check --in=<copied folder> --id
 ```
 
 It decrypts into a temporary empty folder, checks every sha256, the database integrity and the ledger chain,
-and prints `restore check ok`.
+and prints `restore check ok`. Keep the previous drill's `manifest.json` and pass it with
+`--previous=<that manifest.json>`: the check then also refuses a ledger that no longer contains the older
+backup's last entry unchanged (a rewritten chain). The ledger hash chain has no key, so this older copy of
+its head, kept off the VPS, is what makes a rewrite visible.
 
 ## Updating
 

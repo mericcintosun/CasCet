@@ -38,11 +38,52 @@ cascet cloud support intake <orderId> --file=intake.json      # contact, https l
 cascet cloud admin orders | order <id> --status=in_progress --hours-used=2 --note=...
 cascet cloud admin grant <publicKey|accountId> <hosted_gateway|team|support> --until=<ISO> --reason=... [--source=pilot|admin]
 cascet cloud admin refund <paymentId> --tx=<refund transfer hash> --note=...
-cascet cloud admin accounts | payments | ledger-verify
+cascet cloud admin accounts | payments | unrecorded | ledger-verify
 ```
 
 Admin commands need a key listed in `adminPublicKeys` and a session younger than 10 minutes; the CLI signs in
 again for each admin command. Every admin write is recorded in `audit_log`.
+
+## Buy a plan (customers)
+
+Sales stay closed during the design-partner pilot (January to March 2027): pilot partners get access through
+pilot grants and pay nothing. Once the owner opens sales, a customer buys like this:
+
+```sh
+cascet cloud login --url=<CasCet Cloud URL> --key=<your pem>
+cascet cloud plans                                   # what each plan gives, its USD price and the WCSPR amount
+cascet cloud buy hosted_gateway_month --payto=<CasCet revenue account>
+cascet cloud status                                  # your plans, credit, orders and payments
+```
+
+- **Pin the revenue account.** `--payto` (or `CASCET_CLOUD_PAYTO`) must be CasCet's revenue account as
+  CasCet publishes it in its docs and on its site, never a value copied from `cascet cloud plans` or any other
+  server output: the CLI pays only the account you pinned. The account is published before sales open; until
+  then there is nothing to buy.
+- **The paying key decides the account.** A purchase is credited to the CasCet account of the key that signs
+  the payment. Pay with the same key you log in with. A company treasury key that pays buys for the treasury
+  key's own account, not for a team admin's.
+- **Check the amount.** `buy` shows the token amount, the USD price and the rate (WCSPR per USD and when it was
+  set), and refuses when the 402 amount differs from the plans list. `--yes` needs `--max=<raw amount>`.
+- **Lapse.** When a monthly plan ends there are 7 days of grace (everything keeps working), then a pause (hosted
+  gateways answer 503 to paid calls, nothing is charged to buyers) until day 30, then suspension.
+- **Refunds are manual.** The owner sends the refund transfer from the revenue wallet and records it; a refunded
+  monthly plan ends at that moment, and plans bought after it move up.
+- **Hosted gateways** need a live hosted plan (a pilot grant counts) before one can be created, changed,
+  probed or activated, and CasCet approves each one. The gateway pays your own account; another account needs
+  a claim signed with that account's key (`cascet cloud gateway create --payto=<account> --payto-key=<its pem>`).
+
+## Team mode for buyers (`cascet connect`)
+
+A team policy is signed by a team admin key you pin in `CASCET_TEAM_KEYS`. Two extra settings:
+
+- `CASCET_TEAM_MIN_VERSION=<n>`: refuse policies older than version n, even on a fresh install with an
+  empty cache (otherwise a compromised panel could serve an older, looser policy that has not expired yet).
+- `CASCET_TEAM_STRICT=1`: only the pinned keys may sign a policy; admins listed in an earlier policy may not.
+
+The admin CLI gives a policy 7 days of validity unless the file sets `expiresAt` (at most 30 days). The team's
+freeze and revoke status is not signed: a compromised panel can lift a freeze or a revocation, but it can
+never loosen the signed limits, and the local `CASCET_*` limits always apply.
 
 ## Service commands
 
@@ -51,7 +92,7 @@ cascet-cloud serve [--config=path]                 run the service (default $CAS
 cascet-cloud kek-init <path>                       new KEK file for hosted-gateway secrets
 cascet-cloud ledger-verify [--config=path]         recompute the ledger hash chain
 cascet-cloud backup --out=<empty dir> (--data-dir=<dir> | --config=<path>) [--recipient=<x25519 hex>]
-cascet-cloud backup --restore-check --in=<dir> [--identity=<file>] [--out=<empty dir>]
+cascet-cloud backup --restore-check --in=<dir> [--identity=<file>] [--out=<empty dir>] [--previous=<older manifest>]
 cascet-cloud backup --keygen --identity=<new file> (owner's laptop; prints the recipient public key)
 ```
 
@@ -95,5 +136,8 @@ Deploying is done by the owner.
 - Refunds are manual: the owner sends the transfer from the revenue wallet off the VPS, then records it.
 - Intake refuses anything that looks like a key, token, password or seed phrase. That includes public keys
   and account hashes, because a private key looks the same.
-- The ledger is hash-chained and append-only inside the database; it is not anchored on chain.
+- The ledger is hash-chained and append-only inside the database; it is not anchored on chain, and the chain
+  has no key: someone who can write the database could rewrite it. Keeping an older backup manifest off the
+  VPS and passing it to `restore-check --previous` makes such a rewrite visible.
+- Hosted-gateway secrets deleted with a gateway stay inside sealed backups made earlier, until those expire.
 - No independent security review has been done yet.

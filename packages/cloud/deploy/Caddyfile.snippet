@@ -2,12 +2,29 @@
 # reverse_proxy of the public gateway. The public gateway keeps /mcp, /tools/*, /pricing, /health and
 # /.well-known/*; CasCet Cloud only gets the paths below.
 
+# Also add, in the GLOBAL options block at the top of the Caddyfile (it applies to every site; the values
+# are generous for normal browsers and API clients, and stop clients that send a body very slowly):
+#
+# {
+# 	servers {
+# 		timeouts {
+# 			read_body 30s
+# 			read_header 15s
+# 		}
+# 	}
+# }
+
 @cascet_cloud path /v1/* /g/*
 handle @cascet_cloud {
 	request_body {
 		max_size 1MB
 	}
-	reverse_proxy 127.0.0.1:4600
+	reverse_proxy 127.0.0.1:4600 {
+		transport http {
+			# A paid call (verify, settle first, tool) answers within 200 s.
+			response_header_timeout 200s
+		}
+	}
 }
 
 # /pay/* (buying plans) stays UNROUTED until the owner sets prices and opens sales
@@ -18,5 +35,9 @@ handle @cascet_cloud {
 # 	request_body {
 # 		max_size 1MB
 # 	}
-# 	reverse_proxy 127.0.0.1:4600
+# 	reverse_proxy 127.0.0.1:4600 {
+# 		transport http {
+# 			response_header_timeout 200s
+# 		}
+# 	}
 # }
