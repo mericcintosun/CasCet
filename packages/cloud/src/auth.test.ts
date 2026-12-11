@@ -109,6 +109,13 @@ describe("sign-in", () => {
     for (let i = 0; i < 5; i++) assert.equal((await post("/v1/auth/challenge", { publicKey: key.publicKey })).status, 200);
     assert.equal((await post("/v1/auth/challenge", { publicKey: key.publicKey })).status, 429);
   });
+
+  it("caps open challenges per key AND client IP, so a stranger cannot lock the owner out", () => {
+    const key = throwawayKey();
+    for (let i = 0; i < 5; i++) cloud.ctx.auth.challenge(key.publicKey, "198.51.100.7");
+    assert.throws(() => cloud.ctx.auth.challenge(key.publicKey, "198.51.100.7"), /too many open sign-in challenges/);
+    assert.ok(cloud.ctx.auth.challenge(key.publicKey, "203.0.113.9").nonce);
+  });
 });
 
 describe("rate limit", () => {
@@ -151,8 +158,29 @@ describe("admin", () => {
 
 describe("agent requests", () => {
   const agent = throwawayKey("ed25519");
-  const sign = (method: string, path: string, body?: string, at = now()) =>
-    signAgentRequest({ pem: agent.pem, algorithm: "ed25519", origin: cloud.config.publicOrigin, team: "team_1", method, path, body, now: at });
+  const sign = (method: string, path: string, body?: string, at = now(), key = agent) =>
+    signAgentRequest({ pem: key.pem, algorithm: "ed25519", origin: cloud.config.publicOrigin, team: "team_1", method, path, body, now: at });
+  before(() => {
+    cloud.ctx.db.sql
+      .prepare("INSERT INTO team_agents(team_id, public_key, account_hash, state, joined_at) VALUES ('team_1', ?, ?, 'active', ?)")
+      .run(agent.publicKey, agent.accountHash, now().toISOString());
+  });
+
+  it("refuses an unenrolled key before checking its signature, and stores no nonce for it", async () => {
+    const stranger = throwawayKey("ed25519");
+    const before = (cloud.ctx.db.sql.prepare("SELECT COUNT(*) AS n FROM agent_nonces").get() as { n: number }).n;
+    const res = await post("/v1/agents/echo", "{}", sign("POST", "/v1/agents/echo", "{}", now(), stranger));
+    assert.equal(res.status, 403);
+    assert.equal(res.body.error.code, "not_enrolled");
+    assert.equal((cloud.ctx.db.sql.prepare("SELECT COUNT(*) AS n FROM agent_nonces").get() as { n: number }).n, before);
+  });
+
+  it("keeps used nonces in the database (a restart does not reopen the replay window)", async () => {
+    const headers = sign("POST", "/v1/agents/echo", "{}");
+    assert.equal((await post("/v1/agents/echo", "{}", headers)).status, 200);
+    const nonce = headers[AGENT_HEADERS.nonce]!;
+    assert.ok(cloud.ctx.db.sql.prepare("SELECT 1 FROM agent_nonces WHERE nonce = ?").get(nonce));
+  });
 
   it("accepts a signed POST and GET", async () => {
     const body = JSON.stringify({ hello: "world" });
@@ -184,7 +212,8 @@ describe("agent requests", () => {
   it("refuses another path or a swapped agent header", async () => {
     const body = "{}";
     assert.equal((await post("/v1/agents/echo", body, sign("POST", "/v1/agents/other", body))).status, 401);
+    // A swapped key is not enrolled: refused before any signature check.
     const headers = { ...sign("POST", "/v1/agents/echo", body), [AGENT_HEADERS.agent]: throwawayKey().publicKey };
-    assert.equal((await post("/v1/agents/echo", body, headers)).status, 401);
+    assert.equal((await post("/v1/agents/echo", body, headers)).status, 403);
   });
 });

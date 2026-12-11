@@ -77,7 +77,7 @@ export async function startCloud(config: CloudConfig, env: EnvSource, opts: Star
 
   const authLimit = rateLimit({ perMinute: opts.authPerMinute ?? 20, key: byIp });
   app.post("/v1/auth/challenge", authLimit, (req, res) => {
-    res.json(auth.challenge((req.body as { publicKey?: unknown } | undefined)?.publicKey as string));
+    res.json(auth.challenge((req.body as { publicKey?: unknown } | undefined)?.publicKey as string, byIp(req)));
   });
   app.post("/v1/auth/verify", authLimit, (req, res) => {
     const body = (req.body ?? {}) as { publicKey?: unknown; nonce?: unknown; signature?: unknown };
@@ -128,6 +128,7 @@ export async function startCloud(config: CloudConfig, env: EnvSource, opts: Star
     for (const handle of started.splice(0).reverse()) {
       await handle.close().catch(err => cloudLog.error(`module close failed: ${logSafe(err)}`));
     }
+    auth.close();
     db.close();
   };
 
@@ -135,6 +136,10 @@ export async function startCloud(config: CloudConfig, env: EnvSource, opts: Star
     for (const mod of modules) if (mod.start) started.push(await mod.start(ctx));
     server = await new Promise<Server>((resolve, reject) => {
       const s = createServer(app);
+      // Slow clients cannot hold connections open: the whole request must arrive in 30 s.
+      s.requestTimeout = 30_000;
+      s.headersTimeout = 15_000;
+      s.maxConnections = 2000;
       s.once("error", reject);
       s.listen(config.listen.port, config.listen.host, () => {
         s.off("error", reject);

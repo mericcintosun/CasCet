@@ -1,5 +1,6 @@
 import http from "node:http";
 import type { Request, Response } from "express";
+import { byIp } from "./rate-limit.js";
 
 /**
  * Reverse proxy to an in-process gateway on 127.0.0.1 (billing at /pay, tenants
@@ -44,7 +45,16 @@ export interface ProxyOptions {
   resolve: (req: Request) => ProxyTarget | undefined;
   maxBodyBytes: number;
   timeoutMs: number;
+  /** Requests in flight per client IP (default 20). */
+  maxInFlightPerIp?: number;
+  /** Requests in flight per target port, i.e. per tenant (default 50). */
+  maxInFlightPerTarget?: number;
+  /** Where the target listens (default 127.0.0.1). */
+  host?: string;
 }
+
+export const MAX_IN_FLIGHT_PER_IP = 20;
+export const MAX_IN_FLIGHT_PER_TARGET = 50;
 
 function jsonError(res: Response, status: number, code: string, message: string): void {
   if (res.headersSent) {
@@ -55,9 +65,32 @@ function jsonError(res: Response, status: number, code: string, message: string)
 }
 
 export function createProxyHandler(opts: ProxyOptions): (req: Request, res: Response) => void {
+  const perIp = new Map<string, number>();
+  const perTarget = new Map<number, number>();
+  const maxIp = opts.maxInFlightPerIp ?? MAX_IN_FLIGHT_PER_IP;
+  const maxTarget = opts.maxInFlightPerTarget ?? MAX_IN_FLIGHT_PER_TARGET;
+  const bump = <K>(map: Map<K, number>, key: K, by: number) => {
+    const n = (map.get(key) ?? 0) + by;
+    if (n <= 0) map.delete(key);
+    else map.set(key, n);
+  };
   return (req, res) => {
     const target = opts.resolve(req);
     if (!target) return jsonError(res, 404, "not_found", "not found");
+    const ip = byIp(req);
+    if ((perIp.get(ip) ?? 0) >= maxIp || (perTarget.get(target.port) ?? 0) >= maxTarget) {
+      res.set("retry-after", "5");
+      return jsonError(res, 429, "busy", "too many requests in flight; try again shortly");
+    }
+    bump(perIp, ip, 1);
+    bump(perTarget, target.port, 1);
+    let released = false;
+    res.on("close", () => {
+      if (released) return;
+      released = true;
+      bump(perIp, ip, -1);
+      bump(perTarget, target.port, -1);
+    });
     const declared = Number(req.get("content-length") ?? "0");
     if (Number.isFinite(declared) && declared > opts.maxBodyBytes) return jsonError(res, 413, "too_large", "request body too large");
 
@@ -71,7 +104,7 @@ export function createProxyHandler(opts: ProxyOptions): (req: Request, res: Resp
     let finished = false;
     /** The proxy answered itself (413, 504): ignore what the aborted upstream request does next. */
     let answered = false;
-    const upstream = http.request({ host: "127.0.0.1", port: target.port, method: req.method, path: target.path, headers }, upstreamRes => {
+    const upstream = http.request({ host: opts.host ?? "127.0.0.1", port: target.port, method: req.method, path: target.path, headers }, upstreamRes => {
       if (answered) {
         upstreamRes.resume();
         return;

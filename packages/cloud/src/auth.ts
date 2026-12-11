@@ -16,7 +16,13 @@ import type { Ledger } from "./ledger.js";
 export const CHALLENGE_TTL_MS = 5 * 60_000;
 export const SESSION_TTL_MS = 60 * 60_000;
 export const ADMIN_SESSION_MAX_AGE_MS = 10 * 60_000;
+/** Open challenges per (public key, client IP): a stranger cannot use up the owner's quota. */
 export const MAX_OPEN_CHALLENGES = 5;
+/** Open challenges in all: above this, sign-in answers 503 until old ones expire. */
+export const MAX_OPEN_CHALLENGES_TOTAL = 10_000;
+/** Agent nonces kept for replay checks; above this, agent requests answer 503. */
+export const MAX_AGENT_NONCES = 50_000;
+export const AGENT_NONCE_SWEEP_MS = 30_000;
 export const AGENT_SKEW_MS = 120_000;
 export const AGENT_NONCE_TTL_MS = 10 * 60_000;
 
@@ -32,13 +38,17 @@ export interface Challenge {
 }
 
 export interface Auth {
-  challenge(publicKey: string): Challenge;
+  /** `ip` is the client address (the per-key cap counts per key and IP). */
+  challenge(publicKey: string, ip?: string): Challenge;
   verify(i: { publicKey: string; nonce: string; signature: string }): { token: string; expiresAt: string; accountId: string };
   session(token: string): SessionInfo | undefined;
   logout(token: string): void;
   requireSession(): RequestHandler;
   requireAdmin(): RequestHandler;
-  requireAgent(): RequestHandler;
+  /** Agent-signed requests; `enrolled: false` only for joining (the invite is the check there). */
+  requireAgent(opts?: { enrolled?: boolean }): RequestHandler;
+  /** Stop the nonce sweep. */
+  close(): void;
 }
 
 export interface AuthDeps {
@@ -76,7 +86,19 @@ function bearerOf(req: Request): string | undefined {
 export function createAuth(deps: AuthDeps): Auth {
   const { db, ledger, config } = deps;
   const sql = db.sql;
-  const agentNonces = new Map<string, number>();
+  // Agent nonces live in SQLite, so a restart does not reopen the replay window.
+  const sweepNonces = () => {
+    try {
+      sql.prepare("DELETE FROM agent_nonces WHERE expires_at <= ?").run(deps.now().getTime());
+      nonceCount = Number((sql.prepare("SELECT COUNT(*) AS n FROM agent_nonces").get() as { n: number }).n);
+    } catch {
+      // the database is closed (shutting down)
+    }
+  };
+  let nonceCount = 0;
+  sweepNonces();
+  const sweepTimer = setInterval(sweepNonces, AGENT_NONCE_SWEEP_MS);
+  sweepTimer.unref();
 
   function session(token: string): SessionInfo | undefined {
     const row = sql
@@ -98,19 +120,24 @@ export function createAuth(deps: AuthDeps): Auth {
   }
 
   const auth: Auth = {
-    challenge(publicKeyInput) {
+    challenge(publicKeyInput, ipInput) {
       const publicKey = normalizePublicKey(publicKeyInput);
+      const ip = (ipInput ?? "unknown").slice(0, 64);
       const now = deps.now();
       const nowIso = now.toISOString();
       return db.tx(() => {
         sql.prepare("DELETE FROM auth_challenges WHERE expires_at <= ?").run(new Date(now.getTime() - CHALLENGE_TTL_MS).toISOString());
+        const total = sql.prepare("SELECT COUNT(*) AS n FROM auth_challenges WHERE used_at IS NULL AND expires_at > ?").get(nowIso) as { n: number };
+        if (Number(total.n) >= MAX_OPEN_CHALLENGES_TOTAL) throw new CloudHttpError(503, "busy", "too many open sign-in challenges right now; try again in a few minutes");
         const open = sql
-          .prepare("SELECT COUNT(*) AS n FROM auth_challenges WHERE public_key = ? AND used_at IS NULL AND expires_at > ?")
-          .get(publicKey, nowIso) as { n: number };
+          .prepare("SELECT COUNT(*) AS n FROM auth_challenges WHERE public_key = ? AND ip = ? AND used_at IS NULL AND expires_at > ?")
+          .get(publicKey, ip, nowIso) as { n: number };
         if (Number(open.n) >= MAX_OPEN_CHALLENGES) throw new CloudHttpError(429, "too_many_challenges", "too many open sign-in challenges for this key; wait 5 minutes");
         const nonce = randomBytes(16).toString("hex");
         const expires = new Date(now.getTime() + CHALLENGE_TTL_MS).toISOString();
-        sql.prepare("INSERT INTO auth_challenges(nonce, public_key, issued_at, expires_at) VALUES (?,?,?,?)").run(nonce, publicKey, nowIso, expires);
+        sql
+          .prepare("INSERT INTO auth_challenges(nonce, public_key, issued_at, expires_at, ip) VALUES (?,?,?,?,?)")
+          .run(nonce, publicKey, nowIso, expires, ip);
         return { nonce, issued: nowIso, expires, origin: config.publicOrigin, network: config.network };
       });
     },
@@ -180,7 +207,12 @@ export function createAuth(deps: AuthDeps): Auth {
       };
     },
 
-    requireAgent() {
+    close() {
+      clearInterval(sweepTimer);
+    },
+
+    requireAgent(agentOpts = {}) {
+      const mustBeEnrolled = agentOpts.enrolled ?? true;
       return (req: Request, res: Response, next: NextFunction) => {
         const refuse = (message: string) => sendError(res, 401, "agent_unauthorized", message);
         const agentHeader = req.get(AGENT_HEADERS.agent) ?? "";
@@ -200,8 +232,15 @@ export function createAuth(deps: AuthDeps): Auth {
         const timeMs = Date.parse(time);
         const nowMs = deps.now().getTime();
         if (!Number.isFinite(timeMs) || Math.abs(nowMs - timeMs) > AGENT_SKEW_MS) return refuse("request time is too far from the server's clock");
-        for (const [n, exp] of agentNonces) if (exp <= nowMs) agentNonces.delete(n);
-        if (agentNonces.has(nonce)) return refuse("this request nonce was already used");
+        // An unknown key costs one indexed SELECT, never a signature check or a stored nonce.
+        if (mustBeEnrolled && !sql.prepare("SELECT 1 FROM team_agents WHERE team_id = ? AND public_key = ?").get(team, publicKey)) {
+          sendError(res, 403, "not_enrolled", "this agent key is not enrolled in the team");
+          return;
+        }
+        if (nonceCount >= MAX_AGENT_NONCES) {
+          sendError(res, 503, "busy", "too many agent requests right now; try again in a minute");
+          return;
+        }
         const text = agentRequestText({
           origin: config.publicOrigin,
           team,
@@ -213,7 +252,9 @@ export function createAuth(deps: AuthDeps): Auth {
           nonce,
         });
         if (!verifyCasperText(publicKey, text, signature)) return refuse("the request signature does not match");
-        agentNonces.set(nonce, nowMs + AGENT_NONCE_TTL_MS);
+        const stored = sql.prepare("INSERT INTO agent_nonces(nonce, expires_at) VALUES (?, ?) ON CONFLICT(nonce) DO NOTHING").run(nonce, nowMs + AGENT_NONCE_TTL_MS);
+        if (Number(stored.changes) === 0) return refuse("this request nonce was already used");
+        nonceCount++;
         req.agent = { publicKey, accountHash: accountHashOf(publicKey), team };
         next();
       };
