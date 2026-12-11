@@ -46,8 +46,9 @@ test("/en addresses answer 308 to the unprefixed URL, query kept", () => {
 
 test("the matcher skips the API, Next's files, /.well-known and files", () => {
   // Same compilation as the build's .next/server/middleware-manifest.json (path-to-regexp inside a group).
+  // The matcher is trusted regex source, so only "/" is escaped, as Next does; this is not escaping input.
   const source = config.matcher[0];
-  const re = new RegExp(`^(?:\\/(_next\\/data\\/[^/]{1,}))?(?:\\/(${source.slice(2, -1).replace(/\//g, "\\/")}))(\\.json|\\.rsc|\\.segments\\/.+\\.segment\\.rsc)?[\\/#\\?]?$`, "i");
+  const re = new RegExp(`^(?:\\/(_next\\/data\\/[^/]{1,}))?(?:\\/(${source.slice(2, -1).split("/").join("\\/")}))(\\.json|\\.rsc|\\.segments\\/.+\\.segment\\.rsc)?[\\/#\\?]?$`, "i");
   for (const path of ["/", "/connect", "/tr", "/tr/connect", "/sell", "/apiary"]) assert.ok(re.test(path), `${path} should run the middleware`);
   for (const path of ["/api", "/api/status", "/_next/static/chunks/a.js", "/_vercel/insights/script.js", "/.well-known/security.txt", "/og.png", "/logo.png", "/sitemap.xml", "/robots.txt", "/manifest.webmanifest", "/icon.svg", "/cinematic-cascet.mp4"]) {
     assert.ok(!re.test(path), `${path} should skip the middleware`);

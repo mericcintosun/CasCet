@@ -77,7 +77,7 @@ test("the FAQ follows the deck's order, fills every placeholder and uses the app
     assert.ok(items.get("payWith")!.a.endsWith(facts.csprUsdLine));
     assert.ok(items.get("cost")!.a.startsWith(facts.feeLine));
     assert.ok(items.get("audit")!.a.startsWith(`${facts.securityLine}.`));
-    assert.match(items.get("sales")!.a, new RegExp(`@cascet/cli ${CLI_VERSION.replace(/\./g, "\\.")}`));
+    assert.match(items.get("sales")!.a, new RegExp(`@cascet/cli ${CLI_VERSION.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
   }
   assert.equal(SELL_FAQ_LINKS.audit, SECURITY_POLICY_URL);
 });

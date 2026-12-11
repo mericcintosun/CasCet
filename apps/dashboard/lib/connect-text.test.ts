@@ -138,7 +138,7 @@ test("the limit hints of the public test preset in English match lib, and in Tur
 });
 
 test("the listed gateway's prices line in both languages", () => {
-  assert.equal(priceSummaryText(QUOTE, en, "en"), priceSummary(QUOTE)!.replace(/ to /, " to "));
+  assert.equal(priceSummaryText(QUOTE, en, "en"), priceSummary(QUOTE));
   assert.equal(priceSummaryText(QUOTE, tr, "tr"), "3 ücretli araç, çağrı başına 5,85–11,7 WCSPR");
   assert.equal(pricesLine(QUOTE, tr, "tr"), "3 ücretli araç, çağrı başına 5,85–11,7 WCSPR (11 Ara 2026 itibarıyla).");
   assert.equal(pricesLine(null, tr, "tr"), tr.gateway.listed.pricesUnread);
