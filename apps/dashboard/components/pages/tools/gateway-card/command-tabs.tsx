@@ -68,7 +68,7 @@ export function CommandTabs({ commands, title, lang }: CommandTabsProps) {
           <TabsTrigger
             key={command.id}
             value={command.id}
-            className="whitespace-nowrap data-[state=active]:bg-secondary data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+            className="whitespace-nowrap data-[state=active]:bg-secondary data-[state=active]:text-foreground data-[state=active]:shadow-[inset_0_0_0_1px_hsl(var(--input))]"
           >
             {command.tab}
           </TabsTrigger>

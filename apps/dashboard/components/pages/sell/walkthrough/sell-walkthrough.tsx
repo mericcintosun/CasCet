@@ -106,7 +106,7 @@ export function SellWalkthrough({ t, prices, lang, className }: SellWalkthroughP
               data-step={s}
               aria-labelledby={`${id}-${s}-title`}
               aria-describedby={`${id}-${s}-body`}
-              className="group flex-col items-start gap-0 whitespace-normal rounded-none py-3.5 pl-6 pr-2 text-left font-normal transition-colors duration-short hover:bg-muted/40 data-[state=active]:bg-transparent data-[state=active]:text-foreground lg:py-5"
+              className="group flex-col items-start gap-0 whitespace-normal rounded-none py-3.5 pl-6 pr-2 text-left font-normal transition-colors duration-short hover:bg-muted/40 data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none lg:py-5"
             >
               <span id={`${id}-${s}-title`} className="text-heading text-muted-foreground transition-colors duration-short group-hover:text-foreground group-data-[state=active]:text-foreground">
                 {t[s].title}
