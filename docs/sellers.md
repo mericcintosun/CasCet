@@ -32,6 +32,8 @@ from the buyer to the seller.
 | Hosted by CSPR.cloud, `https://x402-facilitator.cspr.cloud` | a CSPR.cloud access key; it pays the network fees | official Wrapped CSPR only (tokens whose `transfer_with_authorization` takes `value`) |
 | CasCet's own, self-hosted, `http://127.0.0.1:4501` | a CasCet checkout, and a fee-payer key you fund with testnet CSPR | official Wrapped CSPR and CX402 (CasCet test token) |
 
+The public test gateway uses CasCet's own facilitator.
+
 The two testnet tokens:
 
 | Token | Contract package hash |

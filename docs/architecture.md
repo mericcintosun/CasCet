@@ -124,7 +124,9 @@ total starts again when the bridge restarts.
 
 ## Background: cascades
 
-A cascade is a paid tool that buys from other paid tools.
+A cascade is a paid tool that buys from other paid tools. A portfolio-analysis tool, for
+example, may buy a price feed and real-world-asset data, each a paid service of its own. An
+x402 payment pays one server for one request, so CasCet links such payments into a chain.
 
 - **In the live flow,** the gateway passes each call's payment id to the seller's tool
   (`_meta.cascet.paymentId`). If that tool pays another CasCet gateway, its client sends the
@@ -180,6 +182,10 @@ which works with what it already bought. How to run it:
 | [`tools/e2e`](../tools/e2e) | CasCet's own facilitator and the end-to-end demos |
 | [`examples/wrap-third-party`](../examples/wrap-third-party) | wrapping the official `server-everything` MCP server on testnet |
 | [`registry`](../registry) | the MCP Registry entry for the public test gateway |
+
+Built with TypeScript on Node.js (pnpm workspaces), `@x402/core` and `@x402/casper` 2.29,
+the MCP TypeScript SDK, Next.js 15 for the website, Python for the second client, and Rust
+with Odra 2.9.1 for the contracts.
 
 ## Roadmap
 
