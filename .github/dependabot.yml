@@ -15,13 +15,14 @@ updates:
       prefix: "deps"
     groups:
       # The x402 payment SDK (@x402/*) is on the path of every payment, so its
-      # minor and patch releases get one pull request of their own instead of
-      # riding along with routine bumps. Treat each one as a planned
-      # migration: read the release notes and run the payment tests before
-      # merging. Keep this group first: a dependency joins the first group it
-      # matches.
+      # releases get one pull request of their own instead of riding along
+      # with routine bumps. The group takes every update type, majors
+      # included: the packages move in lockstep (@x402/casper and @x402/fetch
+      # depend on a "~" range of @x402/core), so a bump of one package alone
+      # could not be merged. Treat each one as a planned migration: read the
+      # release notes and run the payment tests before merging. Keep this
+      # group first: a dependency joins the first group it matches.
       payment-sdk:
-        update-types: ["minor", "patch"]
         patterns: ["@x402/*"]
       # Other minor and patch bumps travel together; every major bump gets its
       # own PR, so one breaking release no longer blocks all the others.

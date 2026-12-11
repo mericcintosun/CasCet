@@ -1,13 +1,22 @@
 # GitHub requests a review from the code owners of every path a pull request
 # changes. When several lines match a path, the last one wins.
+#
+# Keep "Require review from Code Owners" off in the branch rules while the
+# project has one maintainer: GitHub does not let authors approve their own
+# pull requests, so every pull request would need a bypass to merge.
 
 * @mericcintosun
 
-# The payment path: the contracts, the buyer client that enforces the spending
-# limits, the paid gateway, and the end-to-end settlement tools.
+# The payment path: the contracts, the shared config guards, token list and
+# price-note grammar, the buyer clients that enforce the spending limits
+# (TypeScript and Python), the CLI that sets up buyers and sellers, the paid
+# gateway, and the end-to-end settlement tools.
 /contracts/ @mericcintosun
+/packages/core/ @mericcintosun
 /packages/client/ @mericcintosun
+/packages/cli/ @mericcintosun
 /packages/gateway/ @mericcintosun
+/clients/python/ @mericcintosun
 /tools/e2e/ @mericcintosun
 
 # CI, release and dependency-update configuration.
