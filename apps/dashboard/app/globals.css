@@ -13,6 +13,8 @@
      darker in light mode (>= 4.5:1 on background, card and secondary surfaces,
      WCAG AA), identical to the fill in dark mode. ─────────────────────────── */
   :root {
+    /* The site header's height (components/site/site-header.tsx: h-16 plus its 1px bottom border); the home hero pins under it. */
+    --site-header-h: 65px;
     --background: 48 30% 98%;
     --foreground: 228 24% 10%;
     --card: 0 0% 100%;

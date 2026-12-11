@@ -2,7 +2,7 @@ import { Beam, BeamTrack } from "@/components/motion/beam";
 import { cn } from "@/lib/utils";
 
 /**
- * The geometry of the CasCet mark (components/logo.tsx, viewBox 32): one node branching into three. Here the top
+ * The geometry of the CasCet mark (components/site/logo.tsx, viewBox 32): one node branching into three. Here the top
  * node is CasCet and the three branch nodes are the three open design-partner seats. Each branch runs from the
  * edge of the top node to the edge of its seat, so a pulse never crosses a node.
  */

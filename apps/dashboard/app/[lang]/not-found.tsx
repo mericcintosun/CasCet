@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { NotFoundView } from "@/components/i18n/not-found-view";
+import { NotFoundView } from "@/components/site/not-found-view";
 import { DEFAULT_LANG, isLang } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { rich } from "@/components/i18n/rich";
 import { CopyButton } from "@/components/copy-button";
-import { LogoMark } from "@/components/logo";
+import { LogoMark } from "@/components/site/logo";
 import { Beam, BeamTrack } from "@/components/motion/beam";
 import { renderTerm } from "@/components/shared/render-term";
 import type { HomeView } from "@/lib/home-view";

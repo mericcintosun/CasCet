@@ -17,10 +17,6 @@ const root = new URL("../..", import.meta.url).pathname;
 const CHECKED = [
   "app",
   "components/i18n",
-  "components/site-header.tsx",
-  "components/site-footer.tsx",
-  "components/mobile-menu.tsx",
-  "components/mode-toggle.tsx",
   "components/links.tsx",
   "components/copy-button.tsx",
   "components/site",
