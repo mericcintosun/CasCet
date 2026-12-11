@@ -85,6 +85,8 @@
   }
   html {
     scroll-behavior: smooth;
+    /* In-page targets (/tools#public-test-gateway, /sell#apply) land below the sticky header. */
+    scroll-padding-top: 5rem;
   }
   body {
     @apply bg-background text-foreground antialiased;
@@ -92,6 +94,12 @@
   }
   ::selection {
     background: hsl(var(--primary) / 0.28);
+  }
+  /* A visible keyboard focus for every element that does not draw its own ring
+     (shadcn controls replace it with focus-visible:ring-*). --ring is >= 3:1 on both themes. */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
   }
 }
 
@@ -109,25 +117,6 @@
       linear-gradient(hsl(var(--border) / 0.4) 1px, transparent 1px),
       linear-gradient(90deg, hsl(var(--border) / 0.4) 1px, transparent 1px);
     background-size: 26px 26px;
-  }
-
-  /* Hero aurora: soft lime + teal radial glow behind the fold. */
-  .aurora {
-    background:
-      radial-gradient(60% 55% at 18% 12%, hsl(var(--primary) / 0.16), transparent 60%),
-      radial-gradient(50% 50% at 88% 8%, hsl(var(--flow) / 0.14), transparent 62%),
-      radial-gradient(60% 60% at 60% 100%, hsl(var(--primary) / 0.08), transparent 60%);
-  }
-
-  /* Fine film grain to kill banding on dark gradients. */
-  .grain::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0.5;
-    mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E");
   }
 
   .text-gradient {

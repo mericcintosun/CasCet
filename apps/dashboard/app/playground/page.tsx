@@ -46,7 +46,7 @@ export default function PlaygroundPage() {
 
   return (
     <div className="min-h-screen">
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <Badge variant="outline" className="mb-3 border-primary/30 font-mono text-[11px] text-primary">
@@ -164,7 +164,7 @@ export default function PlaygroundPage() {
             </div>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

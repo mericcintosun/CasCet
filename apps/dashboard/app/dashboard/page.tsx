@@ -28,7 +28,7 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen">
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">Seller dashboard</h1>
@@ -133,7 +133,7 @@ export default function DashboardPage() {
             </div>
           </>
         )}
-      </main>
+      </div>
     </div>
   );
 }

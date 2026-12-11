@@ -64,7 +64,7 @@ export default function StatusPage() {
     <div className="min-h-screen">
       <AutoRefresh seconds={REFRESH_SECONDS} />
 
-      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">Service status</h1>
@@ -107,7 +107,7 @@ export default function StatusPage() {
             </ul>
           </CardContent>
         </Card>
-      </main>
+      </div>
     </div>
   );
 }

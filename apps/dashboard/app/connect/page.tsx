@@ -12,7 +12,7 @@ export default function ConnectPage() {
   return (
     <div className="min-h-screen">
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Connect an agent, with a budget</h1>
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
@@ -25,7 +25,7 @@ export default function ConnectPage() {
         <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
           <ConnectBuilder />
         </Suspense>
-      </main>
+      </div>
     </div>
   );
 }

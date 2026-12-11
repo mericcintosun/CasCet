@@ -11,7 +11,7 @@ export default function BuildPage() {
   return (
     <div className="min-h-screen">
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Monetize your MCP server</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
@@ -22,7 +22,7 @@ export default function BuildPage() {
         </div>
 
         <BuildWizard />
-      </main>
+      </div>
     </div>
   );
 }

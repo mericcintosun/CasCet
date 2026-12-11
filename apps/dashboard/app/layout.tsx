@@ -4,10 +4,10 @@ import { GeistMono } from "geist/font/mono";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
-import { SITE_URL as SITE } from "@/lib/site";
+import { SITE_URL as SITE, TAGLINE } from "@/lib/site";
 import "./globals.css";
 
-const TITLE = "CasCet · Agent payments, under control";
+const TITLE = `CasCet · ${TAGLINE}`;
 const DESCRIPTION =
   "CasCet lets AI agents pay for MCP tools on Casper, one call at a time over x402, within spending limits you set: which sellers, which tokens, how much per call and per session.";
 const SHARE_DESCRIPTION =
@@ -73,7 +73,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  colorScheme: "dark light",
+  colorScheme: "light dark",
   themeColor: [
     { media: "(prefers-color-scheme: dark)", color: "#0b0d12" },
     { media: "(prefers-color-scheme: light)", color: "#faf9f2" },
@@ -83,10 +83,20 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable}`}>
-      <body className="font-sans">
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
+      <body className="flex min-h-screen flex-col font-sans">
+        {/* First focusable element on every page (WCAG 2.4.1). */}
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:border focus:border-border focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-lg"
+        >
+          Skip to content
+        </a>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <SiteHeader />
-          {children}
+          {/* The page's only <main>: pages render their sections inside it and never a <main> of their own. */}
+          <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
+            {children}
+          </main>
           <SiteFooter />
         </ThemeProvider>
       </body>

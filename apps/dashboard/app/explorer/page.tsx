@@ -37,7 +37,7 @@ export default function ExplorerPage() {
 
   return (
     <div className="min-h-screen">
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">x402 economy explorer</h1>
@@ -259,7 +259,7 @@ export default function ExplorerPage() {
           </a>
           &apos;s <code className="text-xs">record</code> transactions — the payment graph is verifiable purely from chain data.
         </p>
-      </main>
+      </div>
     </div>
   );
 }
