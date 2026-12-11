@@ -13,7 +13,7 @@ CREATE TABLE auth_challenges(nonce TEXT PRIMARY KEY, public_key TEXT NOT NULL, i
 CREATE INDEX auth_challenges_open ON auth_challenges(public_key, ip, expires_at);
 CREATE INDEX auth_challenges_by_net ON auth_challenges(net, expires_at);
 CREATE INDEX auth_challenges_unused ON auth_challenges(expires_at) WHERE used_at IS NULL;
-CREATE TABLE agent_nonces(nonce TEXT PRIMARY KEY, expires_at INTEGER NOT NULL) STRICT;
+CREATE TABLE agent_nonces(agent TEXT NOT NULL, nonce TEXT NOT NULL, expires_at INTEGER NOT NULL, PRIMARY KEY(agent, nonce)) STRICT;
 CREATE INDEX agent_nonces_expiry ON agent_nonces(expires_at);
 CREATE TABLE sessions(token_sha256 TEXT PRIMARY KEY, account_id TEXT NOT NULL, public_key TEXT NOT NULL, created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL, revoked_at TEXT) STRICT;

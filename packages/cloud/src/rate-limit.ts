@@ -92,7 +92,7 @@ export const tooManyRequests: Options["handler"] = (req, res, _next, options) =>
 export interface LimitSpec {
   /** Requests per key per minute. */
   perMinute: number;
-  /** The bucket a request counts in: byIp, byIpSite, byAccount or byAgent. */
+  /** The bucket a request counts in: byIp, byNetwork, byAccount or byAgent. */
   key: (req: Request) => string;
   /** Keys tracked at most (default MAX_RATE_KEYS). */
   maxKeys?: number;
@@ -184,10 +184,12 @@ export const clientIp = (req: Request): string => req.ip ?? req.socket.remoteAdd
 export const byIp = (req: Request): string => ipKey(clientIp(req));
 
 /**
- * Rate-limit key for sign-in: the client IP, IPv6 per /56 (what an ISP commonly
- * hands one customer), so rotating /64s inside one delegation gives no extra quota.
+ * Rate-limit key for a loose aggregate limit: the client's network, IPv4 per /24
+ * and IPv6 per /48 (networkKey). It sits next to a per-IP limit, so a host that
+ * rotates addresses inside its network still has one ceiling, while neighbours
+ * keep their own per-IP budget below it.
  */
-export const byIpSite = (req: Request): string => ipKey(clientIp(req), 56);
+export const byNetwork = (req: Request): string => networkKey(clientIp(req));
 
 /** Rate-limit key after sign-in: the account (falls back to the IP). */
 export const byAccount = (req: Request): string => (req.cloud ? `acc:${req.cloud.accountId}` : byIp(req));

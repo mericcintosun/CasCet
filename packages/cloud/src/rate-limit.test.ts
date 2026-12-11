@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import express, { type Request } from "express";
 import { rateLimit, type Options } from "express-rate-limit";
-import { byAccount, byAgent, byIp, byIpSite, FixedWindowStore, ipKey, limitOptions, networkKey, RATE_WINDOW_MS } from "./rate-limit.js";
+import { byAccount, byAgent, byIp, byNetwork, FixedWindowStore, ipKey, limitOptions, networkKey, RATE_WINDOW_MS } from "./rate-limit.js";
 import { TRUST_PROXY } from "./server.js";
 
 /** An app set up like the service: the same "trust proxy". */
@@ -113,7 +113,7 @@ describe("address keys", () => {
     assert.equal(ipKey("unknown"), "unknown");
   });
 
-  it("cuts to any prefix: /56 for sign-in, /48 and /24 for networks", () => {
+  it("cuts to any prefix: /56, /48 and /24 for networks", () => {
     assert.equal(ipKey("2001:db8:1:2ff::1", 56), "2001:db8:1:200::/56");
     assert.equal(ipKey("2001:db8:1:200::1", 56), ipKey("2001:db8:1:2ff:ffff::1", 56));
     assert.notEqual(ipKey("2001:db8:1:200::1", 56), ipKey("2001:db8:1:300::1", 56));
@@ -122,8 +122,9 @@ describe("address keys", () => {
     assert.equal(networkKey("203.0.113.200"), "203.0.113.0/24");
     assert.equal(networkKey("::ffff:203.0.113.200"), "203.0.113.0/24");
     assert.equal(ipKey("203.0.113.200", 64, 16), "203.0.0.0/16");
-    assert.equal(byIpSite(requestFrom("127.0.0.1", "2001:db8:9:1a2::1")), "2001:db8:9:100::/56");
-    assert.equal(byIpSite(requestFrom("127.0.0.1", "203.0.113.5")), "203.0.113.5");
+    assert.equal(byNetwork(requestFrom("127.0.0.1", "2001:db8:9:1a2::1")), "2001:db8:9::/48");
+    assert.equal(byNetwork(requestFrom("127.0.0.1", "203.0.113.5")), "203.0.113.0/24");
+    assert.equal(byNetwork(requestFrom("127.0.0.1", "::ffff:203.0.113.5")), "203.0.113.0/24");
   });
 });
 

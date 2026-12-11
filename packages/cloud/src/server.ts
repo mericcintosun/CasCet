@@ -11,7 +11,7 @@ import { cloudLog, CloudHttpError, logSafe, sendError, type CloudContext, type C
 import { openDb } from "./db.js";
 import { module as hostedModule } from "./hosted/index.js";
 import { createLedger } from "./ledger.js";
-import { byIp, byIpSite, clientIp, limitOptions } from "./rate-limit.js";
+import { byIp, byNetwork, clientIp, limitOptions } from "./rate-limit.js";
 import { module as supportModule } from "./support/index.js";
 import { module as teamsModule } from "./teams/index.js";
 
@@ -28,18 +28,26 @@ export const TRUST_PROXY = "loopback";
 
 /** GET /health requests per minute per IP. */
 export const HEALTH_PER_MINUTE = 300;
+/** Sign-in requests (challenge and verify together) per minute per client IP, IPv6 per /64. */
+export const AUTH_PER_MINUTE = 20;
+/** Sign-in requests per minute per network (IPv4 /24, IPv6 /48), on top of the per-IP limit. */
+export const AUTH_NETWORK_PER_MINUTE = 200;
 
 export interface StartCloudOptions {
   /** Clock (tests). */
   now?: () => Date;
   /** Replace the modules (tests). Default: billing, hosted, teams, support. */
   modules?: CloudModule[];
-  /** Sign-in requests per minute per IP, IPv6 per /56 (default 20; tests raise it). */
+  /** Sign-in requests per minute per client IP, IPv6 per /64 (default AUTH_PER_MINUTE; tests raise it). */
   authPerMinute?: number;
+  /** Sign-in requests per minute per network, IPv4 /24 and IPv6 /48 (default AUTH_NETWORK_PER_MINUTE; tests raise it). */
+  authNetworkPerMinute?: number;
   /** GET /v1/me and POST /v1/auth/logout requests per minute per IP (default 120; tests lower it). */
   sessionPerMinute?: number;
   /** Open sign-in challenge caps (tests lower them; see AuthDeps). */
   challengeCaps?: { perNetwork?: number; total?: number };
+  /** Used agent nonce caps (tests lower them; see AuthDeps). */
+  agentNonceCaps?: { perKey?: number; total?: number };
 }
 
 export interface RunningCloud {
@@ -59,7 +67,7 @@ export async function startCloud(config: CloudConfig, env: EnvSource, opts: Star
   const now = opts.now ?? (() => new Date());
   const db = openDb(join(config.dataDir, "cloud.db"));
   const ledger = createLedger(db, { graceDays: config.lapse.graceDays, suspendDays: config.lapse.suspendDays, now });
-  const auth = createAuth({ config, db, ledger, now, challengeCaps: opts.challengeCaps });
+  const auth = createAuth({ config, db, ledger, now, challengeCaps: opts.challengeCaps, agentNonceCaps: opts.agentNonceCaps });
   const ctx: CloudContext = {
     config,
     flags: featureFlags(config, env),
@@ -93,12 +101,19 @@ export async function startCloud(config: CloudConfig, env: EnvSource, opts: Star
     res.json({ ok: true, version: CLOUD_VERSION, network: config.network, tenants: Number(row.n) });
   });
 
-  // Sign-in counts IPv6 per /56: rotating /64s inside one customer's delegation gives no extra quota.
-  const authLimit = rateLimit(limitOptions({ perMinute: opts.authPerMinute ?? 20, key: byIpSite }));
-  app.post("/v1/auth/challenge", authLimit, (req, res) => {
+  // Sign-in has two limits. Per client IP (IPv6 per /64), so a neighbour in the same ISP
+  // delegation cannot use up another customer's budget; then a looser one per network
+  // (IPv4 /24, IPv6 /48), so rotating /64s inside one allocation still has a ceiling.
+  // The per-IP limit runs first: what it refuses never counts against the network,
+  // so one busy /64 cannot drain the shared budget of its /48.
+  const authLimit = [
+    rateLimit(limitOptions({ perMinute: opts.authPerMinute ?? AUTH_PER_MINUTE, key: byIp })),
+    rateLimit(limitOptions({ perMinute: opts.authNetworkPerMinute ?? AUTH_NETWORK_PER_MINUTE, key: byNetwork })),
+  ];
+  app.post("/v1/auth/challenge", ...authLimit, (req, res) => {
     res.json(auth.challenge((req.body as { publicKey?: unknown } | undefined)?.publicKey as string, clientIp(req)));
   });
-  app.post("/v1/auth/verify", authLimit, (req, res) => {
+  app.post("/v1/auth/verify", ...authLimit, (req, res) => {
     const body = (req.body ?? {}) as { publicKey?: unknown; nonce?: unknown; signature?: unknown };
     res.json(auth.verify({ publicKey: body.publicKey as string, nonce: body.nonce as string, signature: body.signature as string }));
   });

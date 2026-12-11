@@ -30,8 +30,21 @@ export const MAX_OPEN_CHALLENGES_PER_NETWORK = 16;
  * bounded and sign-in never answers 503 because others asked for challenges.
  */
 export const MAX_OPEN_CHALLENGES_TOTAL = 10_000;
-/** Agent nonces kept for replay checks; above this, agent requests answer 503. */
-export const MAX_AGENT_NONCES = 50_000;
+/**
+ * Used nonces kept per agent key: a new one pushes out that key's oldest, so one
+ * key cannot fill the table for others. Only the key's own signed requests fill
+ * its share. A request can be replayed only while its signed time is within
+ * AGENT_SKEW_MS of the clock (at most 2 × AGENT_SKEW_MS after it was accepted);
+ * an agent that keeps to the agent routes' 60 requests a minute needs 10 minutes
+ * to send 600, so it only pushes out nonces whose replay window has closed.
+ */
+export const MAX_AGENT_NONCES_PER_KEY = 600;
+/**
+ * Used nonces kept in all (keys that only ask to join are not enrolled yet, so
+ * the per-key cap alone does not bound the table): a new one pushes out the
+ * oldest, so agent requests never answer 503 because the table is full.
+ */
+export const MAX_AGENT_NONCES_TOTAL = 100_000;
 export const AGENT_NONCE_SWEEP_MS = 30_000;
 export const AGENT_SKEW_MS = 120_000;
 export const AGENT_NONCE_TTL_MS = 10 * 60_000;
@@ -71,6 +84,8 @@ export interface AuthDeps {
   now(): Date;
   /** Open-challenge caps (tests lower them). Default MAX_OPEN_CHALLENGES_PER_NETWORK and MAX_OPEN_CHALLENGES_TOTAL. */
   challengeCaps?: { perNetwork?: number; total?: number };
+  /** Used agent nonce caps (tests lower them). Default MAX_AGENT_NONCES_PER_KEY and MAX_AGENT_NONCES_TOTAL. */
+  agentNonceCaps?: { perKey?: number; total?: number };
 }
 
 export function normalizePublicKey(value: unknown): string {
@@ -105,6 +120,10 @@ export function createAuth(deps: AuthDeps): Auth {
     perNetwork: Math.max(1, deps.challengeCaps?.perNetwork ?? MAX_OPEN_CHALLENGES_PER_NETWORK),
     total: Math.max(1, deps.challengeCaps?.total ?? MAX_OPEN_CHALLENGES_TOTAL),
   };
+  const nonceCaps = {
+    perKey: Math.max(1, deps.agentNonceCaps?.perKey ?? MAX_AGENT_NONCES_PER_KEY),
+    total: Math.max(1, deps.agentNonceCaps?.total ?? MAX_AGENT_NONCES_TOTAL),
+  };
   // Agent nonces live in SQLite, so a restart does not reopen the replay window.
   const sweepNonces = () => {
     try {
@@ -116,6 +135,33 @@ export function createAuth(deps: AuthDeps): Auth {
   };
   let nonceCount = 0;
   sweepNonces();
+  /**
+   * Record a used nonce (false: this key already used it). Then make room, oldest
+   * first: within the key, then in all. Nonces stay single use until they expire
+   * or are pushed out; nothing is ever refused because a cap was reached.
+   */
+  const storeNonce = (publicKey: string, nonce: string, nowMs: number): boolean =>
+    db.tx(() => {
+      const stored = sql
+        .prepare("INSERT INTO agent_nonces(agent, nonce, expires_at) VALUES (?, ?, ?) ON CONFLICT(agent, nonce) DO NOTHING")
+        .run(publicKey, nonce, nowMs + AGENT_NONCE_TTL_MS);
+      if (Number(stored.changes) === 0) return false;
+      nonceCount++;
+      const trimmed = sql
+        .prepare(
+          "DELETE FROM agent_nonces WHERE rowid IN (SELECT rowid FROM agent_nonces WHERE agent = ? ORDER BY rowid DESC LIMIT -1 OFFSET ?)",
+        )
+        .run(publicKey, nonceCaps.perKey);
+      nonceCount -= Number(trimmed.changes);
+      // nonceCount is kept in step here and recounted by every sweep.
+      if (nonceCount > nonceCaps.total) {
+        const dropped = sql
+          .prepare("DELETE FROM agent_nonces WHERE rowid IN (SELECT rowid FROM agent_nonces ORDER BY rowid LIMIT ?)")
+          .run(nonceCount - nonceCaps.total);
+        nonceCount -= Number(dropped.changes);
+      }
+      return true;
+    });
   const sweepTimer = setInterval(sweepNonces, AGENT_NONCE_SWEEP_MS);
   sweepTimer.unref();
 
@@ -276,10 +322,6 @@ export function createAuth(deps: AuthDeps): Auth {
           sendError(res, 403, "not_enrolled", "this agent key is not enrolled in the team");
           return;
         }
-        if (nonceCount >= MAX_AGENT_NONCES) {
-          sendError(res, 503, "busy", "too many agent requests right now; try again in a minute");
-          return;
-        }
         const text = agentRequestText({
           origin: config.publicOrigin,
           team,
@@ -291,9 +333,7 @@ export function createAuth(deps: AuthDeps): Auth {
           nonce,
         });
         if (!verifyCasperText(publicKey, text, signature)) return refuse("the request signature does not match");
-        const stored = sql.prepare("INSERT INTO agent_nonces(nonce, expires_at) VALUES (?, ?) ON CONFLICT(nonce) DO NOTHING").run(nonce, nowMs + AGENT_NONCE_TTL_MS);
-        if (Number(stored.changes) === 0) return refuse("this request nonce was already used");
-        nonceCount++;
+        if (!storeNonce(publicKey, nonce, nowMs)) return refuse("this request nonce was already used");
         req.agent = { publicKey, accountHash: accountHashOf(publicKey), team };
         next();
       };

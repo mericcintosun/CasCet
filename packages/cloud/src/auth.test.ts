@@ -162,7 +162,7 @@ describe("rate limit", () => {
 });
 
 describe("rate limit (IPv6 sign-in and session routes)", () => {
-  it("counts sign-in per IPv6 /56: rotating /64s inside one delegation gives no extra quota", async () => {
+  it("counts sign-in per IPv6 /64: a neighbour in the same /56 cannot lock out another /64", async () => {
     const limited = await tempCloud({}, { authPerMinute: 2 });
     try {
       const key = throwawayKey();
@@ -172,10 +172,48 @@ describe("rate limit (IPv6 sign-in and session routes)", () => {
           headers: { "content-type": "application/json", "x-forwarded-for": forwardedFor },
           body: JSON.stringify({ publicKey: key.publicKey }),
         }).then(res => res.status);
+      // Two other /64s in 2001:db8:7:100::/56 use the per-IP budget's worth between them; one goes over its own.
       assert.equal(await ask("2001:db8:7:100::1"), 200);
       assert.equal(await ask("2001:db8:7:101::1"), 200);
-      assert.equal(await ask("2001:db8:7:1ff::1"), 429);
-      assert.equal(await ask("2001:db8:7:200::1"), 200);
+      assert.equal(await ask("2001:db8:7:101::2"), 200);
+      assert.equal(await ask("2001:db8:7:101:ffff::9"), 429);
+      // A fresh /64 in the same /56 still has its own budget.
+      assert.equal(await ask("2001:db8:7:1ff::1"), 200);
+      assert.equal(await ask("2001:db8:7:1ff::2"), 200);
+      assert.equal(await ask("2001:db8:7:1ff::3"), 429);
+    } finally {
+      await limited.close();
+    }
+  });
+
+  it("holds one /48 (and one IPv4 /24) to the looser network limit; refusals per /64 do not count against it", async () => {
+    const limited = await tempCloud({}, { authPerMinute: 2, authNetworkPerMinute: 5 });
+    try {
+      const key = throwawayKey();
+      const send = (path: string, forwardedFor: string, body: unknown) =>
+        fetch(`${limited.url}${path}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": forwardedFor },
+          body: JSON.stringify(body),
+        }).then(res => res.status);
+      const ask = (forwardedFor: string) => send("/v1/auth/challenge", forwardedFor, { publicKey: key.publicKey });
+      // One /64 floods: 2 pass, the rest are refused per /64 and leave the /48's budget at 3.
+      for (let i = 0; i < 2; i++) assert.equal(await ask("2001:db8:8:1::1"), 200);
+      for (let i = 0; i < 10; i++) assert.equal(await ask("2001:db8:8:1::1"), 429);
+      // A neighbour /64 in the same /48 still signs in.
+      assert.equal(await ask("2001:db8:8:2::1"), 200);
+      assert.equal(await ask("2001:db8:8:2::1"), 200);
+      // Rotating /64s: one more passes, then the /48 is at 5 and every /64 in it waits (verify too).
+      assert.equal(await ask("2001:db8:8:3::1"), 200);
+      assert.equal(await ask("2001:db8:8:4::1"), 429);
+      assert.equal(await ask("2001:db8:8:ffff::1"), 429);
+      assert.equal(await send("/v1/auth/verify", "2001:db8:8:5::1", {}), 429);
+      // Another /48 is not affected.
+      assert.equal(await ask("2001:db8:9:1::1"), 200);
+      // IPv4 counts per /24 the same way.
+      for (let host = 1; host <= 5; host++) assert.equal(await ask(`198.51.100.${host}`), 200);
+      assert.equal(await ask("198.51.100.200"), 429);
+      assert.equal(await ask("198.51.101.1"), 200);
     } finally {
       await limited.close();
     }
@@ -367,5 +405,54 @@ describe("agent requests", () => {
     // A swapped key is not enrolled: refused before any signature check.
     const headers = { ...sign("POST", "/v1/agents/echo", body), [AGENT_HEADERS.agent]: throwawayKey().publicKey };
     assert.equal((await post("/v1/agents/echo", body, headers)).status, 403);
+  });
+});
+
+describe("agent nonce caps", () => {
+  it("caps used nonces per agent key and pushes out the oldest instead of answering 503; single use stays", async () => {
+    const capped = await tempCloud({}, { now, modules: [probe], agentNonceCaps: { perKey: 3, total: 7 } });
+    try {
+      const sql = capped.ctx.db.sql;
+      const [a, b, c] = [throwawayKey("ed25519"), throwawayKey("ed25519"), throwawayKey("ed25519")];
+      for (const key of [a, b, c]) {
+        sql
+          .prepare("INSERT INTO team_agents(team_id, public_key, account_hash, state, joined_at) VALUES ('team_1', ?, ?, 'active', ?)")
+          .run(key.publicKey, key.accountHash, now().toISOString());
+      }
+      const signFor = (key: ReturnType<typeof throwawayKey>) =>
+        signAgentRequest({ pem: key.pem, algorithm: "ed25519", origin: capped.config.publicOrigin, team: "team_1", method: "POST", path: "/v1/agents/echo", body: "{}", now: now() });
+      const send = (headers: Record<string, string>) =>
+        fetch(`${capped.url}/v1/agents/echo`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: "{}" }).then(res => res.status);
+      const stored = (key: ReturnType<typeof throwawayKey>) =>
+        (sql.prepare("SELECT nonce FROM agent_nonces WHERE agent = ? ORDER BY rowid").all(key.publicKey) as { nonce: string }[]).map(row => row.nonce);
+      const total = () => Number((sql.prepare("SELECT COUNT(*) AS n FROM agent_nonces").get() as { n: number }).n);
+
+      const fromB = signFor(b);
+      assert.equal(await send(fromB), 200);
+      // Agent a sends twice its cap: every request is served, a keeps its 3 newest nonces, b keeps its own.
+      const fromA: Record<string, string>[] = [];
+      for (let i = 0; i < 6; i++) {
+        fromA.push(signFor(a));
+        assert.equal(await send(fromA[i]!), 200);
+      }
+      assert.deepEqual(stored(a), fromA.slice(3).map(h => h[AGENT_HEADERS.nonce]));
+      assert.deepEqual(stored(b), [fromB[AGENT_HEADERS.nonce]]);
+      // The nonces still kept are single use.
+      assert.equal(await send(fromA[5]!), 401);
+      assert.equal(await send(fromA[3]!), 401);
+      assert.equal(await send(fromB), 401);
+
+      // The table in all holds 7 (b 1, a 3, c 3); one more pushes out the oldest overall (b's first), never a 503.
+      for (let i = 0; i < 3; i++) assert.equal(await send(signFor(c)), 200);
+      assert.equal(total(), 7);
+      const fromB2 = signFor(b);
+      assert.equal(await send(fromB2), 200);
+      assert.equal(total(), 7);
+      assert.deepEqual(stored(b), [fromB2[AGENT_HEADERS.nonce]]);
+      assert.equal(stored(a).length, 3);
+      assert.equal(stored(c).length, 3);
+    } finally {
+      await capped.close();
+    }
   });
 });
