@@ -44,7 +44,9 @@ export function LimitsReadout({ layout, rings, t }: LimitsReadoutProps) {
           <li
             key={limit}
             className={cn(
-              "absolute flex -translate-y-1/2 items-center gap-2 text-[13px] leading-none transition-opacity duration-base",
+              "absolute flex -translate-y-1/2 items-center gap-2 leading-none transition-opacity duration-base",
+              // The wide drawing scales with the diagram: a size smaller where its rows sit closest (a 34rem diagram).
+              layout.orientation === "wide" ? "text-[length:clamp(12px,2cqw,13px)]" : "text-[13px]",
               align === "center" && "-translate-x-1/2",
               state === "idle" && "opacity-40",
             )}

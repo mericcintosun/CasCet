@@ -88,7 +88,7 @@ export function FlowSteps({ steps, phase, spans, run, running, playing, onSeek, 
               key={i}
               id={`${id}-${i}`}
               className={cn(
-                "max-w-[60ch] text-pretty text-[15px] leading-relaxed text-muted-foreground transition-[opacity,transform] duration-base ease-out-expo [grid-area:1/1]",
+                "max-w-[60ch] text-pretty text-[15px] leading-relaxed text-muted-foreground transition-[opacity,transform] duration-base ease-out-expo motion-reduce:transition-none [grid-area:1/1]",
                 current ? "translate-y-0 opacity-100" : "invisible translate-y-1 opacity-0",
               )}
             >
