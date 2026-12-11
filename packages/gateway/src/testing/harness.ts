@@ -5,7 +5,7 @@ import { join } from "node:path";
 import casperSdk from "casper-js-sdk";
 import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import type { PaymentRequired, PaymentRequirements } from "@x402/core/types";
-import { cascetConfigSchema, type CascetConfig } from "@cascet/core";
+import { cascetConfigSchema, RECEIPTS_TOKEN_ENV, type CascetConfig } from "@cascet/core";
 import { startGateway, type GatewayOptions, type RunningGateway } from "../server.js";
 import { startFakeFacilitator, type FakeFacilitator } from "./fake-facilitator.js";
 import { createFakeUpstream, type FakeTool, type FakeUpstream } from "./fake-upstream.js";
@@ -18,6 +18,15 @@ export const PAYER_PUBLIC_KEY = `01${"44".repeat(32)}`;
 export const PAYER = `00${casperSdk.PublicKey.fromHex(PAYER_PUBLIC_KEY).accountHash().toHex()}`;
 /** $0.01 at 50 tokens/USD with 9 decimals. */
 export const PRICE_RAW = "500000000";
+
+/**
+ * The harnesses expose GET /receipts (`receipts.expose: "token"`) to this
+ * token, which {@link receipts} sends; a gateway started another way passes
+ * {@link RECEIPTS_ENV} as its environment.
+ */
+export const RECEIPTS_TOKEN = randomBytes(32).toString("hex");
+/** A gateway environment holding {@link RECEIPTS_TOKEN} (GatewayOptions.env). */
+export const RECEIPTS_ENV: Readonly<Record<string, string>> = Object.freeze({ [RECEIPTS_TOKEN_ENV]: RECEIPTS_TOKEN });
 
 /** Parse a gateway config the same way `cascet wrap` does, with test defaults. */
 export function testConfig(input: Record<string, unknown> = {}): CascetConfig {
@@ -95,13 +104,14 @@ export async function startHarness(
   opts.onUpstream?.(upstream);
   const dir = mkdtempSync(join(tmpdir(), "cascet-gateway-test-"));
   const receiptsPath = join(dir, "receipts.jsonl");
-  const cfg = testConfig({ facilitator: { url: facilitator.url }, ...opts.config });
+  const cfg = testConfig({ facilitator: { url: facilitator.url }, receipts: { expose: "token" }, ...opts.config });
   let gateway: RunningGateway;
   try {
     gateway = await startGateway(cfg, {
       createUpstreamTransport: () => upstream.createTransport(),
       receiptsPath,
       preemptionChecker: null,
+      env: RECEIPTS_ENV,
       ...opts.gateway,
     });
   } catch (err) {
@@ -196,10 +206,11 @@ export async function startTwoAssetHarness(
   const input = typeof opts.config === "function" ? opts.config({ legacy: legacy.url, cep: cep.url }) : opts.config;
   let gateway: RunningGateway;
   try {
-    gateway = await startGateway(twoAssetConfig(legacy.url, cep.url, input), {
+    gateway = await startGateway(twoAssetConfig(legacy.url, cep.url, { receipts: { expose: "token" }, ...input }), {
       createUpstreamTransport: () => upstream.createTransport(),
       receiptsPath,
       preemptionChecker: null,
+      env: RECEIPTS_ENV,
       ...opts.gateway,
     });
   } catch (err) {
@@ -307,8 +318,10 @@ export function callPaid(
   return h.rpc("tools/call", { name: tool, arguments: {} }, { "payment-signature": header, ...extraHeaders });
 }
 
+/** GET /receipts of a gateway that exposes them to {@link RECEIPTS_TOKEN}. */
 export async function receipts(h: Pick<Harness, "base">): Promise<Array<Record<string, unknown>>> {
-  const response = await fetch(`${h.base}/receipts`);
+  const response = await fetch(`${h.base}/receipts`, { headers: { authorization: `Bearer ${RECEIPTS_TOKEN}` } });
+  if (!response.ok) throw new Error(`GET /receipts answered HTTP ${response.status}`);
   return ((await response.json()) as { receipts: Array<Record<string, unknown>> }).receipts;
 }
 

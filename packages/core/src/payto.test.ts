@@ -30,7 +30,7 @@ describe("normalizePayTo", () => {
       (err: Error) => {
         assert.match(err.message, /is a Casper public key, not an account hash/);
         assert.ok(err.message.includes(ACCOUNT_HASH_HINT));
-        assert.match(err.message, /npx @cascet\/cli account-hash/);
+        assert.match(err.message, /run "cascet account-hash <public-key>" \(@cascet\/cli\)/);
         // The contract-package form is not offered as an alternative: no facilitator can settle it today.
         assert.doesNotMatch(err.message, /contract/);
         return true;

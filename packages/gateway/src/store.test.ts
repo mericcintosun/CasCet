@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
-import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 import type { PaymentReceipt } from "@cascet/core";
 import { ReceiptStore, ingestHeaders, isLoopbackHostname, makeEventPusher } from "./store.js";
+
+const WINDOWS = process.platform === "win32";
 
 function receipt(id: string, extra: Partial<PaymentReceipt> = {}): PaymentReceipt {
   return {
@@ -70,6 +72,56 @@ describe("ReceiptStore", () => {
       assert.deepEqual(reloaded.authorizations().map(r => r.nonce), ["live"]);
       assert.deepEqual(store.authorizations(), [], "records appended by this process are not re-read");
     } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("creates its folder 0700 and the log 0600, so other users of the machine cannot read it", { skip: WINDOWS }, () => {
+    const dir = mkdtempSync(join(tmpdir(), "cascet-store-test-"));
+    try {
+      const path = join(dir, ".cascet", "receipts.jsonl");
+      const store = new ReceiptStore(path);
+      assert.equal(statSync(join(dir, ".cascet")).mode & 0o777, 0o700);
+      store.appendAuthorization({
+        kind: "authorization",
+        payer: `00${"aa".repeat(32)}`,
+        nonce: "bb".repeat(32),
+        validBefore: 1,
+        paymentId: "p1",
+        tool: "t",
+        createdAt: "2026-11-01T00:00:00.000Z",
+      });
+      assert.equal(statSync(path).mode & 0o777, 0o600, "the first write creates the file");
+      const other = join(dir, "receipt-first.jsonl");
+      new ReceiptStore(other).add(receipt("r1"));
+      assert.equal(statSync(other).mode & 0o777, 0o600, "a receipt can be the first write too");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("restricts a log that an older gateway left open to others, and says so", { skip: WINDOWS }, () => {
+    const dir = mkdtempSync(join(tmpdir(), "cascet-store-test-"));
+    const warnings: string[] = [];
+    const spy = mock.method(console, "warn", (_format: unknown, line: unknown) => void warnings.push(String(line)));
+    try {
+      const path = join(dir, "receipts.jsonl");
+      writeFileSync(path, `${JSON.stringify(receipt("r1"))}\n`);
+      chmodSync(path, 0o644);
+      const store = new ReceiptStore(path);
+      assert.deepEqual(store.list().map(r => r.id), ["r1"]);
+      assert.equal(statSync(path).mode & 0o777, 0o600);
+      assert.deepEqual(warnings, [
+        `[gateway] the receipt log ${path} was open to other users of this machine (mode 0644): it is now 0600, open to its owner only`,
+      ]);
+      warnings.length = 0;
+      new ReceiptStore(path);
+      assert.deepEqual(warnings, [], "a private log is left alone");
+      chmodSync(path, 0o640);
+      new ReceiptStore(path, Date.now, { platform: "win32" });
+      assert.equal(statSync(path).mode & 0o777, 0o640, "Windows has no mode bits to check");
+    } finally {
+      spy.mock.restore();
       rmSync(dir, { recursive: true, force: true });
     }
   });

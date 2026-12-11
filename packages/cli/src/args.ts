@@ -8,6 +8,18 @@ export const CONNECT_FLAGS: Readonly<Record<string, FlagKind>> = Object.freeze({
   "--accept-tool-changes": "value",
 });
 
+/** Flags `cascet init` understands. */
+export const INIT_FLAGS: Readonly<Record<string, FlagKind>> = Object.freeze({
+  "--network": "value",
+});
+
+/**
+ * Value flags whose value may also be the next argument ("--network mainnet",
+ * as well as "--network=mainnet"). Every other value flag takes "--flag=value"
+ * only, so a bare flag never swallows the argument after it (a gateway URL).
+ */
+const NEXT_ARGUMENT_VALUE_FLAGS: ReadonlySet<string> = new Set(["--network"]);
+
 /** A user-facing error: printed as one message, without a stack trace. */
 export class CliError extends Error {
   override name = "CliError";
@@ -18,8 +30,8 @@ export interface ParsedArgs {
   positionals: string[];
   /**
    * Flags by name. The value is the text after the first "=" ("--flag=value"),
-   * or undefined for a bare flag. The values of a flag given several times are
-   * joined with ",".
+   * the next argument for "--network value", or undefined for a bare flag. The
+   * values of a flag given several times are joined with ",".
    */
   flags: Map<string, string | undefined>;
   help: boolean;
@@ -32,13 +44,19 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   const flags = new Map<string, string | undefined>();
   let help = false;
   let version = false;
-  for (const arg of argv) {
+  for (let index = 0; index < argv.length; index++) {
+    const arg = argv[index]!;
     if (arg === "--help" || arg === "-h") help = true;
     else if (arg === "--version" || arg === "-v") version = true;
     else if (arg.startsWith("-") && arg.length > 1) {
       const eq = arg.indexOf("=");
       const name = eq === -1 ? arg : arg.slice(0, eq);
-      const value = eq === -1 ? undefined : arg.slice(eq + 1);
+      let value = eq === -1 ? undefined : arg.slice(eq + 1);
+      const next = argv[index + 1];
+      if (value === undefined && NEXT_ARGUMENT_VALUE_FLAGS.has(name) && next !== undefined && !next.startsWith("-")) {
+        value = next;
+        index++;
+      }
       const previous = flags.get(name);
       flags.set(name, previous === undefined ? value : value === undefined ? previous : `${previous},${value}`);
     } else positionals.push(arg);
