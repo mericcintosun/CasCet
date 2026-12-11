@@ -192,12 +192,16 @@ the address above.
 - Private keys, access tokens and `.env` files are never committed.
   `.gitignore` and `.vercelignore` exclude `*.pem`, `keys/` directories and
   `.env` files, so neither git nor a Vercel deployment picks them up.
+- Vercel skips builds of Dependabot branches
+  ([`apps/dashboard/vercel.json`](apps/dashboard/vercel.json)), so an unreviewed
+  dependency update never runs in a Vercel build.
 - Mainnet keys are never committed and are not available to CI. The release
   workflow publishes the npm packages with npm trusted publishing (OIDC) and
   needs no stored npm token; only its publish job, which runs no dependency
   code, can request the OIDC token.
 - Keys made by `pnpm --filter @cascet/e2e gen-keys` are throwaway testnet keys.
-  Never fund them on mainnet.
+  `gen-keys` creates each key file with mode 600 and never overwrites one that
+  exists. Never fund them on mainnet.
 - The maintainer demo `pnpm --filter @cascet/e2e demo-real-mainnet` pays from
   `tools/e2e/keys/agent.pem`, the path `gen-keys` writes to. On mainnet that
   file must be a dedicated payer key, created and stored separately (never a

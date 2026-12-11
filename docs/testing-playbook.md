@@ -72,8 +72,8 @@ PYTHONPATH=clients/python python3 -m unittest discover -s clients/python/tests
 ```bash
 cd contracts
 cargo fmt --check
-cargo clippy --all-targets
-cargo test        # or: cargo odra test
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked  # or: cargo odra test
 ```
 
 Expected: formatting and clippy are clean, and the Odra unit tests pass in the
@@ -272,7 +272,7 @@ with `contracts/keys/deployer_secret_key.pem` unless you pass
    | | `self` (default) | `hosted` |
    | --- | --- | --- |
    | `legacy` (default) | the original demo | refused: the hosted facilitator sends `value` |
-   | `wcspr` | settles through the self-hosted facilitator, which sends `value` | needs `CSPR_CLOUD_TOKEN`, and stops before signing today (see below) |
+   | `wcspr` | settles through the self-hosted facilitator, which sends `value` | needs `CSPR_CLOUD_TOKEN`; no hosted settle recorded yet (see below) |
 
    The gateway sends `CSPR_CLOUD_TOKEN` to the hosted facilitator raw in the
    `Authorization` header (`facilitator.authScheme: "raw"`, never `Bearer`).
@@ -283,12 +283,14 @@ with `contracts/keys/deployer_secret_key.pem` unless you pass
    `account-hash-81d557c9…` and 9,976.86 CSPR on mainnet for
    `account-hash-d8af1dc2…` (each account exists on one network only), well
    above the 2.5 CSPR a settle needs (Casper's minimum initiator balance, and
-   the hosted facilitator's gas limit per settle). `demo-real` still looks for
-   the fee payer in `kinds[].extra.feePayer`, which `/supported` no longer has,
-   so with `CASCET_FACILITATOR=hosted` it stops before anyone signs ("the
-   hosted facilitator lists no fee payer for casper:casper-test in /supported;
-   not paying"). Until that is fixed, run `demo-real` with the self-hosted
-   facilitator.
+   the hosted facilitator's gas limit per settle). `demo-real` reads the fee
+   payers from `signers` (the network's own list, then `casper:*`, where x402
+   v2 lists the signers of every network together), tells them apart on-chain,
+   and falls back to `kinds[].extra.feePayer`, which `/supported` no longer
+   has. No hosted settle on testnet has been recorded yet. Two read-only
+   checks watch this path: `pnpm --filter @cascet/e2e facilitator-watch`
+   (also run every Monday by the Facilitator watch workflow) and
+   `pnpm --filter @cascet/e2e probe-mainnet-wcspr`.
 
 4. Measure the settle gas. `demo-real` prints the measured gas of every run.
    The `cep3009-value` limit (`DEFAULT_SETTLE_PAYMENT_MOTES_BY_STYLE`) is

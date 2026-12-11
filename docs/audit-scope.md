@@ -41,11 +41,12 @@ From a clean checkout:
 
 ```bash
 cd contracts
-cargo test          # 54 tests on the Odra mock VM (49 for in-scope contracts)
+cargo test --locked # 54 tests on the Odra mock VM (49 for in-scope contracts)
 cargo odra build    # wasm, needs cargo-odra 0.1.7
 ```
 
-CI runs `cargo fmt --check`, `cargo clippy`, `cargo test` and `cargo audit` on
+CI runs `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`,
+`cargo test --locked` and `cargo audit` on
 every change (`.github/workflows/ci.yml`, job "Contracts").
 
 ## 3. Scope

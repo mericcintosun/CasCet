@@ -32,7 +32,7 @@ Install [cargo-odra](https://github.com/odradev/cargo-odra) first
 cargo odra test            # run the 54 unit tests (mock VM) — or plain `cargo test`
 cargo odra test -b casper  # build the wasm, run the tests on the Casper execution engine
 cargo fmt --check          # formatting gate
-cargo clippy --all-targets # lint gate (clean)
+cargo clippy --all-targets --locked -- -D warnings # lint gate, as in CI
 cargo odra build           # build optimized wasm into ./wasm
 # deploy: fill .env from .env.sample, then
 cargo run --bin cascet_contracts_cli -- deploy

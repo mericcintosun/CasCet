@@ -85,7 +85,7 @@ has a dry run.
 | `gen-keys` | writes throwaway ed25519 keys (`agent`, `analyst`, `seller-data`, `seller-analyst`) to `tools/e2e/keys/`, mode 600, and skips any that exist | none |
 | `demo` | a cascade: the agent pays $0.10 for `analyze_portfolio`, which buys data tools from a second gateway. Every hop settles in CX402 (CasCet test token) through CasCet's own facilitator and is recorded in the testnet `ReceiptRegistry`. The run fails unless at least three downstream payments link to the root payment | testnet |
 | `demo-real` | one paid call in CX402, settled by CasCet's own facilitator; prints the gas, refund and net cost of each transaction | testnet |
-| `demo-real-wcspr` | the same in official Wrapped CSPR, settled by CasCet's own facilitator. With `CASCET_FACILITATOR=hosted` it currently stops before signing, because it looks for the hosted fee payer where `/supported` no longer lists it (see [`docs/testing-playbook.md`](docs/testing-playbook.md)) | testnet |
+| `demo-real-wcspr` | the same in official Wrapped CSPR, settled by CasCet's own facilitator. With `CASCET_FACILITATOR=hosted` it settles through the hosted CSPR.cloud facilitator instead and needs `CSPR_CLOUD_TOKEN`; no hosted settle has been recorded yet (see [`docs/testing-playbook.md`](docs/testing-playbook.md)) | testnet |
 | `agent` | Claude buys data tools within a fixed budget, through the Anthropic API (`ANTHROPIC_API_KEY`) | testnet |
 | `connect-demo` | Claude Code (`claude -p`, logged in on a Max or Pro plan) buys the same tools through `cascet connect` | testnet |
 | `demo-real-mainnet` | one payment on Casper mainnet in CasCet's own token, not Wrapped CSPR. It does not read `contracts/keys/`: it takes `CASCET_FACILITATOR_KEY`, `CASCET_FACILITATOR_TOKEN`, `CASCET_FACILITATOR_STATE_FILE` and, for receipts on chain, `CASCET_RECORDER_KEY` from the environment. See [`docs/mainnet-readiness.md`](docs/mainnet-readiness.md) | mainnet |
@@ -103,6 +103,13 @@ Helpers:
   `fund-token 3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e <their account hash> <amount> --send`.
   For CX402 (CasCet test token), use its package hash
   `cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3` instead.
+- `facilitator-watch` is read-only. It reads the hosted CSPR.cloud facilitator's
+  `GET /supported` without credentials and fails when the `exact` scheme on
+  `casper:casper` or `casper:casper-test` is missing or the answer's shape has
+  changed. It also fails on additions, so a red run means "look", not always "broken".
+- `probe-mainnet-wcspr` is read-only. It reads the official Wrapped CSPR contract on
+  mainnet from a public node: its package versions and lock status, the arguments of
+  `transfer_with_authorization`, and its name, symbol and decimals.
 - `settle-report <tx-hash> …` is read-only. It prints the gas limit, consumed gas, refund
   and net cost of settle transactions (`--network casper:casper` for mainnet).
 - `facilitator` runs CasCet's own facilitator on its own, as the
@@ -134,8 +141,8 @@ PYTHONPATH=clients/python python3 -m unittest discover -s clients/python/tests
 ```bash
 cd contracts
 cargo fmt --check
-cargo clippy --all-targets
-cargo test          # Odra unit tests in the mock VM (or: cargo odra test)
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked # Odra unit tests in the mock VM (or: cargo odra test)
 ```
 
 ## What CI checks
@@ -147,14 +154,18 @@ Every pull request to `main` runs ([`.github/workflows`](.github/workflows)):
   workflow builds and tests on Node 24 too);
 - the Python client's unit tests;
 - `pnpm audit --prod --audit-level=high`;
-- `cargo fmt --check`, `cargo clippy --all-targets`, `cargo test` and
-  `cargo audit` for the contracts;
+- `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`,
+  `cargo test --locked` and `cargo audit` for the contracts;
 - `node scripts/check-docs.mjs`: no retired or false phrases outside
   `docs/archive/`, and every command that runs or installs a `@cascet` package
   pins the version in that package's `package.json`. Known hits in files that
   other pull requests rewrite are listed in the script's `PENDING` list: they
   are printed but do not fail the check yet;
 - CodeQL for TypeScript/JavaScript, Python, Rust and the workflows.
+
+The same checks also run on `main` every Monday. On Mondays the
+[Facilitator watch](.github/workflows/facilitator-watch.yml) workflow also
+checks the hosted facilitator (see `facilitator-watch` under Maintainer demos).
 
 ## Dependencies
 
@@ -165,6 +176,18 @@ Every pull request to `main` runs ([`.github/workflows`](.github/workflows)):
   pins. An advisory may only be accepted under `auditConfig` with a comment that
   says why and what change removes it.
 - GitHub Actions are pinned to full commit SHAs with the version in a comment.
+- Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) proposes a release
+  only once it has been public for seven days; security updates do not wait.
+  Minor and patch updates come as one grouped pull request a week, the GitHub
+  Actions as another, and the Odra crates together.
+- `@x402/*`, the payment SDK, comes in a group of its own, majors included. Treat
+  each one as a planned migration: read the release notes and run the payment
+  tests before merging.
+- Majors of `next`, `tailwindcss`, `tailwind-merge`, `lucide-react` and
+  `@types/node` are ignored until February 2027.
+- An Odra update also changes the proxy wasm that `wrap-wcspr` checks by size and
+  SHA-256 (`tools/e2e/src/odra-proxy.ts`). Update that pin, and measure one testnet
+  deposit, in the same pull request.
 
 ## Pull requests
 

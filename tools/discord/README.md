@@ -11,7 +11,7 @@ role/channel/message/event by name and only creates what's missing.
 > Why a script and not a Discord MCP server? Same result, no extra moving parts —
 > `discord.js` + a bot token is all it needs, and it re-runs cleanly. If you
 > prefer an MCP-driven flow, the capability reference is in
-> [`docs/discord-mcp-handoff.md`](../../docs/discord-mcp-handoff.md).
+> [`docs/archive/buildathon-2026/discord-mcp-handoff.md`](../../docs/archive/buildathon-2026/discord-mcp-handoff.md).
 
 ## 1. Create a bot (2 min)
 
