@@ -32,6 +32,7 @@ import {
   jsonKeyPathNote,
   KEYGEN_COMMAND,
   KEYGEN_SCRIPT,
+  keygenCommand,
   knownToken,
   limitHints,
   listedSellerName,
@@ -796,6 +797,11 @@ test("the key command is the README's, and a shell hands its script to node unch
   );
   assert.doesNotMatch(KEYGEN_SCRIPT, /["$`\\!]/);
   assert.equal(DEFAULT_KEY_PATH, "~/.cascet/agent.pem");
+  // The same command for another key file in ~/.cascet (the seller's fee payer on /sell); only plain names.
+  assert.equal(keygenCommand("fee-payer.pem"), KEYGEN_COMMAND.replace(/agent\.pem$/, "fee-payer.pem"));
+  for (const bad of ["../agent.pem", "a b.pem", "agent", "$(x).pem", "key.pem;rm"]) {
+    assert.throws(() => keygenCommand(bad), /not a plain \.pem file name/, bad);
+  }
 });
 
 test(

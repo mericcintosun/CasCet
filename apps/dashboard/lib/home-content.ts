@@ -47,6 +47,12 @@ const PRESET = CONNECT_PRESETS[PUBLIC_TEST_PRESET_ID];
 /** The per-call limit of the /connect preset, in whole tokens ("1"): below every price, so the first call is refused. */
 export const PRESET_PER_CALL = formatUnits(PRESET.maxPerCallRaw, PRESET.decimals);
 
+/** The /connect preset's limits in raw units, as the bridge reads them (the homepage's refusal card). */
+export const PRESET_LIMITS_RAW = { perCall: PRESET.maxPerCallRaw, perSession: PRESET.maxSessionRaw } as const;
+
+/** EXAMPLE_TOOL's price in raw units of test Wrapped CSPR (9 decimals), the amount its 402 asks for. */
+export const EXAMPLE_TOOL_PRICE_RAW = "5850000000";
+
 // ── Where CasCet stands ──────────────────────────────────────────────────
 
 /** The date the status table was last checked against its links. Change it with every review. */

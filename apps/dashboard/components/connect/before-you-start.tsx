@@ -6,7 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { DEFAULT_KEY_PATH, KEYGEN_COMMAND } from "@/lib/connect-config";
-import { MAINNET_PLANNED_TEXT, TEST_TOKENS_URL } from "@/lib/site";
+import { MAINNET_PLANNED_TEXT, TEST_TOKENS_LABEL, TEST_TOKENS_NOTE, TEST_TOKENS_URL } from "@/lib/site";
 
 /** "Before you start" on /connect: the agent's own key, its funding, and where to keep it. */
 export function BeforeYouStart() {
@@ -34,9 +34,16 @@ export function BeforeYouStart() {
             <li>{MAINNET_PLANNED_TEXT}, paid in official Wrapped CSPR.</li>
             <li>The key needs no CSPR for network fees.</li>
           </ul>
-          <Button asChild variant="outline" size="sm">
-            <SmartLink href={TEST_TOKENS_URL}>Get test tokens</SmartLink>
-          </Button>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Button asChild variant="outline" size="sm">
+              <SmartLink href={TEST_TOKENS_URL} aria-describedby="test-tokens-note">
+                {TEST_TOKENS_LABEL}
+              </SmartLink>
+            </Button>
+            <p id="test-tokens-note" className="text-xs">
+              {TEST_TOKENS_NOTE}
+            </p>
+          </div>
         </Step>
 
         <Step n={3} id="step-keep" title="Keep the key away from your agent">

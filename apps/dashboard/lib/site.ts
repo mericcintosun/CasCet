@@ -72,6 +72,10 @@ export const PARTNER_CONTACT = {
 
 /** D5 test-token channel (an issue form; the maintainer sends a small amount by hand): default = recommendation, confirm before merge. */
 export const TEST_TOKENS_URL = "https://github.com/mericcintosun/CasCet/issues/new?template=testnet_tokens.yml";
+/** D5 the text of every TEST_TOKENS_URL button: a request, not an instant faucet. Changes with the channel. */
+export const TEST_TOKENS_LABEL = "Request test tokens";
+/** D5 the line beside every TEST_TOKENS_URL button. Changes with the channel. */
+export const TEST_TOKENS_NOTE = "A maintainer sends a small amount of test tokens by hand.";
 
 /** D6 credential (cohort), null to hide it everywhere: default = recommendation, confirm before merge. */
 export const COHORT: TextLink | null = { text: "Casper Forward · Cohort 1", href: "https://forward.casper.network/teams" };

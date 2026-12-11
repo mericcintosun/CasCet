@@ -12,8 +12,9 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CopyButton } from "@/components/copy-button";
+import { ExternalLink } from "@/components/links";
 import { parseAssetInput, parsePayeeInput, resolvePayTo } from "@/lib/casper/keys";
-import { cliCommand, rawToTokens, shellQuote } from "@/lib/connect-config";
+import { cliCommand, keygenCommand, rawToTokens } from "@/lib/connect-config";
 import { CliPinNote } from "@/components/cli-pin-note";
 import { formatUtcDate } from "@/lib/format-date";
 import {
@@ -32,6 +33,7 @@ import {
   type SetupForm,
   type ToolRow,
 } from "@/lib/sell-setup";
+import { GITHUB_URL, ONCHAIN_DOC_URL } from "@/lib/site";
 import { useAccountHashes } from "@/lib/use-account-hashes";
 import { shortHex } from "@/lib/utils";
 
@@ -42,19 +44,50 @@ import { shortHex } from "@/lib/utils";
  * through the self-hosted facilitator.
  */
 
+/** The key file of the self-hosted facilitator's fee payer, in ~/.cascet next to a buyer's agent.pem. */
+const FEE_PAYER_KEY_FILE = "fee-payer.pem";
+
+/** The folder `git clone GITHUB_URL` creates ("CasCet"). */
+const CHECKOUT_DIR = new URL(GITHUB_URL).pathname.split("/").filter(Boolean).at(-1) ?? "CasCet";
+
 /**
- * One line that starts CasCet's self-hosted facilitator for this seller. It
- * only settles to the accounts in CASCET_SELLER_ACCOUNT_HASH and in the tokens
- * in CASCET_ALLOWED_ASSETS (default: CX402, CasCet's testnet token), and pnpm
- * runs the script from tools/e2e, so the key path must be absolute.
+ * Before the self-hosted facilitator can run: a CasCet checkout to run it
+ * from, and a new key for its fee payer, made with the same command as the
+ * buyer's key on /connect.
+ */
+const FACILITATOR_SETUP = [
+  `git clone ${GITHUB_URL} && cd ${CHECKOUT_DIR} && pnpm install && pnpm build`,
+  keygenCommand(FEE_PAYER_KEY_FILE),
+].join("\n");
+
+/**
+ * One line that starts CasCet's self-hosted facilitator for this seller, from
+ * the checkout. It only settles to the accounts in CASCET_SELLER_ACCOUNT_HASH
+ * and in the tokens in CASCET_ALLOWED_ASSETS (default: CX402, CasCet's testnet
+ * token). pnpm runs the script from tools/e2e, so the key path is absolute:
+ * "$HOME/…" in double quotes, which the shell expands.
  */
 function facilitatorHowto(payTo: string | null, assetHash: string | null): string {
   const env = [
-    "CASCET_FACILITATOR_KEY=/absolute/path/to/fee-payer.pem",
+    `CASCET_FACILITATOR_KEY="$HOME/.cascet/${FEE_PAYER_KEY_FILE}"`,
     `CASCET_SELLER_ACCOUNT_HASH=${payTo ?? "00<your account hash>"}`,
     ...(assetHash && assetHash !== CX402_HASH ? [`CASCET_ALLOWED_ASSETS=${assetHash}`] : []),
   ];
   return `${env.join(" ")} pnpm --filter @cascet/e2e facilitator`;
+}
+
+/** A command block with its copy button. */
+function CommandBlock({ code, label }: { code: string; label: string }) {
+  return (
+    <div className="relative">
+      <div className="absolute right-2 top-2">
+        <CopyButton text={code} label={label} />
+      </div>
+      <pre tabIndex={0} className="overflow-x-auto rounded-lg border bg-background/50 p-3 pr-12 font-mono text-[11.5px] leading-relaxed">
+        {code}
+      </pre>
+    </div>
+  );
 }
 
 /** Props a Field hands to its control: the error and hint it describes, and whether it is invalid. */
@@ -249,13 +282,7 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
   });
 
   const howto = facilitatorHowto(payTo, asset.ok ? asset.hash : null);
-
-  // The server name is user input: shell-quoted like everything else that is copied into a terminal.
-  const sellerCommands = [
-    cliCommand(`init ${shellQuote(s.name.trim() || "my-paid-mcp")}`),
-    `# replace the generated cascet.config.json with the one on this page (or download it)`,
-    `${cliCommand("wrap")}   # your MCP server is now paid`,
-  ].join("\n");
+  const selfHosted = s.settlement === "self-hosted";
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
@@ -417,15 +444,16 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
               <TabsContent value="self-hosted" className="space-y-2 text-xs leading-relaxed text-muted-foreground">
                 <p>
                   {SETUP_TOKENS["self-hosted"].label} takes an <code>amount</code> argument in{" "}
-                  <code>transfer_with_authorization</code>, so only CasCet&apos;s self-hosted facilitator settles it. Run that
-                  facilitator next to your gateway, from a CasCet checkout:
+                  <code>transfer_with_authorization</code>, so only CasCet&apos;s self-hosted facilitator settles it. You run that
+                  facilitator next to your gateway, from a CasCet checkout: Run it has the commands.
                 </p>
-                <pre tabIndex={0} className="overflow-x-auto rounded-md border bg-background/50 p-2 font-mono text-[11px] text-foreground">
-                  {howto}
-                </pre>
                 <p>
-                  It listens on {DEFAULT_SELF_HOSTED_FACILITATOR_URL}, pays the network fee of each settle from that funded key and
-                  only settles to the account in <code>CASCET_SELLER_ACCOUNT_HASH</code> (see docs/onchain.md).
+                  It listens on {DEFAULT_SELF_HOSTED_FACILITATOR_URL}, pays the network fee of each settle from a key you fund with
+                  testnet CSPR, and only settles to the account in <code>CASCET_SELLER_ACCOUNT_HASH</code> (see{" "}
+                  <ExternalLink href={ONCHAIN_DOC_URL} className="underline underline-offset-4">
+                    docs/onchain.md
+                  </ExternalLink>
+                  ).
                 </p>
               </TabsContent>
               <TabsContent value="hosted" className="space-y-2 text-xs leading-relaxed text-muted-foreground">
@@ -742,30 +770,26 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
             <CardHeading>Run it</CardHeading>
           </CardHeader>
           <CardContent className="space-y-3">
-            {s.settlement === "self-hosted" && (
-              <div className="space-y-1.5">
-                <p className="text-xs text-muted-foreground">1. Start the self-hosted facilitator (CasCet checkout):</p>
-                <div className="relative">
-                  <div className="absolute right-2 top-2">
-                    <CopyButton text={howto} label="the facilitator command" />
-                  </div>
-                  <pre tabIndex={0} className="overflow-x-auto rounded-lg border bg-background/50 p-3 pr-12 font-mono text-[11.5px] leading-relaxed">
-                    {howto}
-                  </pre>
-                </div>
-              </div>
-            )}
-            <div className="space-y-1.5">
-              <p className="text-xs text-muted-foreground">{s.settlement === "self-hosted" ? "2. " : ""}Start the paid gateway:</p>
-              <div className="relative">
-                <div className="absolute right-2 top-2">
-                  <CopyButton text={sellerCommands} label="the gateway commands" />
-                </div>
-                <pre tabIndex={0} className="overflow-x-auto rounded-lg border bg-background/50 p-3 pr-12 font-mono text-[11.5px] leading-relaxed">
-                  {sellerCommands}
-                </pre>
-              </div>
-            </div>
+            <ol className="list-decimal space-y-4 pl-4 text-xs leading-relaxed text-muted-foreground marker:text-muted-foreground">
+              {selfHosted && (
+                <li className="space-y-1.5">
+                  <p>Get CasCet and make a key for the facilitator&apos;s fee payer:</p>
+                  <CommandBlock code={FACILITATOR_SETUP} label="the checkout and key commands" />
+                  <p>
+                    Fund the public key it prints with testnet CSPR: each settle pays its network fee from it. Then start the
+                    facilitator, from the checkout:
+                  </p>
+                  <CommandBlock code={howto} label="the facilitator command" />
+                </li>
+              )}
+              <li>
+                Save the config above as <code className="text-foreground">cascet.config.json</code> next to your server.
+              </li>
+              <li className="space-y-1.5">
+                <p>{selfHosted ? "In a second terminal, from that folder, start" : "From that folder, start"} the paid gateway:</p>
+                <CommandBlock code={cliCommand("wrap")} label="the gateway command" />
+              </li>
+            </ol>
             <CliPinNote />
             {connectHref ? (
               <Button asChild variant="outline" size="sm" className="w-full gap-1.5">

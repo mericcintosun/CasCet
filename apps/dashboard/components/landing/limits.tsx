@@ -1,10 +1,8 @@
-import Link from "next/link";
-import { ArrowRight, Coins, Gauge, KeyRound, UserCheck, Wallet } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { SectionHeading } from "@/components/landing/section-heading";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { EXAMPLE_NETWORK_LABEL } from "@/lib/home-content";
-import { SET_LIMITS_HREF, SET_LIMITS_LABEL } from "@/lib/site";
+import { EXAMPLE_NETWORK_LABEL, EXAMPLE_TOOL, EXAMPLE_TOOL_PRICE_RAW, PRESET_LIMITS_RAW, PRESET_PER_CALL } from "@/lib/home-content";
+import { TOKEN_LABELS } from "@/lib/gateways";
 
 /**
  * The four limits `cascet connect` requires before it starts
@@ -13,25 +11,21 @@ import { SET_LIMITS_HREF, SET_LIMITS_LABEL } from "@/lib/site";
  */
 const LIMITS = [
   {
-    icon: UserCheck,
     title: "Who it may pay",
     setting: "CASCET_ALLOWED_PAYTO",
     body: "A list of seller accounts. A payment request that names anyone else is refused.",
   },
   {
-    icon: Coins,
     title: "In which token",
     setting: "CASCET_ALLOWED_ASSETS",
     body: "A list of tokens. A request to pay in any other token is refused.",
   },
   {
-    icon: Gauge,
     title: "How much per call",
     setting: "CASCET_MAX_PER_CALL",
     body: "The most a single tool call may cost. A higher price is refused.",
   },
   {
-    icon: Wallet,
     title: "How much per session",
     setting: "CASCET_MAX_SESSION",
     body: "The total the agent may spend per token while the bridge runs. Once it is used up, every further payment is refused.",
@@ -51,26 +45,18 @@ export function LimitsSection() {
           </p>
         </SectionHeading>
 
-        <ul className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {LIMITS.map((limit) => (
-            <li key={limit.setting} className="min-w-0">
-              <Card className="h-full">
-                <CardHeader>
-                  <span className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20">
-                    <limit.icon className="h-[18px] w-[18px]" aria-hidden />
-                  </span>
-                  <CardTitle className="text-base">
-                    <h3>{limit.title}</h3>
-                  </CardTitle>
-                  <CardDescription className="break-all font-mono text-xs">{limit.setting}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm leading-relaxed text-muted-foreground">{limit.body}</p>
-                </CardContent>
-              </Card>
-            </li>
-          ))}
-        </ul>
+        {/* One card, one row per limit; the 1px gaps over the border colour draw the lines between them. */}
+        <Card className="mt-12 overflow-hidden">
+          <ul className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
+            {LIMITS.map((limit) => (
+              <li key={limit.setting} className="min-w-0 bg-card p-4 sm:p-5">
+                <h3 className="text-base font-semibold leading-snug">{limit.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{limit.body}</p>
+                <p className="mt-2 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{limit.setting}</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
 
         <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
           <RefusalCard />
@@ -109,12 +95,6 @@ export function LimitsSection() {
                   </li>
                 ))}
               </ul>
-              <Button asChild variant="outline" size="sm" className="mt-6">
-                <Link href={SET_LIMITS_HREF}>
-                  {SET_LIMITS_LABEL}
-                  <ArrowRight className="h-4 w-4" aria-hidden />
-                </Link>
-              </Button>
             </CardContent>
           </Card>
         </div>
@@ -134,31 +114,40 @@ export function LimitsSection() {
 }
 
 /**
- * What the agent gets back when a price is over the per-call limit: the
- * bridge's real refusal text (packages/client/src/policy.ts, "price … exceeds
- * the per-call budget …", prefixed "payment refused:" by paying-fetch.ts).
+ * The first call of "Try it on testnet", in the bridge's raw units: the
+ * /connect preset's limits, the example tool's price, and the bridge's reason
+ * for refusing it (packages/client/src/policy.ts). The gateway also offers
+ * CasCet's test token, which the preset does not allow, so the bridge's full
+ * message gives that reason too; the line under the block says so.
  */
 function RefusalCard() {
   return (
     <Card className="h-full min-w-0 overflow-hidden">
       <p className="border-b border-border px-5 py-3 text-xs text-muted-foreground">A price above your limit</p>
-      <pre className="whitespace-pre-wrap break-words p-5 font-mono text-[13px] leading-relaxed text-foreground">
+      <pre className="whitespace-pre-wrap p-5 font-mono text-[13px] leading-relaxed text-foreground [overflow-wrap:anywhere]">
         <code>
-          <span className="text-muted-foreground"># your rules (1000000000 = 1 token)</span>
-          {"\n"}CASCET_MAX_PER_CALL=<span className="text-primary">1000000000</span>
-          {"\n"}CASCET_MAX_SESSION=<span className="text-primary">5000000000</span>
+          <span className="text-muted-foreground">
+            # your rules ({PRESET_LIMITS_RAW.perCall} = {PRESET_PER_CALL} test WCSPR)
+          </span>
+          {"\n"}CASCET_MAX_PER_CALL=<span className="text-primary">{PRESET_LIMITS_RAW.perCall}</span>
+          {"\n"}CASCET_MAX_SESSION=<span className="text-primary">{PRESET_LIMITS_RAW.perSession}</span>
           {"\n\n"}
-          <span className="text-muted-foreground"># a tool asks for 2 tokens</span>
+          <span className="text-muted-foreground">
+            # {EXAMPLE_TOOL.id} asks {EXAMPLE_TOOL.price} test WCSPR
+          </span>
           {"\n"}
           <span className="text-warning">← 402 Payment Required</span>
-          <span className="text-muted-foreground"> · amount: 2000000000</span>
+          <span className="text-muted-foreground"> · amount: {EXAMPLE_TOOL_PRICE_RAW}</span>
           {"\n\n"}
-          <span className="text-destructive">✗ payment refused:</span> price 2000000000 exceeds the per-call budget 1000000000
+          <span className="text-destructive">✗ refused:</span> price {EXAMPLE_TOOL_PRICE_RAW} exceeds the per-call budget {PRESET_LIMITS_RAW.perCall}
           {"\n\n"}
           <span className="text-success">✓ nothing was signed</span>
           <span className="text-muted-foreground"> · nothing left the wallet</span>
         </code>
       </pre>
+      <p className="border-t border-border px-5 py-3 text-xs leading-relaxed text-muted-foreground">
+        The gateway also accepts {TOKEN_LABELS.cx402}, which these rules do not allow, so the bridge refuses that too.
+      </p>
     </Card>
   );
 }

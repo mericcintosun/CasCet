@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { GatewayPrices } from "@/lib/gateway-prices";
 import { NETWORK_LABELS, type Gateway } from "@/lib/gateways";
-import { TEST_TOKENS_URL } from "@/lib/site";
+import { TEST_TOKENS_LABEL, TEST_TOKENS_NOTE, TEST_TOKENS_URL } from "@/lib/site";
 import { CHECK_IDS, CHECK_INFO, STATUS_TTL_MS } from "@/lib/status";
 import {
   TOOLS_COPY,
@@ -174,10 +174,17 @@ export function GatewayCard({ gateway, prices }: { gateway: Gateway; prices: Gat
             )}
             {testnet && (
               <Button asChild variant="outline">
-                <SmartLink href={TEST_TOKENS_URL}>{TOOLS_COPY.getTestTokens}</SmartLink>
+                <SmartLink href={TEST_TOKENS_URL} aria-describedby={`${gateway.id}-test-tokens-note`}>
+                  {TEST_TOKENS_LABEL}
+                </SmartLink>
               </Button>
             )}
           </div>
+        )}
+        {testnet && (
+          <p id={`${gateway.id}-test-tokens-note`} className="mt-3 text-sm text-muted-foreground">
+            {TEST_TOKENS_NOTE}
+          </p>
         )}
         <p className="mt-3 text-sm text-muted-foreground">{TOOLS_COPY.settleLatency}</p>
 

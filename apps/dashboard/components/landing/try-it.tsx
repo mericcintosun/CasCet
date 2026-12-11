@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { GatewayStatusBadge } from "@/components/gateway-status-badge";
 import { SectionHeading } from "@/components/landing/section-heading";
-import { ExternalLink } from "@/components/links";
+import { ExternalLink, SmartLink } from "@/components/links";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { pricingUrlOf, type GatewayPrices } from "@/lib/gateway-prices";
@@ -9,7 +9,7 @@ import { NETWORK_LABELS, PUBLIC_TEST_GATEWAY } from "@/lib/gateways";
 import { EXAMPLE_LIMITS, EXAMPLE_TOOL, PRESET_PER_CALL } from "@/lib/home-content";
 import { formatUtcDateTime } from "@/lib/format-date";
 import { homePriceRows } from "@/lib/home-prices";
-import { SET_LIMITS_HREF, TEST_TOKENS_URL } from "@/lib/site";
+import { SET_LIMITS_HREF, TEST_TOKENS_LABEL, TEST_TOKENS_NOTE, TEST_TOKENS_URL } from "@/lib/site";
 
 /** The public block explorer of Casper testnet. */
 const TESTNET_EXPLORER_URL = "https://testnet.cspr.live";
@@ -56,9 +56,14 @@ export function TrySection({ prices }: { prices: GatewayPrices | null }) {
               <Link href="/tools">See paid tools</Link>
             </Button>
             <Button asChild variant="outline">
-              <ExternalLink href={TEST_TOKENS_URL}>Get test tokens</ExternalLink>
+              <SmartLink href={TEST_TOKENS_URL} aria-describedby="try-test-tokens-note">
+                {TEST_TOKENS_LABEL}
+              </SmartLink>
             </Button>
           </div>
+          <p id="try-test-tokens-note" className="mt-3 text-sm text-muted-foreground">
+            {TEST_TOKENS_NOTE}
+          </p>
         </div>
 
         <GatewayCard prices={prices} />
@@ -89,7 +94,7 @@ function GatewayCard({ prices }: { prices: GatewayPrices | null }) {
   const asOf = prices ? formatUtcDateTime(prices.asOf) : null;
   return (
     <Card className="self-start bg-background">
-      <CardHeader className="space-y-3">
+      <CardHeader className="space-y-3 p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <CardTitle className="text-base">
             <h3>{PUBLIC_TEST_GATEWAY.name}</h3>
@@ -100,12 +105,12 @@ function GatewayCard({ prices }: { prices: GatewayPrices | null }) {
           {NETWORK_LABELS[PUBLIC_TEST_GATEWAY.network]} · paid in test tokens that have no value
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
         {rows ? (
           <ul className="divide-y divide-border border-y border-border">
             {rows.map((row) => (
               <li key={row.toolId} className="flex items-start justify-between gap-4 py-3">
-                <code className="min-w-0 break-all pt-0.5 font-mono text-sm">{row.toolId}</code>
+                <code className="min-w-0 pt-0.5 font-mono text-sm [overflow-wrap:anywhere]">{row.toolId}</code>
                 <span className="shrink-0 text-right text-sm">
                   {!row.listed ? (
                     <span className="text-muted-foreground">Not listed right now</span>

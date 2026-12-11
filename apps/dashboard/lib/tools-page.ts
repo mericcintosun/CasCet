@@ -22,7 +22,6 @@ export const TOOLS_COPY = {
   lead:
     "MCP servers that accept CasCet payments, checked live when you open this page. Add one to your agent with its limits filled in, and change them before you copy.",
   addToAgent: "Add to my agent",
-  getTestTokens: "Get test tokens",
   settleLatency: "A paid call takes a few seconds longer while the payment settles on Casper: 4 to 14 s in our testnet runs.",
   noTestnetGateway: "No testnet gateway is listed right now.",
   noMainnetGateway: "No mainnet gateway yet. Design partners' tools appear here once they take payments on mainnet.",

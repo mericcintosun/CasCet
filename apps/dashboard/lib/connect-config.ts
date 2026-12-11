@@ -469,8 +469,18 @@ export const DEFAULT_KEY_PATH = "~/.cascet/agent.pem";
 export const KEYGEN_SCRIPT =
   "const c=require('node:crypto'),f=require('node:fs');const{privateKey:k,publicKey:p}=c.generateKeyPairSync('ed25519');f.writeFileSync(process.argv[1],k.export({type:'pkcs8',format:'pem'}),{mode:0o600,flag:'wx'});console.log('public key: 01'+p.export({type:'spki',format:'der'}).subarray(-32).toString('hex'))";
 
+/**
+ * The key command for a new key file in ~/.cascet (made readable only by you):
+ * "agent.pem" for the buyer, "fee-payer.pem" for a seller's self-hosted
+ * facilitator. `fileName` is a plain file name, so it needs no quoting.
+ */
+export function keygenCommand(fileName: string): string {
+  if (!/^[A-Za-z0-9_-]+\.pem$/.test(fileName)) throw new Error(`not a plain .pem file name: ${fileName}`);
+  return `mkdir -p -m 700 ~/.cascet && node -e "${KEYGEN_SCRIPT}" ~/.cascet/${fileName}`;
+}
+
 /** Step 1 of "Before you start", the same command as the README's "Try it" block. macOS and Linux; on Windows, WSL. */
-export const KEYGEN_COMMAND = `mkdir -p -m 700 ~/.cascet && node -e "${KEYGEN_SCRIPT}" ${DEFAULT_KEY_PATH}`;
+export const KEYGEN_COMMAND = keygenCommand(DEFAULT_KEY_PATH.slice("~/.cascet/".length));
 
 /** What the limits do not do, worded as on the homepage. */
 export const HONEST_LIMITS = [

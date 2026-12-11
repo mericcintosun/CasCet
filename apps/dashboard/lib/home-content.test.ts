@@ -48,6 +48,21 @@ test("the /connect preset refuses the first call, and its session limit is the e
   assert.equal(formatUnits(preset.maxSessionRaw, preset.decimals), home.EXAMPLE_LIMITS.perSession);
 });
 
+test("the refusal card shows the Try it example in raw units, with the bridge's own reason", () => {
+  const tool = prices.tools.find((t) => t.toolId === home.EXAMPLE_TOOL.id);
+  const price = tool?.prices.find((p) => p.asset === OFFICIAL_WCSPR["casper:casper-test"]);
+  assert.equal(home.EXAMPLE_TOOL_PRICE_RAW, price?.amountRaw);
+  assert.equal(formatUnits(home.EXAMPLE_TOOL_PRICE_RAW, 9), home.EXAMPLE_TOOL.price);
+  const preset = CONNECT_PRESETS[PUBLIC_TEST_PRESET_ID];
+  assert.deepEqual(home.PRESET_LIMITS_RAW, { perCall: preset.maxPerCallRaw, perSession: preset.maxSessionRaw });
+  assert.ok(BigInt(home.EXAMPLE_TOOL_PRICE_RAW) > BigInt(home.PRESET_LIMITS_RAW.perCall), "the example price is refused");
+  // The card prints the bridge's reason for a price over the per-call limit.
+  const policy = readFileSync(new URL("../../../packages/client/src/policy.ts", import.meta.url), "utf8");
+  assert.ok(policy.includes("`price ${amount} exceeds the per-call budget ${this.maxPerCall}`"));
+  const card = readFileSync(new URL("../components/landing/limits.tsx", import.meta.url), "utf8");
+  assert.ok(card.includes("price {EXAMPLE_TOOL_PRICE_RAW} exceeds the per-call budget {PRESET_LIMITS_RAW.perCall}"));
+});
+
 test("Where CasCet stands has seven rows, each with a link to check it", () => {
   assert.equal(home.STATUS_ROWS.length, 7);
   assert.match(home.STATUS_REVIEWED_ON, /^\d{4}-\d{2}-\d{2}$/);
