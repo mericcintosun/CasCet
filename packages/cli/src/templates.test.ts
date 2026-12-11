@@ -190,7 +190,7 @@ describe("cascet init --network mainnet (ENG-4, PRODUCT-6)", () => {
       npxCommands(steps),
       ["account-hash", "wrap", "connect"].map(command => `npx -y @cascet/cli@0.1.2 ${command}`),
     );
-    for (const repoOnly of [/pnpm/, /checkout/i, /git clone/, /github\.com/, /@cascet\/e2e/, /CASCET_FACILITATOR_KEY/]) {
+    for (const repoOnly of [/pnpm/, /checkout/i, /git clone/, /github/i, /@cascet\/e2e/, /CASCET_FACILITATOR_KEY/]) {
       assert.doesNotMatch(steps, repoOnly);
     }
     assert.match(steps, /"tokensPerUsd"[\s\S]*1 \/ the CSPR price/);

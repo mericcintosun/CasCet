@@ -151,7 +151,8 @@ describe("environment references in the config", () => {
       ],
     ];
     for (const [input, expected] of cases) {
-      assert.match(envError(() => resolveConfigEnv(config(input), { OTHER: SECRET })), new RegExp(expected.replace(/[.]/g, "\\.")));
+      const message = envError(() => resolveConfigEnv(config(input), { OTHER: SECRET }));
+      assert.ok(message.includes(expected), message);
     }
   });
 
