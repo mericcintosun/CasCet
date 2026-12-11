@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Logo, LogoMark } from "@/components/logo";
+import { LogoMark } from "@/components/logo";
 import { CinematicIntro } from "@/components/landing/cinematic-intro";
 import { Steps } from "@/components/landing/steps";
 import { GetStarted } from "@/components/landing/get-started";
@@ -104,7 +104,6 @@ export default function LandingPage() {
       <Roadmap />
       <Faq />
       <FinalCta />
-      <Footer />
     </div>
   );
 }
@@ -804,88 +803,6 @@ function FinalCta() {
         </Reveal>
       </div>
     </section>
-  );
-}
-
-/* ── Footer ────────────────────────────────────────────────────────────── */
-function Footer() {
-  const socials = [
-    { href: SOCIALS.x, label: "X", Icon: XIcon },
-    { href: SOCIALS.issues, label: "GitHub issues", Icon: MessageSquare },
-    { href: SOCIALS.github, label: "GitHub", Icon: Github },
-  ];
-  return (
-    <footer className="border-t border-border">
-      <div className="mx-auto max-w-6xl px-6 py-12">
-        <div className="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
-          <div className="max-w-xs">
-            <Logo subtitle="Agent payments, under control" />
-            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-              Paid MCP tools on Casper, with spending limits for the agents that buy them.
-            </p>
-            <div className="mt-5 flex items-center gap-2">
-              {socials.map(s => (
-                <Link
-                  key={s.label}
-                  href={s.href}
-                  target="_blank"
-                  aria-label={s.label}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
-                >
-                  <s.Icon />
-                </Link>
-              ))}
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-x-12 gap-y-2 text-sm sm:grid-cols-3">
-            <FooterCol
-              title="Product"
-              links={[["Dashboard", "/dashboard"], ["Playground", "/playground"], ["Explorer", "/explorer"], ["Status", "/status"]]}
-            />
-            <FooterCol
-              title="Learn"
-              links={[["Spending limits", "#limits"], ["How it works", "#how"], ["On-chain budgets", "#cascade"], ["Roadmap", "#roadmap"]]}
-            />
-            <FooterCol
-              title="Build"
-              links={[
-                ["Seller config", "/build"],
-                ["Buyer setup", "/connect"],
-                ["GitHub", SOCIALS.github],
-                ["Issues & questions", SOCIALS.issues],
-                ["x402 spec", `${GH}/blob/main/docs/x402-mcp-spec.md`],
-              ]}
-            />
-          </div>
-        </div>
-        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-border pt-6 sm:flex-row">
-          <p className="font-mono text-xs text-muted-foreground">Casper Agentic Buildathon 2026 · Apache-2.0</p>
-          <p className="font-mono text-xs text-muted-foreground">Built on Casper</p>
-        </div>
-      </div>
-    </footer>
-  );
-}
-
-function FooterCol({ title, links }: { title: string; links: [string, string][] }) {
-  return (
-    <div>
-      <div className="mb-2.5 font-mono text-xs uppercase tracking-wide text-muted-foreground">{title}</div>
-      <ul className="space-y-2">
-        {links.map(([label, href]) => (
-          <li key={label}>
-            <Link
-              href={href}
-              target={href.startsWith("http") ? "_blank" : undefined}
-              rel={href.startsWith("http") ? "noreferrer" : undefined}
-              className="text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
