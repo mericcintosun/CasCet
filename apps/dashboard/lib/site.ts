@@ -46,7 +46,14 @@ export const X_HANDLE = `@${new URL(X_URL).pathname.split("/").filter(Boolean)[0
 
 /** Files and pages in the repository, derived from GITHUB_URL. */
 export const GITHUB_ISSUES_URL = `${GITHUB_URL}/issues`;
-export const GITHUB_RELEASES_URL = `${GITHUB_URL}/releases`;
+/**
+ * The GitHub release page of one version's tag ("0.1.1" → …/releases/tag/v0.1.1).
+ * It shows the tag until the release notes are published, then the notes. The
+ * releases list itself stays empty until the first release is published.
+ */
+export function githubReleaseUrl(version: string): string {
+  return `${GITHUB_URL}/releases/tag/v${encodeURIComponent(version)}`;
+}
 export const SECURITY_POLICY_URL = `${GITHUB_URL}/blob/main/SECURITY.md`;
 export const X402_MCP_SPEC_URL = `${GITHUB_URL}/blob/main/docs/x402-mcp-spec.md`;
 export const ONCHAIN_DOC_URL = `${GITHUB_URL}/blob/main/docs/onchain.md`;

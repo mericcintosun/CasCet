@@ -14,7 +14,7 @@ const TRUST_LINE = [
   "Open source (Apache-2.0)",
   "Listed in the official MCP Registry",
   "Payments go straight from buyer to seller",
-  "Internal security review, not externally audited",
+  "Internal security reviews, not externally audited",
 ];
 
 /**

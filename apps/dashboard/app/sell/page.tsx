@@ -9,6 +9,7 @@ import { SmartLink } from "@/components/links";
 import { getGatewayPrices } from "@/lib/gateway-prices";
 import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways";
 import {
+  APPLY_BUTTON_LABEL,
   APPLY_ID,
   APPLY_TITLE,
   DIY_BUTTON_LABEL,
@@ -111,14 +112,13 @@ export default async function SellPage() {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               {/* In-page anchors: plain links, so the browser scrolls and the setup opens (app/sell/do-it-yourself.tsx). */}
               <Button asChild size="lg">
-                <a href={`#${APPLY_ID}`}>{PARTNER_CONTACT.label}</a>
+                <a href={`#${APPLY_ID}`}>{APPLY_BUTTON_LABEL}</a>
               </Button>
               <Button asChild size="lg" variant="outline">
                 <a href={`#${DIY_ID}`}>{DIY_BUTTON_LABEL}</a>
               </Button>
             </div>
             <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
-              <span aria-hidden className="mr-2 inline-block h-2 w-2 rounded-full bg-success align-middle" />
               {SELL_STATUS}
               <span aria-hidden className="mx-2">
                 ·

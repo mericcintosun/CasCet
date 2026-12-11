@@ -4,7 +4,16 @@ import { readFileSync } from "node:fs";
 import { cascetConfigSchema, usdPriceToTokenUnits } from "@cascet/core";
 import { CLI_VERSION } from "./connect-config";
 import { OFFICIAL_WCSPR } from "./gateways";
-import { BANNED_PHRASES, CSPRUSD_LINE, FEE_LINE, PARTNER_COUNT_TEXT, SECURITY_POLICY_URL, SITE_ROUTES, STATUS_LINE } from "./site";
+import {
+  BANNED_PHRASES,
+  CSPRUSD_LINE,
+  FEE_LINE,
+  PARTNER_CONTACT,
+  PARTNER_COUNT_TEXT,
+  SECURITY_POLICY_URL,
+  SITE_ROUTES,
+  STATUS_LINE,
+} from "./site";
 import * as content from "./sell-content";
 
 const { APPLY_ID, DIY_ID, FAQ, OFFER, PAYMENT_FACTS, PRICE_EXCERPT, SELL_STATUS, STEPS, WRAP_COMMAND, plainText } = content;
@@ -80,6 +89,11 @@ test("no text of /sell uses a banned phrase or names a token WCSPR", () => {
   }
 });
 
+test("the header button that scrolls to the offer is not labelled like the button that opens the contact", () => {
+  assert.equal(content.APPLY_BUTTON_LABEL, "See the partner offer");
+  assert.notEqual(content.APPLY_BUTTON_LABEL, PARTNER_CONTACT.label);
+});
+
 test("the status line is the site's, with the token, and says mainnet is planned", () => {
   assert.equal(SELL_STATUS, `${STATUS_LINE}, paid in official Wrapped CSPR`);
   assert.match(SELL_STATUS, /Mainnet planned for January 2027/);
@@ -105,17 +119,22 @@ test("the offer names the partner count from lib/site.ts", () => {
   );
 });
 
-test("Before you decide has seven answers, and the sales answer is word for word", () => {
+test("Before you decide has seven answers, and the sales answer says who can read the log of paid calls", () => {
   assert.equal(FAQ.length, 7);
   assert.equal(new Set(FAQ.map((item) => item.id)).size, 7);
   const sales = FAQ.find((item) => item.id === "sales");
   assert.ok(sales);
   assert.equal(
     plainText(sales.answer),
-    "Every payment is a public Casper transaction, so anyone can see payments to your account. Your gateway also keeps a log of paid calls; the gateway README says who can read it.",
+    "Every payment is a public Casper transaction, so anyone can see payments to your account. Your gateway also keeps a log of paid calls: buyer account, tool, amount, time and transaction. With @cascet/cli 0.1.1, anyone who can reach your gateway can read it at /receipts: there is no login yet. See the code that serves it.",
   );
+  // The answer describes the release every command pins: when the pin moves, this answer has to be checked again.
+  assert.ok(plainText(sales.answer).includes(`@cascet/cli ${CLI_VERSION},`));
+  assert.ok(sales.answer.some((part) => typeof part !== "string" && part.href === content.GATEWAY_RECEIPTS_CODE_URL));
+  assert.equal(content.GATEWAY_RECEIPTS_CODE_URL, `https://github.com/mericcintosun/CasCet/blob/v${CLI_VERSION}/packages/gateway/src/server.ts#L1176`);
   const audit = FAQ.find((item) => item.id === "audit");
   assert.ok(audit && plainText(audit.answer).startsWith("No. "));
+  assert.match(plainText(audit.answer), /internal reviews only: no external audit has been done, and none is planned\./);
   assert.ok(audit.answer.some((part) => typeof part !== "string" && part.href === SECURITY_POLICY_URL));
 });
 

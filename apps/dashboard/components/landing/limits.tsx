@@ -3,6 +3,7 @@ import { ArrowRight, Coins, Gauge, KeyRound, UserCheck, Wallet } from "lucide-re
 import { SectionHeading } from "@/components/landing/section-heading";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EXAMPLE_NETWORK_LABEL } from "@/lib/home-content";
 import { SET_LIMITS_HREF, SET_LIMITS_LABEL } from "@/lib/site";
 
 /**
@@ -44,9 +45,9 @@ export function LimitsSection() {
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
         <SectionHeading id="limits-title" eyebrow="Spending limits" title="Four limits, checked before every payment">
           <p>
-            <code className="font-mono text-[0.95em] text-foreground">cascet connect</code> sits between your agent and the paid
-            tools it calls. When a tool asks for payment, the bridge checks the request against your rules first. If one rule
-            fails it does not sign, and the agent gets an error instead of a charge.
+            <code className="font-mono text-[0.95em] text-foreground">cascet connect</code>, a small bridge that runs on your
+            machine, sits between your agent and the paid tools it calls. When a tool asks for payment, the bridge checks the
+            request against your rules first. If one rule fails it does not sign, and the agent gets an error instead of a charge.
           </p>
         </SectionHeading>
 
@@ -97,7 +98,7 @@ export function LimitsSection() {
                     <span className="text-foreground">fund it with only what you are willing to spend</span>.
                   </>,
                   <>
-                    Also built in: it pays on Casper Testnet only until you add mainnet, refuses a payment authorization that
+                    Also built in: it pays on {EXAMPLE_NETWORK_LABEL} only until you add mainnet, refuses a payment authorization that
                     would stay valid for more than 15 minutes, and refuses a tool whose definition changed since you first used
                     it.
                   </>,

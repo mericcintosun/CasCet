@@ -132,6 +132,15 @@ test("the public test gateway matches its live discovery document of 2026-12-11"
   }
 });
 
+test("get_defi_yields is described by what it returns: native and liquid staking, no pool estimates", () => {
+  const source = readFileSync(new URL("../../../servers/casper-defi-data/src/server.ts", import.meta.url), "utf8");
+  const venues = new Set([...source.matchAll(/venue: "([^"]+)"/g)].map((m) => m[1]));
+  assert.deepEqual([...venues], ["Native staking (validator delegation)", "Liquid staking (stCSPR, ~10% commission)"]);
+  const description = PUBLIC_TEST_GATEWAY.tools.find((t) => t.id === "get_defi_yields")?.description ?? "";
+  assert.equal(description, "Yields on Casper: native staking and liquid staking (stCSPR)");
+  assert.doesNotMatch(description, /pool|\bLP\b|\bDEX\b|exchange/i);
+});
+
 test("the public test gateway's fee payer is the account that settled its payments on chain", () => {
   // The initiator of tx 2c41d4b8… (2026-11-20) and 11ac5e9d… (2026-11-23), both Wrapped CSPR settles to
   // its payTo: CasCet's self-hosted facilitator. The hosted CSPR.cloud facilitator never settled for it.

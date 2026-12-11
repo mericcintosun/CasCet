@@ -4,7 +4,7 @@ import { SectionHeading } from "@/components/landing/section-heading";
 import { ExternalLink } from "@/components/links";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { GatewayPrices } from "@/lib/gateway-prices";
+import { pricingUrlOf, type GatewayPrices } from "@/lib/gateway-prices";
 import { NETWORK_LABELS, PUBLIC_TEST_GATEWAY } from "@/lib/gateways";
 import { EXAMPLE_LIMITS, EXAMPLE_TOOL, PRESET_PER_CALL } from "@/lib/home-content";
 import { formatUtcDateTime, homePriceRows } from "@/lib/home-prices";
@@ -131,6 +131,10 @@ function GatewayCard({ prices }: { prices: GatewayPrices | null }) {
             Prices per call as of <time dateTime={prices.asOf}>{asOf}</time>. Source: the gateway&apos;s{" "}
             <ExternalLink href={PUBLIC_TEST_GATEWAY.discoveryUrl} className="underline underline-offset-4">
               x402.json
+            </ExternalLink>{" "}
+            and{" "}
+            <ExternalLink href={pricingUrlOf(PUBLIC_TEST_GATEWAY)} className="underline underline-offset-4">
+              /pricing
             </ExternalLink>
             .
           </p>

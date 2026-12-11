@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { ExternalLink, SmartLink } from "@/components/links";
 import { Logo } from "@/components/logo";
+import { CLI_VERSION } from "@/lib/connect-config";
 import {
   BUILDATHON,
   COHORT,
   DOCS_URL,
   GITHUB_ISSUES_URL,
-  GITHUB_RELEASES_URL,
   NPM_CLI_URL,
   ONCHAIN_DOC_URL,
   PARTNER_CONTACT,
@@ -17,6 +17,7 @@ import {
   X402_MCP_SPEC_URL,
   X_HANDLE,
   X_URL,
+  githubReleaseUrl,
   type TextLink,
 } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -31,7 +32,8 @@ const DEVELOPER_LINKS: TextLink[] = [
   { text: "x402-MCP spec", href: X402_MCP_SPEC_URL },
   { text: "On-chain deployments", href: ONCHAIN_DOC_URL },
   { text: "Security policy", href: SECURITY_POLICY_URL },
-  { text: "Release notes", href: GITHUB_RELEASES_URL },
+  // The release every command on the site pins, not the releases list (empty until one is published).
+  { text: "Release notes", href: githubReleaseUrl(CLI_VERSION) },
 ];
 
 function Column({ title, children }: { title: string; children: React.ReactNode }) {

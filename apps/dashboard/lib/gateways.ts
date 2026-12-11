@@ -127,7 +127,9 @@ export const PUBLIC_TEST_GATEWAY: Gateway = {
   tools: [
     { id: "get_cspr_market_data", description: "Live CSPR price in US dollars, with 24-hour volume and price change" },
     { id: "get_rwa_price", description: "Price of tokenized gold (PAXG) or US treasuries (OUSG)" },
-    { id: "get_defi_yields", description: "Yields on Casper: native staking, liquid staking and estimates for exchange liquidity pools" },
+    // What the tool returns (servers/casper-defi-data/src/server.ts): two rows, native and liquid staking.
+    // Its own MCP description still promises "DEX LP estimates"; that is fixed at the next gateway deploy.
+    { id: "get_defi_yields", description: "Yields on Casper: native staking and liquid staking (stCSPR)" },
   ],
   // The facilitator that settles both tokens for this gateway. The account is the
   // initiator of its Wrapped CSPR settles on chain: 2c41d4b8… (2026-11-20) and

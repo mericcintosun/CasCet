@@ -46,7 +46,7 @@ test("every link constant is an absolute https URL", () => {
     site.NPM_CLI_URL,
     site.X_URL,
     site.GITHUB_ISSUES_URL,
-    site.GITHUB_RELEASES_URL,
+    site.githubReleaseUrl("0.1.1"),
     site.SECURITY_POLICY_URL,
     site.X402_MCP_SPEC_URL,
     site.ONCHAIN_DOC_URL,
@@ -57,6 +57,10 @@ test("every link constant is an absolute https URL", () => {
   for (const credential of [site.COHORT, site.BUILDATHON]) {
     if (credential) assert.ok(isHttps(credential.href) && credential.text.trim().length > 0, credential.href);
   }
+});
+
+test("the release link goes to one version's tag, not to the empty releases list", () => {
+  assert.equal(site.githubReleaseUrl("0.1.1"), "https://github.com/mericcintosun/CasCet/releases/tag/v0.1.1");
 });
 
 test("the X handle is the account X_URL points at", () => {

@@ -7,6 +7,7 @@
  * from lib/site.ts and never retyped here. Plain data and pure helpers: import
  * it from server components; hand only plain values to client components.
  */
+import { CLI_PACKAGE, CLI_VERSION } from "./connect-config";
 import { formatUnits } from "./gateway-prices";
 import { CONNECT_PRESETS, NETWORK_LABELS, PUBLIC_TEST_GATEWAY, PUBLIC_TEST_PRESET_ID } from "./gateways";
 import {
@@ -82,12 +83,13 @@ export const STATUS_ROWS: readonly StatusRow[] = [
   },
   {
     what: "Packages",
-    today: "@cascet/cli 0.1.1 on npm, published from GitHub Actions with provenance.",
+    today: `${CLI_PACKAGE} ${CLI_VERSION} on npm, published from GitHub Actions with provenance.`,
     checks: [{ text: "npm", href: NPM_CLI_URL }],
   },
   {
+    // Only one of the outside payments can be linked today, so the row names no number of teams.
     what: "Outside use",
-    today: "Paid calls tested on testnet with two other Casper Forward teams.",
+    today: "Paid calls tested on testnet with other Casper Forward teams.",
     checks: [{ text: "A paid call on 20 Nov 2026", href: OUTSIDE_PAYMENT_TX }],
   },
   {
@@ -103,7 +105,7 @@ export const STATUS_ROWS: readonly StatusRow[] = [
   {
     what: "Security",
     today:
-      "Internal reviews; no external audit, and none planned. The January payments do not use the demo contracts CasCet put on mainnet in July 2026.",
+      "Internal reviews; no external audit, and none is planned. The January payments do not use the demo contracts CasCet put on mainnet in July 2026.",
     checks: [
       { text: "SECURITY.md", href: SECURITY_POLICY_URL },
       { text: "On-chain deployments", href: ONCHAIN_DOC_URL },
@@ -147,7 +149,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: "faq-audit",
     question: "Is CasCet audited?",
     answer:
-      "No. It had internal security reviews, and no external audit is planned. No CasCet contract holds funds in the payment path. The contracts CasCet put on mainnet in July 2026 are demos, and the January payments do not use them.",
+      "No. CasCet has had internal reviews only: no external audit has been done, and none is planned. No CasCet contract holds funds in the payment path. The contracts CasCet put on mainnet in July 2026 are demos, and the January payments do not use them.",
   },
   {
     id: "faq-mcp-x402",

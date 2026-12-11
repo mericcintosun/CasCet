@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { CLI_PACKAGE, CLI_VERSION } from "./connect-config";
 import { formatUnits, readGatewayPrices } from "./gateway-prices";
 import { CONNECT_PRESETS, OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY as GATEWAY, PUBLIC_TEST_PRESET_ID } from "./gateways";
 import * as home from "./home-content";
@@ -71,6 +72,20 @@ test("the gateway row matches the gateway's tools and its dollar prices", () => 
   const row = home.STATUS_ROWS.find((r) => r.what === "Public test gateway");
   assert.ok(row);
   assert.ok(row.today.includes(`${GATEWAY.tools.length} paid data tools at $${usd[0]} to $${usd[usd.length - 1]} a call`), row.today);
+});
+
+test("the packages row names the release every command pins, and the outside-use row claims no more than it links", () => {
+  const today = (what: string) => home.STATUS_ROWS.find((r) => r.what === what)?.today ?? "";
+  assert.equal(today("Packages"), `${CLI_PACKAGE} ${CLI_VERSION} on npm, published from GitHub Actions with provenance.`);
+  // One linked transaction: no count of teams.
+  assert.equal(today("Outside use"), "Paid calls tested on testnet with other Casper Forward teams.");
+});
+
+test("the audit wording is the same everywhere: internal reviews, no external audit, none is planned", () => {
+  const today = (what: string) => home.STATUS_ROWS.find((r) => r.what === what)?.today ?? "";
+  const answer = (id: string) => home.FAQ_ITEMS.find((item) => item.id === id)?.answer ?? "";
+  assert.match(today("Security"), /^Internal reviews; no external audit, and none is planned\./);
+  assert.match(answer("faq-audit"), /^No\. CasCet has had internal reviews only: no external audit has been done, and none is planned\./);
 });
 
 test("the mainnet, csprUSD and fee wording comes from lib/site.ts", () => {

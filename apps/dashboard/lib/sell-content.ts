@@ -42,6 +42,11 @@ export const SELL_LEAD =
   "Agents that use CasCet arrive with a budget their owner set, which is why their owners let them pay at all. Put a price on each tool of your existing MCP server, with no code changes, and get paid per call, straight to your Casper account.";
 /** The status line of /sell: the site's STATUS_LINE, and the token sellers are paid in. */
 export const SELL_STATUS = `${STATUS_LINE}, paid in official Wrapped CSPR`;
+/**
+ * The header button that scrolls to the partner offer (#apply). It is not
+ * PARTNER_CONTACT.label: that label always opens the contact itself.
+ */
+export const APPLY_BUTTON_LABEL = "See the partner offer";
 /** The header button that opens the do-it-yourself setup. */
 export const DIY_BUTTON_LABEL = "Set it up yourself on testnet";
 
@@ -170,8 +175,8 @@ export const PAYMENT_FACTS: readonly SellFact[] = [
 
 export const FAQ_TITLE = "Before you decide";
 
-/** The gateway README's Operations section, which lists GET /receipts. */
-export const GATEWAY_README_URL = `${GITHUB_URL}/blob/main/packages/gateway/README.md#operations`;
+/** The line of the 0.1.1 gateway that serves GET /receipts to anyone, with no login. */
+export const GATEWAY_RECEIPTS_CODE_URL = `${GITHUB_URL}/blob/v0.1.1/packages/gateway/src/server.ts#L1176`;
 
 export interface SellQuestion {
   /** Stable value of the accordion item. */
@@ -219,14 +224,15 @@ export const FAQ: readonly SellQuestion[] = [
     ],
   },
   {
-    // server.ts: GET /receipts answers anyone who can reach the gateway. The link goes to the README's
-    // Operations section, which lists GET /receipts.
+    // update when @cascet/cli 0.1.2 ships
+    // server.ts at v0.1.1, line 1176: GET /receipts answers anyone who can reach the gateway, with every
+    // receipt (packages/core receipts.ts: payer, tool, amount, time, transaction hash, nonce).
     id: "sales",
     question: "Who sees my sales?",
     answer: [
-      "Every payment is a public Casper transaction, so anyone can see payments to your account. Your gateway also keeps a log of paid calls; ",
-      { text: "the gateway README", href: GATEWAY_README_URL },
-      " says who can read it.",
+      "Every payment is a public Casper transaction, so anyone can see payments to your account. Your gateway also keeps a log of paid calls: buyer account, tool, amount, time and transaction. With @cascet/cli 0.1.1, anyone who can reach your gateway can read it at /receipts: there is no login yet. See ",
+      { text: "the code that serves it", href: GATEWAY_RECEIPTS_CODE_URL },
+      ".",
     ],
   },
   {
@@ -237,11 +243,11 @@ export const FAQ: readonly SellQuestion[] = [
     ],
   },
   {
-    // SECURITY.md, Review status: no external audit, none scheduled; the x402 path keeps no funds in CasCet contracts.
+    // SECURITY.md, Review status: no external audit, and none is planned; the x402 path keeps no funds in CasCet contracts.
     id: "audit",
     question: "Is CasCet audited?",
     answer: [
-      "No. CasCet has had internal reviews only: no external audit has been done, and none is scheduled. No CasCet contract holds funds in the payment path: each payment is one transfer of the token, from the buyer to you. See the ",
+      "No. CasCet has had internal reviews only: no external audit has been done, and none is planned. No CasCet contract holds funds in the payment path: each payment is one transfer of the token, from the buyer to you. See the ",
       { text: "security policy", href: SECURITY_POLICY_URL },
       ".",
     ],
