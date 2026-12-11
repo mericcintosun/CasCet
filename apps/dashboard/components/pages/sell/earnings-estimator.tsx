@@ -6,7 +6,6 @@ import { Spotlight } from "@/components/motion/spotlight";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Lang } from "@/lib/i18n/config";
 import type { SellDictionary } from "@/lib/i18n/en/sell";
 import { format } from "@/lib/i18n/format";
@@ -28,10 +27,6 @@ import { cn } from "@/lib/utils";
 export interface EarningsEstimatorProps {
   /** sell.estimator */
   t: SellDictionary["estimator"];
-  /** The public test gateway's dollar prices (quick picks), or null when they could not be read. */
-  livePrices: readonly number[] | null;
-  /** common.facts.feeLine, under the caption. */
-  feeLine: string;
   lang: Lang;
   className?: string;
 }
@@ -40,11 +35,11 @@ export interface EarningsEstimatorProps {
 const ANNOUNCE_DELAY_MS = 600;
 
 /**
- * "What could one tool earn?": price per call (a slider over PRICE_STOPS, or a live price of the public test
- * gateway) × calls a day (a log-scale slider, or a typed number) × 30 days, counted up with a NumberTicker. The
- * caption says it is an estimate and that testnet tokens have no value. All math is lib/sell-estimator.ts.
+ * "What could one tool earn?": price per call (a slider over PRICE_STOPS) × calls a day (a log-scale slider, or a
+ * typed number) × 30 days, counted up in US dollars with a NumberTicker. The caption says it is an estimate and that
+ * test-network payments have no value. All math is lib/sell-estimator.ts.
  */
-export function EarningsEstimator({ t, livePrices, feeLine, lang, className }: EarningsEstimatorProps) {
+export function EarningsEstimator({ t, lang, className }: EarningsEstimatorProps) {
   const id = React.useId();
   const [price, setPrice] = React.useState<number>(ESTIMATOR_DEFAULTS.priceUsd);
   const [calls, setCalls] = React.useState<number>(ESTIMATOR_DEFAULTS.callsPerDay);
@@ -116,27 +111,6 @@ export function EarningsEstimator({ t, livePrices, feeLine, lang, className }: E
           thumbLabel={t.price}
           valueText={usd(price)}
         />
-        {livePrices && livePrices.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span id={`${id}-live`} className="text-xs text-muted-foreground">
-              {t.live}
-            </span>
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              size="sm"
-              aria-labelledby={`${id}-live`}
-              value={livePrices.includes(price) ? String(price) : ""}
-              onValueChange={(value) => value && setPrice(Number(value))}
-            >
-              {livePrices.map((p) => (
-                <ToggleGroupItem key={p} value={String(p)} className="font-mono tabular-nums">
-                  {usd(p)}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
-        )}
       </div>
 
       {/* Calls a day */}
@@ -189,7 +163,7 @@ export function EarningsEstimator({ t, livePrices, feeLine, lang, className }: E
       </div>
 
       <p className="mt-5 text-pretty text-xs leading-relaxed text-muted-foreground">
-        {t.caption} {feeLine}
+        {t.caption}
       </p>
     </Spotlight>
   );

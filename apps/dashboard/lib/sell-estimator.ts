@@ -1,9 +1,8 @@
 /**
  * The earnings estimator of /sell (components/pages/sell/earnings-estimator.tsx): price per call × calls a day ×
- * DAYS_PER_MONTH, the scales of its two sliders, the typed number of calls, and the public test gateway's live
- * prices it offers as quick picks. Pure and framework-free, so lib/sell-estimator.test.ts covers it.
+ * DAYS_PER_MONTH, the scales of its two sliders and the typed number of calls. Pure and framework-free, so
+ * lib/sell-estimator.test.ts covers it.
  */
-import type { GatewayPrices } from "./gateway-prices";
 
 /** The month of the estimate. */
 export const DAYS_PER_MONTH = 30;
@@ -100,15 +99,4 @@ export function parseCallsPerDay(input: string): number | null {
 export function usdDigits(value: number): number {
   if (value > 0 && value < 0.01) return 3;
   return value < 1_000 ? 2 : 0;
-}
-
-/**
- * The dollar prices of a gateway's listed tools, without duplicates and sorted, for the quick picks; null when the
- * prices could not be read or carry no dollar price.
- */
-export function livePriceStops(prices: GatewayPrices | null): number[] | null {
-  if (!prices) return null;
-  const usd = prices.tools.flatMap((tool) => (tool.listed && tool.usd !== null ? [Number(tool.usd)] : [])).filter((n) => Number.isFinite(n) && n > 0);
-  if (usd.length === 0) return null;
-  return [...new Set(usd)].sort((a, b) => a - b);
 }

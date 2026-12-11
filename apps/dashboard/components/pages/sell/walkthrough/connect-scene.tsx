@@ -7,16 +7,16 @@ import type { SellDictionary } from "@/lib/i18n/en/sell";
 import { SceneHop, SceneNode, type SceneCue } from "./scene-parts";
 import { useSceneStep } from "./use-scene-step";
 
-/** 1: the payment travels to the gateway. 2: the gateway checks it. 3: the call travels on. 4: the server answers. */
+/** 1: the payment travels to CasCet. 2: CasCet checks it. 3: the call travels on. 4: the server answers. */
 const LAST = 4;
-/** How long the gateway holds the call while it checks the payment, in ms. */
+/** How long CasCet holds the call while it checks the payment, in ms. */
 const CHECK_MS = 420;
 
 /**
- * Wrap: an AI agent pays the CasCet gateway, which passes the call on to the seller's MCP server. The payment pulse
- * runs agent → gateway (lime), the gateway lights up, the call runs on to the server. Each node explains itself.
+ * Connect: an AI agent pays CasCet, which passes the call on to the seller's server. The payment pulse runs
+ * agent → CasCet (lime), CasCet lights up, the call runs on to the server. Each node explains itself in one line.
  */
-export function WrapScene({ t, cue }: { t: SellDictionary["steps"]["wrap"]; cue: SceneCue }) {
+export function ConnectScene({ t, cue }: { t: SellDictionary["steps"]["connect"]; cue: SceneCue }) {
   const { step, advance, run } = useSceneStep(cue, LAST);
 
   React.useEffect(() => {
@@ -31,8 +31,8 @@ export function WrapScene({ t, cue }: { t: SellDictionary["steps"]["wrap"]; cue:
       <SceneHop label={t.hops.pay} travelling={step === 1} done={step >= 2} runKey={run} onArrive={advance} />
       <SceneNode
         glyph={<LogoMark />}
-        label={t.nodes.gateway.label}
-        note={t.nodes.gateway.note}
+        label="CasCet"
+        note={t.nodes.cascet.note}
         tone={step >= 2 ? "signal" : "idle"}
         arrival={step >= 2 ? run : 0}
       />

@@ -1,169 +1,109 @@
 import type { SellDictionary } from "../en/sell";
 
-/** /sell metinleri (Türkçe). Kaynak: copy-deck-final.md bölüm 5, v5 sayfası için yeniden düzenlendi (design-v5.md §9). */
+/** /sell metinleri (Türkçe): ilk kez gelen biri için sade bir dil; geliştirici kurulum formu (`wizard`) tek bir açılır bölümde. */
 export const sell: SellDictionary = {
   meta: {
     title: "Araçlarını yapay zekâ ajanlarına sat",
-    description:
-      "MCP sunucundaki her araca çağrı başına bir fiyat koy; kodunu değiştirmeden, ödemeni doğrudan Casper hesabına al.",
+    description: "Yapay zekâ araçlarının her birine bir fiyat koy. Ajanlar her çağrı için doğrudan senin hesabına öder.",
   },
 
   header: {
-    kicker: "Veri ya da yapay zekâ aracı olan ekipler için",
     title: "Araçlarını yapay zekâ ajanlarına sat, <em>çağrı başına ödeme al</em>",
-    lead: "CasCet kullanan ajanlar bir bütçeyle gelir; bu yüzden sahipleri ödeme yapmalarına izin verir. <term>mcp</term> sunucundaki her araca fiyat koy, ödemeni doğrudan Casper hesabına al.",
+    lead: "Her araca bir fiyat koy. Yapay zekâ ajanları bir aracı her kullandığında doğrudan senin hesabına öder.",
     applyButton: "Ortaklık teklifine bak",
-    diyButton: "Test ağında kendin kur",
+    diyButton: "Kendin kur",
   },
 
   estimator: {
     title: "Tek bir araç ne kazandırabilir?",
     badge: "Tahmin",
     price: "Çağrı başına fiyat",
-    live: "Herkese açık test gateway'indeki güncel fiyatlar",
     calls: "Günlük çağrı",
     callsInput: "Günlük çağrı sayısı",
     callsInvalid: "0 ile {max} arasında bir tam sayı gir.",
     perMonth: "Aylık",
     formula: "Günde {calls} çağrı × {price} × {days} gün",
-    caption: "Bu bir tahmin, söz değil. Bugün Casper test ağında alıcılar, değeri olmayan test token'larıyla öder.",
+    caption: "Bu bir tahmin, söz değil. CasCet bugün Casper test ağında çalışıyor; oradaki ödemelerin gerçek bir değeri yok.",
   },
 
   steps: {
     title: "Üç adım, <em>kodunda hiçbir değişiklik yok</em>",
-    lead: "CasCet'in <term>gateway|gateway'i</term>, MCP sunucunun önünde çalıştırdığın küçük bir ödeme kapısıdır. Her çağırandan ödeme ister ve çağrıyı senin sunucuna iletir.",
+    lead: "CasCet sunucunun önünde durur. Ödemeyi ister, ödenen çağrıları sunucuna iletir.",
     tabsLabel: "Satış nasıl işler",
-    copyLabel: "gateway komutu",
-    copyHint: "Komutu kopyala",
-    wrap: {
+    connect: {
       title: "Bağla",
-      body: "MCP sunucunun önüne tek bir komut: yerel (stdio) ya da uzak (Streamable HTTP). Fiyat vermediğin ve ücret alınmayanlar listesine eklemediğin araçlar gizli kalır.",
-      sceneLabel: "Ajan gateway'e öder; gateway de çağrıyı MCP sunucuna iletir.",
+      body: "CasCet'i sunucunun önüne koy. Kodun olduğu gibi kalır.",
+      sceneLabel: "Yapay zekâ ajanı CasCet'e öder, CasCet de çağrıyı sunucuna iletir.",
       nodes: {
-        agent: {
-          label: "Yapay zekâ ajanı",
-          note: "Sahibi, harcama limitlerini CasCet'in köprüsüyle belirlemiş bir ajan. Yalnızca bu limitlere uyan fiyatları öder.",
-        },
-        gateway: {
-          label: "CasCet gateway'i",
-          note: "Ödenmemiş bir çağrıya fiyatıyla (402 Payment Required) yanıt verir; ödeme doğrulanınca çağrıyı iletir.",
-        },
-        server: {
-          label: "MCP sunucun",
-          note: "Sunucun bugünkü haliyle kalır. Hiçbir ödeme görmez; ona yalnızca ödenmiş çağrılar ulaşır.",
-        },
+        agent: { label: "Yapay zekâ ajanı", note: "Sahibi ona harcama limitleri vermiş; bu yüzden kendi başına ödeme yapabilir." },
+        cascet: { note: "Önce ödemeyi ister, sonra çağrıyı iletir." },
+        server: { label: "Sunucun", note: "Olduğu gibi kalır; ona yalnızca ödenmiş çağrılar ulaşır." },
       },
-      hops: { pay: "çağrı başına öder", forward: "çağrıyı iletir" },
+      hops: { pay: "öder", forward: "çağrıyı iletir" },
+      note: "Sunucun hiçbir ödemeyle uğraşmaz.",
     },
     price: {
-      title: "Fiyatla",
-      body: "Her araç için, ABD doları cinsinden. Gateway her fiyatı, senin belirlediğin kurla bir token tutarına çevirir.",
-      codeCaption: "cascet.config.json, kısa bir bölüm",
-      sceneLabel: "Gateway, bu bölümdeki her aracı alıcılara nasıl sunar",
-      priced: "fiyatlı",
-      free: "ücret alınmaz",
-      hidden: "gizli",
-      hiddenNote: "Fiyat vermediğin ve ücret alınmayanlar listesine eklemediğin bir araç, araç listesinde yer almaz; ona yapılan çağrı reddedilir.",
+      title: "Fiyat koy",
+      body: "Her araca dolar cinsinden bir fiyat ver. İstediğin araçlardan ücret almayabilirsin.",
+      sceneLabel: "Üç örnek araç ve fiyatları",
+      tools: { search: "Web araması", summary: "Sayfa özeti", topics: "Konu listesi" },
       perCall: "çağrı başına",
-      rateLive: "Dolar başına {rate} {token}: herkese açık test gateway'inin bugünkü kuru.",
-      rateExample: "Dolar başına {rate} token'lık örnek bir kurla.",
-      limitNote:
-        "CasCet alıcıları çağrı başına en fazla ne ödeyeceklerini belirler. Bunun üstündeki bir fiyat, daha hiçbir şey imzalanmadan reddedilir; bu yüzden fiyatlarını sabit tut, değişiklikleri önceden duyur.",
+      free: "Ücret yok",
+      note: "Ajanlar fiyatı önceden görür ve sahibinin izin verdiğinden fazlasını asla ödemez.",
     },
     paid: {
       title: "Ödemeni al",
-      body: "Her ödeme, alıcının anahtarından doğrudan Casper hesabına gider. CasCet onu hiçbir zaman tutmaz.",
-      sceneLabel: "Casper'da tek bir token transferi: alıcının anahtarından senin hesabına.",
-      nodes: {
-        buyer: "Alıcının anahtarı",
-        seller: "Casper hesabın",
-        cascetNote: "para yolunda değil",
-      },
-      transfer: "Casper'da tek bir token transferi",
-      settleTitle: "Kesinleşme süresi",
-      settle: "Test ağındaki {count} ödememizde {min} ile {max} saniye arası, ortanca {median} saniye.",
-      seconds: "{n} sn",
-      median: "ortanca",
+      body: "Her ödeme doğrudan senin hesabına gelir. CasCet paranı hiçbir zaman tutmaz.",
+      sceneLabel: "Ödeme, alıcıdan doğrudan senin hesabına gider.",
+      nodes: { buyer: "Alıcı", seller: "Hesabın", cascetNote: "paranı hiçbir zaman tutmaz" },
+      transfer: "doğrudan sana öder",
+      note: "Ödemeler saniyeler içinde gelir.",
     },
   },
 
   apply: {
     title: "Üç tasarım ortağımızdan biri ol. <em>Başlarken yanındayız.</em>",
-    lead: "Araçlarını ajanlara satmaya başlayacak üç ekibe destek oluyor, onlardan öğreniyoruz.",
+    lead: "Yapay zekâ ajanlarına satmaya başlayacak üç ekibe destek oluyor, onlardan öğreniyoruz.",
     seats: "{count} ekiplik kontenjan",
     offerLabel: "Teklif",
     offer: {
-      for: { term: "Kimler için", detail: "Ajanların tekrar tekrar çağırdığı veri ya da yapay zekâ araçlarına sahip ekipler." },
-      get: {
-        term: "Ne alırsın",
-        detail:
-          "CasCet'in geliştiricisinden kurulum desteği, fiyat seçiminde yardım, <link>Ücretli araçlar</link> sayfasında yer, kendi dokümanların için bir alıcı bağlantısı ve iki haftada bir geri bildirim görüşmesi.",
-      },
-      ask: {
-        term: "Senden istediklerimiz",
-        detail:
-          "Bir MCP sunucusu (ya da onun planı), ödemeleri alacağın bir Casper hesabı, dürüst geri bildirim ve sonuçları birlikte yayımlamadan önce onayın.",
-      },
-      goal: {
-        term: "İlk görüşmenin hedefi",
-        detail: "Sunucunun test ağında çağrı başına ödeme alması ve ilk ödemenin Casper'da kesinleşmesi.",
-      },
+      for: { term: "Kimler için", detail: "Ajanların sık kullandığı veri ya da yapay zekâ araçlarına sahip ekipler." },
+      get: { term: "Ne alırsın", detail: "Birebir kurulum desteği, fiyat seçiminde yardım ve <link>Ücretli araçlar</link> sayfasında bir yer." },
+      ask: { term: "Senden istediğimiz", detail: "Dürüst geri bildirim ve sonuçları paylaşmadan önce onayın." },
     },
   },
 
   faq: {
-    title: "Karar vermeden önce",
+    title: "Sorular",
     items: {
+      code: {
+        q: "Kodumu değiştirmem gerekiyor mu?",
+        a: "Hayır. CasCet sunucunun önünde durur; kodun olduğu gibi kalır.",
+      },
       payWith: {
-        q: "Alıcılar neyle öder?",
-        a: "Bugün Casper test ağında, değeri olmayan test token'larıyla öderler. Ana ağ henüz açılmadı; orada resmî Wrapped CSPR ile, doğrudan senin hesabına ödeyecekler. Fiyatları ABD doları cinsinden sen belirlersin; gateway bunları, senin belirleyip güncel tuttuğun kurla çevirir. {csprUsd}",
+        q: "Alıcılar nasıl öder?",
+        a: "Yapay zekâ ajanları, sahiplerinin belirlediği limitler içinde çağrı başına öder. Bugün Casper test ağında, değeri olmayan test token'larıyla çalışıyor; ana ağ henüz açılmadı.",
       },
       cost: {
         q: "Maliyeti ne?",
-        a: "{fee} Wrapped CSPR ile yapılan her ödemenin ayrıca yaklaşık 1,1 ile 1,5 CSPR arası bir Casper ağ ücreti vardır. Bunu alıcı değil, ödemeyi kesinleştiren servis (facilitator) öder: CSPR.cloud'un barındırdığı facilitator ya da kendi çalıştırdığın facilitator.",
+        a: "{fee} Yani pilot süresince her çağrının fiyatının tamamı sende kalır.",
       },
-      speed: {
-        q: "Ücretli bir çağrı ne kadar hızlı?",
-        a: "Milisaniyeler değil, saniyeler: test ağındaki 27 ödememizde 4 ile 14 saniye arası, ortanca 11 saniye. Alıcı, sonucu ödeme Casper'da kesinleşince alır.",
-      },
-      charged: {
-        q: "Bir çağrı ne zaman ücretlendirilir?",
-        a: "Varsayılan olarak önce araç çalışır; alıcı yalnızca çağrı başarılı olursa öder. Önce ödeme alacak şekilde ayarladığın bir araçta (<code>{flag}</code>) ödeme, araç çalışmadan kesinleşir; bundan sonra başarısız olan bir çağrının ücreti iade edilmez.",
-      },
-      changes: {
-        q: "Bir fiyatı ya da aracı değiştirirsem ne olur?",
-        a: "Şu an her alıcının CasCet köprüsü, yeni ya da değişmiş bir aracı (yeni bir fiyat da dahil) alıcı onaylayana kadar bekletir. Bu yüzden değişikliklerini toplu yap ve öncesinde alıcılarına haber ver.",
-      },
-      apiKey: {
-        q: "API anahtarı isteyen uzak bir sunucuyu bağlayabilir miyim?",
-        a: "Henüz HTTP üzerinden olmaz: gateway, bağladığı sunucuya istek başlığı göndermiyor. Bunun yerine sunucuyu yerel bir süreç olarak çalıştır ve anahtarı ortam değişkenlerine koy (ayarındaki <code>{envKey}</code>).",
-      },
-      sales: {
-        q: "Satışlarımı kim görebilir?",
-        a: "Her ödeme herkese açık bir Casper işlemidir; yani hesabına gelen ödemeleri herkes görebilir. Gateway'in ayrıca ücretli çağrıların kaydını tutar: alıcı hesabı, araç, tutar, zaman ve işlem. {cli} ile gateway'ine erişebilen herkes bu kaydı <code>{path}</code> adresinden okuyabilir; henüz giriş (login) yok. <link>Bu kaydı sunan koda</link> bak.",
+      tryFirst: {
+        q: "Önce deneyebilir miyim?",
+        a: "Evet. Aşağıdaki kurulum ayrıntılarını aç ve Casper test ağında dene; oradaki ödemelerin değeri yok.",
       },
       continuity: {
         q: "CasCet durursa ne olur?",
-        a: "Kod açık kaynak (Apache-2.0) ve CasCet paranı hiçbir zaman tutmaz. Ödemeler CSPR.cloud'un barındırdığı facilitator ya da kendi çalıştırdığın bir facilitator üzerinden kesinleşir; yani çalıştırdığın gateway çalışmaya devam eder.",
-      },
-      audit: {
-        q: "CasCet'in bağımsız bir güvenlik denetimi var mı?",
-        a: "{security}. Ödeme yolunda parayı tutan bir CasCet sözleşmesi yok: her ödeme, alıcıdan sana tek bir token transferidir. Ayrıntılar <link>güvenlik politikasında</link> (İngilizce).",
+        a: "Kod açık kaynak ve paran hiçbir zaman bizden geçmez; yani kurulumun çalışmaya devam eder.",
       },
     },
   },
 
   diy: {
-    title: "Tek başına mı başlamak istiyorsun?",
-    lead: "Bu form, Casper test ağı için gateway'in kendi kurallarına göre kontrol edilmiş bir <code>{file}</code> dosyası ve onu çalıştıran komutları yazar. Araçlarının kodu olduğu gibi kalır.",
-    note: "Kendi facilitator'ını çalıştırmak için CasCet kaynak kodunun bir kopyası, barındırılan facilitator ve resmî test Wrapped CSPR için de bir CSPR.cloud erişim anahtarı gerekir.",
-    trigger: "Kendin kur (test ağı)",
+    title: "Kendin mi kurmak istersin?",
+    lead: "Kısa bir form, kurulum dosyanı ve onu Casper test ağında çalıştıracak komutları yazar.",
+    trigger: "Kurulum ayrıntılarını göster",
     loading: "Form yükleniyor…",
-    outputs: {
-      label: "Formun sana verdikleri",
-      commands: "Onu çalıştıran komutlar",
-      buyerLink: "Alıcı kurulum bağlantısı",
-    },
   },
 
   wizard: {
@@ -197,7 +137,7 @@ export const sell: SellDictionary = {
       lead: "Kazancının gideceği hesap (Casper test ağında).",
       payTo: "Satıcı hesap hash'i (payTo)",
       payToHint:
-        "x402, açık anahtara değil, bir <strong>hesap hash'ine</strong> öder: <code>00</code> + 64 onaltılık karakter ya da <code>account-hash-…</code>. Bir açık anahtar (<code>01…</code> / <code>02…</code>) yapıştırırsan burada dönüştürülür; istersen <code>{command}</code> komutunu da çalıştırabilirsin. Bir sözleşme paketine (<code>hash-…</code>) ödeme yapılamaz.",
+        "Ödemeler açık anahtara değil, bir <strong>hesap hash'ine</strong> gider: <code>00</code> + 64 onaltılık karakter ya da <code>account-hash-…</code>. Bir açık anahtar (<code>01…</code> / <code>02…</code>) yapıştırırsan burada dönüştürülür; istersen <code>{command}</code> komutunu da çalıştırabilirsin. Bir sözleşme paketine (<code>hash-…</code>) ödeme yapılamaz.",
       payToPlaceholder: "00… hesap hash'i ya da 01… / 02… açık anahtar",
       converted: "Açık anahtar, hesap hash'ine dönüştürüldü",
       converterFailed: "Anahtar dönüştürücü yüklenemedi",
@@ -208,22 +148,22 @@ export const sell: SellDictionary = {
       retry: "Tekrar dene",
     },
     settle: {
-      title: "Token ve facilitator",
-      lead: "Facilitator, her ödemeyi kontrol edip kesinleştiren servistir. Token'ını kesinleştirebilecek bir kurulum seç.",
+      title: "Token ve ödeme servisi",
+      lead: "Ödeme servisi, her ödemeyi kontrol edip kesinleştirir. Token'ını kesinleştirebilecek bir kurulum seç.",
       tabsLabel: "Ödeme kesinleştirme kurulumu",
       selfHostedTab: "Kendi sunucunda · {token}",
       hostedTab: "Barındırılan · {token}",
       wcsprTestnet: "Wrapped CSPR (resmî, test ağı)",
       selfHosted1:
-        "{token}, <code>transfer_with_authorization</code> içinde bir <code>amount</code> argümanı alır; bu yüzden onu yalnızca CasCet'in kendi facilitator'ı kesinleştirir. Bu facilitator'ı gateway'inin yanında, CasCet kaynak kodunun bir kopyasından çalıştırırsın: komutlar Çalıştır kartında.",
+        "{token}, <code>transfer_with_authorization</code> içinde bir <code>amount</code> argümanı alır; bu yüzden onu yalnızca CasCet'in kendi ödeme servisi kesinleştirir. Bu servisi gateway'inin yanında, CasCet kaynak kodunun bir kopyasından çalıştırırsın: komutlar Çalıştır kartında.",
       selfHosted2:
         "{url} adresini dinler, her kesinleştirmenin ağ ücretini test ağı CSPR'ı yüklediğin bir anahtardan öder ve yalnızca <code>{env}</code> içindeki hesaba ödeme yapar (bkz. <link>docs/onchain.md</link>, İngilizce).",
       hosted1:
-        "Barındırılan facilitator (<code>{host}</code>) için CSPR.cloud erişim anahtarın gerekir. Yalnızca <code>transfer_with_authorization</code> fonksiyonu <code>value</code> alan CEP-3009 token'larını kesinleştirir; aşağıda doldurulan {token} gibi. {otherToken} orada kesinleşemez: her kesinleştirme geri alınır.",
+        "Barındırılan ödeme servisi (<code>{host}</code>) için CSPR.cloud erişim anahtarın gerekir. Yalnızca <code>transfer_with_authorization</code> fonksiyonu <code>value</code> alan token'ları kesinleştirir; aşağıda doldurulan {token} gibi. {otherToken} orada kesinleşemez: her kesinleştirme geri alınır.",
       hosted2:
-        "Ayar ayrıca herkese açık bir Casper test ağı düğümü de belirtir (<code>{key}</code>); böylece gateway, barındırılan facilitator doğrulamadan önce her ödemeyi zincir üzerinde kontrol eder.",
+        "Ayar ayrıca herkese açık bir Casper test ağı düğümü de belirtir (<code>{key}</code>); böylece gateway, barındırılan ödeme servisi doğrulamadan önce her ödemeyi zincir üzerinde kontrol eder.",
       assetHash: "Token paket hash'i",
-      assetHashHint: "transfer_with_authorization içeren CEP-18 token",
+      assetHashHint: "transfer_with_authorization içeren Casper token'ı",
       assetName: "Token adı",
       assetNameHint: "token'ın zincirdeki adıyla aynı olmalı (ödeme izninde imzalanır)",
       symbol: "Sembol",
@@ -233,10 +173,10 @@ export const sell: SellDictionary = {
       rateLive: "Herkese açık test gateway'i bu token için <strong>{rate}</strong> kullanıyor ({date} fiyatları).",
       rateUnread: "Herkese açık test gateway'inin fiyatları şu an okunamadı; bu yüzden kur doldurulmadı.",
       rateExample: "örn. {rate}",
-      facilitatorUrl: "Facilitator adresi (URL)",
-      facilitatorToken: "Facilitator erişim anahtarı",
+      facilitatorUrl: "Ödeme servisi adresi (URL)",
+      facilitatorToken: "Ödeme servisi erişim anahtarı",
       facilitatorTokenHostedHint: "CSPR.cloud erişim anahtarın",
-      facilitatorTokenOtherHint: "yalnızca facilitator'ın istiyorsa",
+      facilitatorTokenOtherHint: "yalnızca ödeme servisin istiyorsa",
       optional: "isteğe bağlı",
     },
     tools: {
@@ -259,7 +199,7 @@ export const sell: SellDictionary = {
       tokensFallback: "token",
     },
     issues: {
-      assetEmpty: "CEP-18 token'ının paket hash'ini gir",
+      assetEmpty: "token'ın paket hash'ini gir",
       rateInvalid: "pozitif bir sayı gir; örneğin {example}",
       rateEmpty: "bir ABD dolarının kaç tam token ettiğini gir",
       port: "{min} ile {max} arasında bir port gir",
@@ -279,10 +219,10 @@ export const sell: SellDictionary = {
     },
     run: {
       title: "Çalıştır",
-      getCasCet: "CasCet'i indir ve facilitator'ın ağ ücretini ödeyecek bir anahtar oluştur:",
+      getCasCet: "CasCet'i indir ve ödeme servisinin ağ ücretini ödeyecek bir anahtar oluştur:",
       getCasCetLabel: "indirme ve anahtar komutları",
-      fund: "Ekrana yazılan açık anahtara test ağı CSPR'ı yükle: her kesinleştirmenin ağ ücreti buradan ödenir. Sonra facilitator'ı indirdiğin klasörden başlat:",
-      facilitatorLabel: "facilitator komutu",
+      fund: "Ekrana yazılan açık anahtara test ağı CSPR'ı yükle: her kesinleştirmenin ağ ücreti buradan ödenir. Sonra ödeme servisini indirdiğin klasörden başlat:",
+      facilitatorLabel: "ödeme servisi komutu",
       save: "Yukarıdaki ayarı sunucunun yanına <code>{file}</code> adıyla kaydet.",
       startSecond: "İkinci bir terminalde, o klasörden ücretli gateway'i başlat:",
       start: "O klasörden ücretli gateway'i başlat:",

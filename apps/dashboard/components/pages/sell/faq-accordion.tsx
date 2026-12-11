@@ -8,8 +8,8 @@ export interface FaqAccordionItem {
   /** The item's anchor ("faq-pay-with"): /sell#faq-pay-with opens it. */
   anchor: string;
   q: string;
-  /** The answer, already rendered (rich text with code and links). */
-  a: React.ReactNode;
+  /** The answer: one or two plain sentences. */
+  a: string;
 }
 
 /**

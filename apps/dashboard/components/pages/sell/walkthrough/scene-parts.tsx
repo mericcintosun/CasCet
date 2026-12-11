@@ -137,7 +137,7 @@ export function StagePanel({ label, children, footer, className }: StagePanelPro
   return (
     <div className={cn("dark stage relative isolate overflow-hidden rounded-2xl ring-1 ring-border", className)}>
       <div aria-hidden className="hairline-grid edge-fade-radial absolute inset-x-0 top-0 -z-10 h-72 opacity-80" />
-      <figure className="relative px-4 pb-7 pt-9 sm:px-8 sm:pt-11">
+      <figure className="relative flex min-h-[10rem] flex-col justify-center px-4 py-8 sm:px-8 lg:min-h-[13rem]">
         {children}
         <figcaption className="sr-only">{label}</figcaption>
       </figure>

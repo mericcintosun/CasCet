@@ -1,9 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import type { GatewayPrices } from "./gateway-prices";
-import { readGatewayPrices } from "./gateway-prices";
-import { PUBLIC_TEST_GATEWAY } from "./gateways";
 import { EXAMPLE_PRICE_USD } from "./sell-content";
 import {
   CALL_POSITIONS,
@@ -15,18 +11,12 @@ import {
   PRICE_STOPS,
   callsAtPosition,
   estimate,
-  livePriceStops,
   nearestStop,
   parseCallsPerDay,
   positionOfCalls,
   roundSignificant,
   usdDigits,
 } from "./sell-estimator";
-
-/** Copies of the public test gateway's live documents of 2026-12-11. */
-const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
-const live = () =>
-  readGatewayPrices(PUBLIC_TEST_GATEWAY, fixture("public-test-gateway.x402.json"), fixture("public-test-gateway.pricing.json"), new Date("2026-12-11T12:00:00Z"))!;
 
 test("an estimate is price × calls a day × days, exact to the micro-dollar", () => {
   assert.deepEqual(estimate(0.02, 1_000), { perDay: 20, perMonth: 600, callsPerMonth: 30_000 });
@@ -115,14 +105,4 @@ test("dollar amounts show a tenth of a cent below a cent, cents below $1,000, wh
   assert.equal(usdDigits(999.99), 2);
   assert.equal(usdDigits(1_000), 0);
   assert.equal(usdDigits(0), 2);
-});
-
-test("the quick picks are the public test gateway's listed dollar prices, once each, in order", () => {
-  assert.deepEqual(livePriceStops(live()), [0.01, 0.02]);
-  assert.equal(livePriceStops(null), null);
-  const prices = live();
-  const unlisted: GatewayPrices = { ...prices, tools: prices.tools.map((t) => ({ ...t, listed: false })) };
-  assert.equal(livePriceStops(unlisted), null);
-  const noUsd: GatewayPrices = { ...prices, tools: prices.tools.map((t) => ({ ...t, usd: null })) };
-  assert.equal(livePriceStops(noUsd), null);
 });

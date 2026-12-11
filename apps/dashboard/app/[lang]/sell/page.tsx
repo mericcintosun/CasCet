@@ -13,12 +13,12 @@ import { sellPageView } from "@/lib/sell-page";
 import { liveRatesOf } from "@/lib/sell-setup";
 
 /**
- * /sell and /tr/sell: the seller page. lib/sell-page.ts builds the view from lib/i18n/{en,tr}/sell.ts and the public
- * test gateway's live prices; each section is one component of components/pages/sell.
+ * /sell and /tr/sell: the seller page, in plain words. lib/sell-page.ts builds the view from lib/i18n/{en,tr}/sell.ts;
+ * each section is one component of components/pages/sell.
  */
 export const dynamicParams = false;
-// The estimator, the Price step and the setup form read the public test gateway's live prices: rebuilt as often as
-// they are read (lib/gateway-prices.ts).
+// The folded setup form fills in the public test gateway's live rates: rebuilt as often as they are read
+// (lib/gateway-prices.ts).
 export const revalidate = 120;
 
 type PageParams = { params: Promise<{ lang: string }> };
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
 export default async function SellPage({ params }: PageParams) {
   const lang = await readLang(params);
   const prices = await getGatewayPrices(PUBLIC_TEST_GATEWAY);
-  const view = sellPageView(lang, prices);
+  const view = sellPageView(lang);
 
   return (
     <>

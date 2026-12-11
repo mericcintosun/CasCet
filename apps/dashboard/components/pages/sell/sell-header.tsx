@@ -3,7 +3,6 @@ import { ArrowDown } from "lucide-react";
 import { rich } from "@/components/i18n/rich";
 import { MediaFrame } from "@/components/motion/media-frame";
 import { PageHeader } from "@/components/shared/page-header";
-import { renderTerm } from "@/components/shared/render-term";
 import { Button } from "@/components/ui/button";
 import type { SellPageView } from "@/lib/sell-page";
 import { EarningsEstimator } from "./earnings-estimator";
@@ -16,9 +15,9 @@ export interface SellHeaderProps {
 }
 
 /**
- * The title block of /sell: who it is for, the h1 (its <em> part quiet), one lead, the two ways in (the partner
- * offer, the do-it-yourself setup), and on the right the sellers image with the earnings estimator overlapping its
- * lower-left corner. No status tag (owner decision of 2026-12-11).
+ * The title block of /sell: the h1 (its <em> part quiet), one plain lead, the two ways in (the partner offer, the
+ * do-it-yourself setup), and on the right the sellers image with the earnings estimator overlapping its lower-left
+ * corner. No kicker and no status tag (owner decisions of 2026-12-11).
  */
 export function SellHeader({ view }: SellHeaderProps) {
   const { header, estimator, ids, lang } = view;
@@ -28,9 +27,8 @@ export function SellHeader({ view }: SellHeaderProps) {
       // The aside (image and estimator) is taller than the title block: centre the two columns from lg, so the
       // title does not sink to the bottom under an empty band (PageHeader aligns them at the end).
       className="lg:[&_.site-grid]:items-center"
-      kicker={<p className="font-mono text-label text-muted-foreground">{header.kicker}</p>}
       title={rich(header.title, { em: (s) => <span className="text-muted-foreground">{s}</span> })}
-      lead={rich(header.lead, { term: renderTerm })}
+      lead={header.lead}
       actions={
         <>
           {/* In-page anchors: plain links, so the browser scrolls and the do-it-yourself panel opens. */}
@@ -58,9 +56,7 @@ export function SellHeader({ view }: SellHeaderProps) {
           />
           {/* From sm the card keeps a readable width and leaves the image's right side open, as on lg. */}
           <EarningsEstimator
-            t={estimator.t}
-            livePrices={estimator.livePrices}
-            feeLine={estimator.feeLine}
+            t={estimator}
             lang={lang}
             className="relative mx-3 -mt-14 sm:mx-8 sm:-mt-24 sm:max-w-md lg:mx-0 lg:mr-auto lg:w-[88%] lg:max-w-none"
           />

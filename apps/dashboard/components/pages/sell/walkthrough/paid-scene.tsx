@@ -1,15 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { KeyRound, Wallet } from "lucide-react";
+import { User, Wallet } from "lucide-react";
 import { LogoMark } from "@/components/logo";
 import type { SellDictionary } from "@/lib/i18n/en/sell";
 import { SceneHop, SceneNode, type SceneCue } from "./scene-parts";
 import { useSceneStep } from "./use-scene-step";
 
 /**
- * Get paid: one token transfer on Casper, straight from the buyer's key to the seller's account (a teal settle
- * pulse), with CasCet drawn beside the line, outside the money path.
+ * Get paid: the payment goes straight from the buyer to the seller's account (a teal pulse), with CasCet drawn
+ * beside the line, outside the money path.
  */
 export function PaidScene({ t, cue }: { t: SellDictionary["steps"]["paid"]; cue: SceneCue }) {
   const { step, advance, run } = useSceneStep(cue, 2);
@@ -17,7 +17,7 @@ export function PaidScene({ t, cue }: { t: SellDictionary["steps"]["paid"]; cue:
   return (
     <div>
       <div className="flex items-start justify-between gap-2 sm:gap-4">
-        <SceneNode glyph={<KeyRound aria-hidden />} label={t.nodes.buyer} tone={step >= 1 ? "settle" : "idle"} />
+        <SceneNode glyph={<User aria-hidden />} label={t.nodes.buyer} tone={step >= 1 ? "settle" : "idle"} />
         <SceneHop label={t.transfer} tone="settle" travelling={step === 1} done={step >= 2} runKey={run} onArrive={advance} />
         <SceneNode glyph={<Wallet aria-hidden />} label={t.nodes.seller} tone={step >= 2 ? "settle" : "idle"} arrival={step >= 2 ? run : 0} />
       </div>

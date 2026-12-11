@@ -11,7 +11,7 @@ import { format } from "@/lib/i18n/format";
 import { localizedHref } from "@/lib/i18n/paths";
 import type { SellPageView } from "@/lib/sell-page";
 
-const OFFER_ROWS = ["for", "get", "ask", "goal"] as const;
+const OFFER_ROWS = ["for", "get", "ask"] as const;
 
 const LINK_CLASS = "text-foreground underline decoration-border underline-offset-4 transition-colors duration-micro hover:decoration-primary";
 
@@ -45,7 +45,6 @@ export function PartnerSheet({ id, apply, lang }: PartnerSheetProps) {
               </Button>
               <p className="text-sm text-muted-foreground">{apply.replyTime}</p>
             </div>
-            <p className="mt-6 max-w-[46ch] text-pretty text-xs leading-relaxed text-muted-foreground">{apply.feeLine}</p>
           </div>
 
           <Reveal className="col-span-4 md:col-span-6 lg:col-span-6 lg:col-start-7">
