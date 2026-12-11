@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
-import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { I18nProvider } from "@/components/i18n/i18n-provider";
 import { MotionProvider } from "@/components/motion/motion-provider";
@@ -11,6 +10,7 @@ import { ThemeProvider } from "@/components/site/theme-provider";
 import { LANGS, isLang, readLang } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { rootMetadata } from "@/lib/i18n/metadata";
+import { GeistSans } from "../fonts";
 import "../globals.css";
 
 /**

@@ -58,7 +58,7 @@ export const home = {
     /** Three plain facts beside the heading. */
     points: {
       code: { title: "No code changes", body: "Your tools stay as they are." },
-      price: { title: "Your price, in dollars", body: "You choose what each call costs." },
+      price: { title: "You set the price", body: "You choose what each call costs, in dollars." },
       paid: { title: "Paid straight to you", body: "CasCet never holds the money." },
     },
     partners: {

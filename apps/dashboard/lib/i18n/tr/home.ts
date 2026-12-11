@@ -50,7 +50,7 @@ export const home: HomeDictionary = {
     howSelling: "Satış nasıl işler",
     points: {
       code: { title: "Kod değişikliği yok", body: "Araçların olduğu gibi kalır." },
-      price: { title: "Fiyatı sen belirlersin, dolar olarak", body: "Her çağrının ne kadar tutacağını sen seçersin." },
+      price: { title: "Fiyatı sen belirlersin", body: "Her çağrının kaç dolar tutacağını sen seçersin." },
       paid: { title: "Ödeme doğrudan sana", body: "CasCet parayı hiçbir zaman tutmaz." },
     },
     partners: {
