@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FAQ_IDS, HOME_IDS, homeView, refusalOutput } from "./home-view";
+import { FAQ_IDS, HOME_IDS, homeView } from "./home-view";
 import { BANNED } from "./i18n/banned";
 import { home as enHome } from "./i18n/en/home";
 import { home as trHome } from "./i18n/tr/home";
@@ -66,13 +66,6 @@ test("the limits playground uses the owner's plain names and plain outcomes", ()
   assert.equal(enPlayground.session.blocked.perCall, "Blocked: over your per-call limit");
   assert.equal(enPlayground.session.paid, "Paid {price}");
   assert.equal(trPlayground.session.blocked.perCall, "Engellendi: çağrı başına limitini aşıyor");
-});
-
-test("the flow diagram receives the bridge's own refusal, English byte for byte", () => {
-  const out = refusalOutput();
-  assert.equal(`${out.refused}${out.refusedDetail}`.replace(/\s+/g, " "), "✗ payment refused: price 5850000000 exceeds the per-call budget 1000000000");
-  assert.equal(out.perCallRaw, "1000000000");
-  assert.equal(out.sessionRaw, "60000000000");
 });
 
 test("the FAQ has at most five short items with stable ids, and stays honest about the test network", () => {

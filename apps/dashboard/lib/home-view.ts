@@ -6,7 +6,6 @@
  */
 import type { Lang } from "./i18n/config";
 import { getDictionary } from "./i18n/dictionaries";
-import { EXAMPLE_TOOL_PRICE_RAW, PRESET_LIMITS_RAW } from "./home-content";
 import { LIMIT_IDS } from "./playground/session";
 
 /**
@@ -23,26 +22,6 @@ export const FAQ_IDS = {
   payWith: "faq-pay-with",
   fee: "faq-fee",
 } as const;
-
-/**
- * The bridge's refusal of the example call under the /connect preset (packages/client/src/policy.ts), as program
- * lines, English byte for byte. The flow diagram (components/pages/home/flow) receives it.
- */
-export function refusalOutput() {
-  const perCall = PRESET_LIMITS_RAW.perCall;
-  return {
-    perCallEnv: "CASCET_MAX_PER_CALL=",
-    perCallRaw: perCall,
-    sessionEnv: "CASCET_MAX_SESSION=",
-    sessionRaw: PRESET_LIMITS_RAW.perSession,
-    request: "← 402 Payment Required",
-    amount: `  amount: ${EXAMPLE_TOOL_PRICE_RAW}`,
-    refused: "✗ payment refused:",
-    // Wrapped after "exceeds" so no line passes 36 characters on a phone.
-    refusedDetail: ` price ${EXAMPLE_TOOL_PRICE_RAW} exceeds\n  the per-call budget ${perCall}`,
-    ok: "✓ nothing was signed",
-  };
-}
 
 /** The homepage in `lang`. */
 export function homeView(lang: Lang) {

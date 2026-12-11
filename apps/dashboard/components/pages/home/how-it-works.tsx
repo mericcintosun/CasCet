@@ -1,7 +1,7 @@
 import { Reveal } from "@/components/motion/reveal";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { HOW_IT_WORKS_ID } from "@/lib/site-nav";
-import { refusalOutput, type HomeView } from "@/lib/home-view";
+import type { HomeView } from "@/lib/home-view";
 import type { FlowDictionary } from "@/lib/i18n/en/flow";
 import { FlowDiagram } from "./flow";
 import { HomeSection } from "./home-section";
@@ -17,7 +17,7 @@ export function HowItWorks({ view, flow }: { view: HomeView; flow: FlowDictionar
       <Reveal>
         <SectionHeading id="how-title" title={t.title} lead={t.lead} />
       </Reveal>
-      <FlowDiagram t={flow} steps={t.steps} refusal={refusalOutput()} className="mt-12 lg:mt-16" />
+      <FlowDiagram t={flow} steps={t.steps} className="mt-12 lg:mt-16" />
     </HomeSection>
   );
 }
