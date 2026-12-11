@@ -150,7 +150,7 @@ test("a price that cannot be shown says so in the page's language", () => {
 test("the gateway view holds its name, its tools and its actions, worded for the page", () => {
   const view = gatewayView(PUBLIC_TEST_GATEWAY, LIVE_PRICES, en, "en");
   assert.equal(view.name, "CasCet public test gateway");
-  assert.equal(view.runBy, "Run by CasCet on Casper testnet");
+  assert.equal(view.runBy, "Run by CasCet");
   assert.equal(view.mcpUrl, "https://cascet.mericcintosun.com/mcp");
   assert.deepEqual([view.testnet, view.live, view.presetHref, view.unread], [true, true, "/connect?preset=public-test", null]);
   const mainnet = gatewayView(MAINNET_GATEWAY, null, en, "en");

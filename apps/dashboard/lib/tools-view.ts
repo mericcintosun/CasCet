@@ -132,7 +132,7 @@ export function gatewayView(gateway: Gateway, prices: GatewayPrices | null, t: T
   return {
     id: gateway.id,
     name: gatewayName(gateway, t),
-    runBy: format(t.card.runBy, { operator: gateway.operator, network: networkName(gateway.network, t) }),
+    runBy: format(t.card.runBy, { operator: gateway.operator }),
     testnet: gateway.network === "casper:casper-test",
     mcpUrl: gateway.mcpUrl,
     rows: toolRows(gateway, prices, t, lang),

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CHECK_IDS } from "./status";
-import { readLiveReport } from "./tools-status";
+import { localClockTime, readLiveReport } from "./tools-status";
 
 const IDS: readonly string[] = CHECK_IDS;
 
@@ -64,4 +64,11 @@ test("readLiveReport refuses anything that is not a status report", () => {
   }
   // A report without checks or a valid time is still a report.
   assert.deepEqual(readLiveReport({ overall: "down", checkedAt: "never" }, IDS), { overall: "down", checkedAt: null, checks: [] });
+});
+
+test("localClockTime writes the check time on the visitor's clock, 24-hour, and refuses a non-date", () => {
+  assert.equal(localClockTime("2026-12-10T22:45:25.988Z", "UTC"), "22:45");
+  assert.equal(localClockTime("2026-12-10T22:45:25.988Z", "Europe/Istanbul"), "01:45");
+  assert.equal(localClockTime("2026-12-10T00:05:00Z", "UTC"), "00:05");
+  assert.equal(localClockTime("never"), null);
 });

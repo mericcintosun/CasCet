@@ -7,11 +7,11 @@ import * as m from "motion/react-m";
 import { MediaFrame } from "@/components/motion/media-frame";
 import { LiveDot } from "@/components/shared/live-dot";
 import { Button } from "@/components/ui/button";
-import { formatUtcTime } from "@/lib/format-date";
 import type { ToolsDictionary } from "@/lib/i18n/en/tools";
 import { format } from "@/lib/i18n/format";
 import { DURATION, EASE } from "@/lib/motion/tokens";
 import { HEALTH_TONE, type HealthTone } from "@/lib/tools-health";
+import { localClockTime } from "@/lib/tools-status";
 import { cn } from "@/lib/utils";
 import { LEDGER_IMAGE } from "../ledger-image";
 import { useLiveReport, usePanelHealth } from "../live-report";
@@ -31,7 +31,7 @@ export interface LiveStatusPanelProps {
 
 /**
  * The header's live status: the gateway's name, its state in one big word with its dot, the same state in one
- * plain sentence (a polite live region), when it was checked and "Check again". The word crossfades to each new
+ * plain sentence (a polite live region), when it was checked on the visitor's clock and "Check again". The word crossfades to each new
  * state. Dark theme from lg: a frosted stage over the header's ledger backdrop. Light theme, and dark below lg: a
  * framed stage panel with the ledger image inside, so the page itself stays light and no image runs under the lead.
  * "Check again" stays focusable while a request is on its way (aria-disabled), so keyboard focus never drops.
@@ -40,7 +40,7 @@ export function LiveStatusPanel({ name, t }: LiveStatusPanelProps) {
   const { report, busy, reload } = useLiveReport();
   const health = usePanelHealth();
   const tone = HEALTH_TONE[health];
-  const time = report?.checkedAt ? formatUtcTime(report.checkedAt) : null;
+  const time = report?.checkedAt ? localClockTime(report.checkedAt) : null;
   const nameId = React.useId();
 
   return (

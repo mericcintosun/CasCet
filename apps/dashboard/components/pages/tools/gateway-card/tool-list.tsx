@@ -17,14 +17,14 @@ export interface ToolListProps {
 /**
  * The gateway's paid tools: plain name and one line, the price of one call in dollars, and online or offline from
  * the live report once it arrives (lib/tools-health.ts). A real table for screen readers; narrow screens show the
- * price and the status on one line under the tool.
+ * price and the status on one line under the tool, and keep the column headings for screen readers only.
  */
 export function ToolList({ rows, caption, t }: ToolListProps) {
   const health = usePanelHealth();
   return (
     <Table className="min-w-full">
       <caption className="sr-only">{caption}</caption>
-      <TableHeader>
+      <TableHeader className="max-md:sr-only">
         <TableRow className="border-border hover:bg-transparent">
           <TableHead scope="col" className="h-11 px-6 text-sm font-normal text-muted-foreground sm:px-8">
             {t.colTool}

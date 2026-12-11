@@ -22,6 +22,17 @@ export interface LiveReport {
   checks: LiveCheck[];
 }
 
+/**
+ * When a report was checked, on the visitor's own clock: "23:06" (24-hour, in both languages). For the browser
+ * only: the server renders no report, so the visitor's time zone never reaches the server HTML. `timeZone` is for
+ * tests. Null for a value that is not a date.
+ */
+export function localClockTime(iso: string, timeZone?: string): string | null {
+  const time = Date.parse(iso);
+  if (!Number.isFinite(time)) return null;
+  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(time);
+}
+
 const STATES: readonly string[] = ["up", "degraded", "down", "skipped"];
 /** Checks read at most; a report has five. */
 const MAX_CHECKS = 20;

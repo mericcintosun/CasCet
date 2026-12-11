@@ -43,7 +43,8 @@ export const tools = {
       degraded: "The tools work, but something is not right.",
       down: "The tools are not taking payments right now.",
     },
-    checkedAt: "Checked {time}",
+    /** {time} is the visitor's own clock ("23:06"). */
+    checkedAt: "Checked at {time}",
     refresh: "Check again",
   },
 
@@ -59,7 +60,7 @@ export const tools = {
   },
 
   card: {
-    runBy: "Run by {operator} on {network}",
+    runBy: "Run by {operator}",
     tableCaption: "Paid tools of the {gateway}: price per call and status",
     colTool: "Tool",
     colPrice: "Price per call",
@@ -94,7 +95,6 @@ export const tools = {
     address: "Server address for your AI app",
     copyAddress: "the server address",
     commandsTitle: "Try it from a terminal",
-    tabsLabel: "Requests",
     list: {
       tab: "List the tools",
       copyLabel: "the price list command",

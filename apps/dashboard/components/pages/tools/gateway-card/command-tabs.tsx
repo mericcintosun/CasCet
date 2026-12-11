@@ -36,18 +36,20 @@ function terminalLines(command: CommandView, lang: Lang): TerminalLine[] {
 
 export interface CommandTabsProps {
   commands: readonly CommandView[];
-  /** Accessible name of the tab list. */
-  label: string;
+  /** The heading above the tabs; it also names the tab list. */
+  title: string;
   lang: Lang;
 }
 
 /**
- * The "Check it yourself" requests as tabs over one terminal. The terminal types the command once it scrolls
+ * The two requests a developer can run, as tabs over one terminal. The terminal types the command once it scrolls
  * into view, then prints the answer (the unpaid call's 402 in amber) and a translated note; Replay plays it
- * again. One copy button beside the tabs copies the open tab's command.
+ * again. The copy button beside the heading copies the open tab's command, so the tabs keep the whole row on a
+ * phone. The terminal has no title of its own: the open tab names it.
  */
-export function CommandTabs({ commands, label, lang }: CommandTabsProps) {
+export function CommandTabs({ commands, title, lang }: CommandTabsProps) {
   const { ui } = useI18n();
+  const titleId = React.useId();
   const [active, setActive] = React.useState<CheckCommandId>(commands[0]?.id ?? "list");
   const lines = React.useMemo(() => new Map(commands.map((command) => [command.id, terminalLines(command, lang)])), [commands, lang]);
   const current = commands.find((command) => command.id === active) ?? commands[0];
@@ -56,24 +58,27 @@ export function CommandTabs({ commands, label, lang }: CommandTabsProps) {
   return (
     <Tabs value={current.id} onValueChange={(value) => setActive(value as CheckCommandId)}>
       <div className="flex items-center justify-between gap-3">
-        <TabsList aria-label={label}>
-          {commands.map((command) => (
-            <TabsTrigger
-              key={command.id}
-              value={command.id}
-              className="data-[state=active]:bg-secondary data-[state=active]:text-foreground data-[state=active]:shadow-sm"
-            >
-              {command.tab}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <h4 id={titleId} className="text-sm font-medium text-foreground">
+          {title}
+        </h4>
         <CopyButton text={current.code} label={current.copyLabel} />
       </div>
+      <TabsList aria-labelledby={titleId} className="mt-2 max-w-full">
+        {commands.map((command) => (
+          <TabsTrigger
+            key={command.id}
+            value={command.id}
+            className="whitespace-nowrap data-[state=active]:bg-secondary data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+          >
+            {command.tab}
+          </TabsTrigger>
+        ))}
+      </TabsList>
       {/* One height for both tabs, so switching never moves the page; one shrinkable column, so long lines wrap. */}
-      <div className="mt-4 grid min-h-[15.5rem] grid-cols-1">
+      <div className="mt-3 grid min-h-[13rem] grid-cols-1">
         {commands.map((command) => (
           <TabsContent key={command.id} value={command.id} className="mt-0 min-w-0">
-            <TypedTerminal title={command.tab} lines={lines.get(command.id) ?? []} replayLabel={ui.replay} cps={64} />
+            <TypedTerminal title="" lines={lines.get(command.id) ?? []} replayLabel={ui.replay} cps={64} />
           </TabsContent>
         ))}
       </div>

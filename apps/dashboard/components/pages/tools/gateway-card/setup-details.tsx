@@ -21,8 +21,9 @@ export interface SetupDetailsProps {
 }
 
 /**
- * The one disclosure with what only a developer needs, closed by default: the MCP URL to copy, the two
- * requests to run from a terminal, and the live checks behind the status line, each with its state in words.
+ * The one disclosure with what only a developer needs, closed by default: the address to copy and the two
+ * requests to run from a terminal on the left, the live checks behind the status line on the right, each with its
+ * state in words.
  * A Radix accordion: Enter or Space toggles it, the content is not rendered while it is closed.
  */
 export function SetupDetails({ view, checks, lang, t }: SetupDetailsProps) {
@@ -33,9 +34,9 @@ export function SetupDetails({ view, checks, lang, t }: SetupDetailsProps) {
         <AccordionTrigger className="rounded-none px-6 py-5 text-base hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-8">
           {t.toggle}
         </AccordionTrigger>
-        <AccordionContent className="px-6 pb-8 pr-6 sm:px-8 sm:pr-8">
+        <AccordionContent className="px-6 pb-8 pr-6 pt-2 sm:px-8 sm:pr-8">
           <p className="max-w-[60ch] text-pretty text-sm text-muted-foreground">{t.lead}</p>
-          <div className="mt-6 grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <div className="mt-6 grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             <div className="min-w-0 space-y-8">
               <div>
                 <h4 id={titleId} className="text-sm font-medium text-foreground">
@@ -48,16 +49,9 @@ export function SetupDetails({ view, checks, lang, t }: SetupDetailsProps) {
                   <CopyButton text={view.mcpUrl} label={t.copyAddress} />
                 </div>
               </div>
-              {checks.length > 0 && <CheckList checks={checks} t={t} />}
+              {view.commands.length > 0 && <CommandTabs commands={view.commands} title={t.commandsTitle} lang={lang} />}
             </div>
-            {view.commands.length > 0 && (
-              <div className="min-w-0">
-                <h4 className="text-sm font-medium text-foreground">{t.commandsTitle}</h4>
-                <div className="mt-2">
-                  <CommandTabs commands={view.commands} label={t.tabsLabel} lang={lang} />
-                </div>
-              </div>
-            )}
+            {checks.length > 0 && <CheckList checks={checks} t={t} />}
           </div>
         </AccordionContent>
       </AccordionItem>
@@ -69,7 +63,7 @@ export function SetupDetails({ view, checks, lang, t }: SetupDetailsProps) {
 function CheckList({ checks, t }: { checks: readonly CheckRowView[]; t: ToolsDictionary["setup"] }) {
   const { report } = useLiveReport();
   return (
-    <div>
+    <div className="min-w-0">
       <h4 className="text-sm font-medium text-foreground">{t.checksTitle}</h4>
       <ul className="mt-2 divide-y divide-border/70 border-y border-border/70">
         {checks.map((check) => {

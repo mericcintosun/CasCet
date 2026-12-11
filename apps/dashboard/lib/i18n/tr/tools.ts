@@ -52,7 +52,7 @@ export const tools: ToolsDictionary = {
   },
 
   card: {
-    runBy: "İşleten: {operator} · {network}",
+    runBy: "İşleten: {operator}",
     tableCaption: "{gateway}: ücretli araçlar, çağrı başına fiyat ve durum",
     colTool: "Araç",
     colPrice: "Çağrı başına fiyat",
@@ -84,7 +84,6 @@ export const tools: ToolsDictionary = {
     address: "Yapay zekâ uygulaman için sunucu adresi",
     copyAddress: "sunucu adresi",
     commandsTitle: "Terminalden dene",
-    tabsLabel: "İstekler",
     list: {
       tab: "Araçları listele",
       copyLabel: "fiyat listesi komutu",
