@@ -13,22 +13,6 @@ const root = new URL("../..", import.meta.url).pathname;
 const SCANNED = ["lib", "components", "app", "scripts"];
 const FORBIDDEN: readonly RegExp[] = [/\b2027\b/, /cascet_xyz/i];
 
-/**
- * Files the other v5 branches clean up (the addendum gives each page's files to its builder), keyed by path, with
- * the branch that cleans each one. Delete an entry once its branch is merged (the list only shrinks; it is not
- * enforced, so a merge order never breaks the gate).
- */
-const PENDING: Readonly<Record<string, string>> = {
-  "lib/i18n/en/connect.ts": "feat/site-v5-connect",
-  "lib/i18n/tr/connect.ts": "feat/site-v5-connect",
-  "lib/i18n/en/tools.ts": "feat/site-v5-tools",
-  "lib/i18n/tr/tools.ts": "feat/site-v5-tools",
-  "lib/tools-page.ts": "feat/site-v5-tools",
-  "lib/i18n/en/sell.ts": "feat/site-v5-sell",
-  "lib/i18n/tr/sell.ts": "feat/site-v5-sell",
-  "lib/sell-content.ts": "feat/site-v5-sell",
-};
-
 function files(path: string): string[] {
   if (!existsSync(path)) return [];
   if (statSync(path).isDirectory()) {
@@ -45,6 +29,6 @@ const scanned = SCANNED.flatMap((dir) => files(join(root, dir))).map((file) => {
 
 test("no dictionary, lib module, component, route or share-image script names a 2027 date or @cascet_xyz", () => {
   assert.ok(scanned.some(([path]) => path === "lib/i18n/en/common.ts"), "the scan reaches the dictionaries");
-  const offenders = scanned.filter(([path, found]) => found.length > 0 && !(path in PENDING)).map(([path, found]) => `${path}: ${found.join(", ")}`);
+  const offenders = scanned.filter(([, found]) => found.length > 0).map(([path, found]) => `${path}: ${found.join(", ")}`);
   assert.deepEqual(offenders, []);
 });
