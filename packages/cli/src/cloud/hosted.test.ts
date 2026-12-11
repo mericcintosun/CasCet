@@ -58,7 +58,7 @@ before(async () => {
   facilitator = await fake.startFakeFacilitator();
   cloud = await testing.tempCloud(
     { hosted: { enabled: true, allowLoopbackUpstream: true }, facilitator: { url: facilitator.url } },
-    { env: { CASCET_CLOUD_DEV: "on" } },
+    { env: { CASCET_CLOUD_DEV: "on", CASCET_CLOUD_KEK_FILE: kek } },
   );
 });
 

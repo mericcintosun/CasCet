@@ -1,3 +1,4 @@
+import type { EnvSource } from "@cascet/core";
 import type { Response, Router } from "express";
 import type { Auth } from "./auth.js";
 import type { CloudConfig, FeatureFlags } from "./config.js";
@@ -39,6 +40,8 @@ export interface CloudLog {
 export interface CloudContext {
   config: CloudConfig;
   flags: FeatureFlags;
+  /** The process environment the cloud was started with (KEK path, facilitator keys, flags). */
+  env: EnvSource;
   db: CloudDb;
   ledger: Ledger;
   auth: Auth;

@@ -46,6 +46,7 @@ export async function startCloud(config: CloudConfig, env: EnvSource, opts: Star
   const ctx: CloudContext = {
     config,
     flags: featureFlags(config, env),
+    env,
     db,
     ledger,
     auth,

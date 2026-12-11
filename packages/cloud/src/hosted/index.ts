@@ -41,8 +41,8 @@ export function hostedOf(ctx: CloudContext): Hosted {
   let h = states.get(ctx);
   if (!h) {
     let secrets: Secrets | undefined;
-    // The KEK is read on first use; the context does not carry env, so it comes from process.env.
-    const secretsOf = () => (secrets ??= createSecrets(ctx.db, () => loadKek(process.env)));
+    // The KEK is read on first use, from the env the cloud was started with.
+    const secretsOf = () => (secrets ??= createSecrets(ctx.db, () => loadKek(ctx.env)));
     const guarded = createGuardedFetch({ blockedIps: ctx.config.hosted.blockedIps, allowLoopback: ctx.flags.devLoopback });
     h = { secrets: secretsOf, guarded, tenants: createTenantManager(ctx, { secrets: secretsOf, guarded }) };
     states.set(ctx, h);

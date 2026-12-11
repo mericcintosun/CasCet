@@ -22,15 +22,13 @@ const logs: string[] = [];
 const kekDir = mkdtempSync(join(tmpdir(), "cascet-hosted-kek-"));
 let facilitator: FakeFacilitator;
 let upstream: DevUpstream;
-const priorKek = process.env.CASCET_CLOUD_KEK_FILE;
+const kekPath = join(kekDir, "kek");
 
 before(async () => {
   for (const level of ["log", "warn", "error", "info"] as const) {
     mock.method(console, level, (...args: unknown[]) => void logs.push(args.map(String).join(" ")));
   }
-  const kekPath = join(kekDir, "kek");
   writeFileSync(kekPath, randomBytes(32), { mode: 0o600 });
-  process.env.CASCET_CLOUD_KEK_FILE = kekPath;
   const { startFakeFacilitator } = (await import(FAKE_FACILITATOR)) as { startFakeFacilitator(): Promise<FakeFacilitator> };
   facilitator = await startFakeFacilitator();
   upstream = await startDevUpstream();
@@ -40,8 +38,6 @@ after(async () => {
   await upstream.close();
   await facilitator.close();
   rmSync(kekDir, { recursive: true, force: true });
-  if (priorKek === undefined) delete process.env.CASCET_CLOUD_KEK_FILE;
-  else process.env.CASCET_CLOUD_KEK_FILE = priorKek;
   mock.restoreAll();
 });
 
@@ -69,7 +65,7 @@ async function call(url: string, method: string, opts: { token?: string; body?: 
 function startHostedCloud(clock: { offsetMs: number }, extra: Record<string, unknown> = {}, env: Record<string, string> = {}): Promise<TempCloud> {
   return tempCloud(
     { hosted: { enabled: true, allowLoopbackUpstream: true }, facilitator: { url: facilitator.url }, ...extra },
-    { env: { CASCET_CLOUD_DEV: "on", ...env }, now: () => new Date(Date.now() + clock.offsetMs) },
+    { env: { CASCET_CLOUD_DEV: "on", CASCET_CLOUD_KEK_FILE: kekPath, ...env }, now: () => new Date(Date.now() + clock.offsetMs) },
   );
 }
 
