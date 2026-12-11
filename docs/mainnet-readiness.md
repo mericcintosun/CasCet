@@ -131,9 +131,13 @@ CASCET_NETWORK=casper:casper \
 CASCET_FACILITATOR_KEY=/secure/fee-payer_secret_key.pem \
 CASCET_FACILITATOR_TOKEN=<64 hex chars> \
 CASCET_SELLER_ACCOUNT_HASH=00<seller account hash> \
+CASCET_ALLOWED_ASSETS=hash-8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6 \
 CASCET_FACILITATOR_STATE_FILE=/var/lib/cascet/facilitator-state.json \
 pnpm --filter @cascet/e2e facilitator
 ```
+
+The token above is the official Wrapped CSPR on mainnet. CX402, CasCet's test
+token, exists on testnet only.
 
 | Variable | Default | Notes |
 |----------|---------|-------|
@@ -141,9 +145,9 @@ pnpm --filter @cascet/e2e facilitator
 | `CASCET_FACILITATOR_KEY` | testnet: deployer key | **required on mainnet**; the fee payer |
 | `CASCET_FACILITATOR_KEY_ALGO` | `ed25519` | or `secp256k1` |
 | `CASCET_FACILITATOR_TOKEN` | none | **required on mainnet** and on a non-loopback host, at least 32 characters there; accepted as `Authorization: <token>` or `Bearer <token>` |
-| `CASCET_SELLER_ACCOUNT_HASH` | mainnet: deployer account | comma list of `payTo` accounts it settles to |
+| `CASCET_SELLER_ACCOUNT_HASH` | testnet: the demo seller of the testnet data gateway | **required on mainnet**; comma list of `payTo` accounts it settles to |
 | `CASCET_OWNER_ACCOUNT_HASH` | none (mainnet: the deployer is always added) | comma list of owner accounts; the fee payer must be none of them, nor an associated key of an owner or seller account |
-| `CASCET_ALLOWED_ASSETS` | the CasCet x402 token | comma list of package hashes; each is settled in the style its on-chain ABI shows |
+| `CASCET_ALLOWED_ASSETS` | testnet: CX402, CasCet's test token | **required on mainnet** (the official Wrapped CSPR, `hash-8df5d267…`); comma list of package hashes; each is settled in the style its on-chain ABI shows |
 | `CASCET_ASSET_STYLES` | none | optional `<package hash>=<legacy-amount\|cep3009-value>` list; the chain must agree (start-up and every payment); a style CasCet knows to be wrong (its own token as `cep3009-value`, Wrapped CSPR as `legacy-amount`) is refused even with the preflight off |
 | `CASCET_ASSET_NAMES` | the names CasCet knows, else the on-chain name | optional `<package hash>=<EIP-712 name>` list of pinned domain names; required for a token without an on-chain `name` |
 | `CASCET_SETTLE_PAYMENT_MOTES` | per style: `4000000000` (4 CSPR) for `amount` tokens, `2500000000` (2.5 CSPR) for `value` tokens | gas limit per settle of every asset without its own; at least 3 CSPR (`amount`) or 1.5 CSPR (`value`), at most 100 CSPR |

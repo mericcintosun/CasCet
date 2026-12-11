@@ -72,10 +72,9 @@ jobs:
 
       # Retired or false phrases outside docs/archive/, and @cascet commands
       # that do not pin the version in packages/*/package.json. No dependencies,
-      # so it also runs when an earlier step failed. Hits in the files listed in
-      # PENDING in the script (the website, packages/cli, packages/gateway,
-      # code hints in packages/core and tools/e2e, tools/discord) are printed as
-      # warnings until the pull requests that rewrite those files land.
+      # so it also runs when an earlier step failed. Hits in the paths listed in
+      # PENDING in the script (today only the website, until its rebuild lands)
+      # are printed as warnings.
       - name: Check docs (retired phrases, pinned CLI versions)
         if: ${{ !cancelled() }}
         run: node scripts/check-docs.mjs

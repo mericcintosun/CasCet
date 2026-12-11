@@ -66,11 +66,6 @@ const PENDING = [
     path: "apps/dashboard/",
     until: "the website rebuild lands (its lib/site.ts lists these phrases for the site's own tests; exempt that list then)",
   },
-  { path: "packages/cli/", until: "release 0.1.2 lands, which rewrites this package's README and code" },
-  { path: "packages/gateway/", until: "release 0.1.2 lands, which rewrites this package's README and code" },
-  { path: "packages/core/src/", until: "a code change pins the account-hash hints" },
-  { path: "tools/e2e/src/fund-token.ts", until: "a code change pins the account-hash hint" },
-  { path: "tools/discord/", until: "tools/discord is deleted: CasCet has no Discord community" },
 ];
 
 /** The four public packages, released together. */

@@ -136,8 +136,9 @@ value with the name of its variable:
 `cascet connect` and do not apply here.
 
 [`example_gateway.py`](example_gateway.py) uses `from_env()`. With
-`--asset legacy` (the CasCet X402 Token) or `--asset wcspr` (the testnet
-Wrapped CSPR) it pays in that token only, in place of `CASCET_ALLOWED_ASSETS`:
+`--asset legacy` (CX402, CasCet's test token, testnet only) or `--asset wcspr`
+(the official Wrapped CSPR, on testnet and mainnet) it pays in that token only,
+in place of `CASCET_ALLOWED_ASSETS`:
 
 ```bash
 CASCET_KEY_PATH=tools/e2e/keys/agent.pem \
@@ -251,16 +252,16 @@ CSPR (read with a read-only `query_balance` call). It needs at least 2.5 CSPR
 to send a settle, so hosted settles fail if its balance drops below that.
 
 `CASCET_NET=mainnet` sends a real transaction on Casper mainnet. It pays in
-the CasCet X402 Token only (CX402, CasCet's own token: on mainnet a retired
-demo token with no value), and the facilitator's fee payer pays the gas in
-CSPR. There it has no defaults: the script stops unless `CASCET_KEY_PATH`
-and `CASCET_SELLER_ACCOUNT_HASH` are set. (The repo's demo key is a throwaway
-key, and the old demo payee was the account of the single hot deployer key.)
-Settings:
+the official Wrapped CSPR only (`--asset wcspr`): CX402, CasCet's test token,
+exists on testnet only. The facilitator's fee payer pays the gas in CSPR.
+There it has no defaults: the script stops unless `CASCET_ASSET` (or
+`--asset`), `CASCET_KEY_PATH` and `CASCET_SELLER_ACCOUNT_HASH` are set. (The
+repo's demo key is a throwaway key, and the old demo payee was the account of
+the single hot deployer key.) Settings:
 
 | Option / variable | Meaning |
 |---|---|
-| `--asset`, `CASCET_ASSET` | `legacy` (default: the CasCet X402 Token) or `wcspr` (the official Wrapped CSPR, testnet only). |
+| `--asset`, `CASCET_ASSET` | `legacy` (CX402, CasCet's test token; the default on testnet, testnet only) or `wcspr` (the official Wrapped CSPR, on testnet and mainnet). Required on mainnet. |
 | `--facilitator`, `FACILITATOR` | Facilitator base URL (without a query or a fragment), or `self` (`http://127.0.0.1:4501`, the default for both tokens) or `hosted` (`https://x402-facilitator.cspr.cloud`). |
 | `CSPR_CLOUD_TOKEN` | CSPR.cloud access key for the hosted facilitator. Sent raw as `Authorization: <key>` (never `Bearer`), and to the hosted facilitator only. |
 | `CASCET_FACILITATOR_TOKEN` | Token of any other facilitator, sent as `Authorization: Bearer …`. The self-hosted facilitator requires it on mainnet. Never sent to the hosted facilitator. |
