@@ -45,12 +45,7 @@ export function homeView(lang: Lang) {
     how: {
       title: t.how.title,
       lead: t.how.lead,
-      steps: [
-        { tag: t.how.tagYou, ...t.how.steps.limits },
-        { tag: t.how.tagAgent, ...t.how.steps.ask },
-        // The third step's tag is the product name, the same in every language.
-        { tag: "CasCet", ...t.how.steps.check },
-      ],
+      steps: [t.how.steps.limits, t.how.steps.ask, t.how.steps.check],
     },
     limits: {
       title: t.limits.title,

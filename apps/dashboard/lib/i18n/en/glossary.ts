@@ -4,10 +4,6 @@
  * read the same in every language.
  */
 export const glossary = {
-  ui: {
-    /** The row of glossary chips next to a FAQ. */
-    title: "Words we use",
-  },
   terms: {
     x402: {
       term: "x402",

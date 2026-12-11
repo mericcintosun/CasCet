@@ -99,41 +99,6 @@ export interface StatusReport {
   facts: StatusFacts;
 }
 
-/** What each check is, for people. */
-export const CHECK_INFO: Record<CheckId, { label: string; request: string; meaning: string }> = {
-  discovery: {
-    label: "Paid-tool list",
-    request: "GET /.well-known/x402.json",
-    meaning: "Agents can find the paid tools and their prices.",
-  },
-  mcp: {
-    label: "MCP endpoint",
-    request: "POST /mcp (initialize)",
-    meaning: "An MCP host such as Claude or Cursor can connect.",
-  },
-  paywall: {
-    label: "Paywall",
-    request: "POST a paid tool, without paying",
-    meaning: "An unpaid call is refused with HTTP 402 and the payment terms.",
-  },
-  upstream: {
-    label: "Tool server",
-    request: "GET /health",
-    meaning: "The gateway reaches the tool server behind it.",
-  },
-  feePayer: {
-    label: "Fee payer",
-    request:
-      STATUS_FEE_PAYER.kind === "account"
-        ? "query_balance on a Casper node"
-        : "GET /supported on the facilitator, then query_balance on a Casper node",
-    meaning:
-      `Payments can settle: the account that pays their network fees holds at least ${formatCspr(FEE_PAYER_UP_MOTES)} CSPR. ` +
-      `It belongs to ${STATUS_FEE_PAYER.facilitator}, which settles this gateway's payments. ` +
-      `Under ${formatCspr(FEE_PAYER_DOWN_MOTES)} CSPR fails.`,
-  },
-};
-
 /** What one request produced: an answer, or why there was none. */
 export type Probe =
   | { ok: true; status: number; header: (name: string) => string | null; body: string; latencyMs: number }

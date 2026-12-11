@@ -19,7 +19,7 @@ test("SITE_ROUTES lists the four pages of the simplified site", () => {
 test("no constant of lib/site.ts uses a banned phrase", () => {
   const { BANNED_PHRASES, BANNED_PHRASES_TR, ...rest } = site;
   const texts = strings(rest);
-  assert.ok(texts.length > 30, "the scan found the constants");
+  assert.ok(texts.length > 20, "the scan found the constants");
   for (const text of texts) {
     for (const phrase of BANNED_PHRASES) {
       assert.ok(!text.toLowerCase().includes(phrase.toLowerCase()), `"${text}" contains "${phrase}"`);

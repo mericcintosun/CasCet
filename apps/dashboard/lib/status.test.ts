@@ -5,7 +5,6 @@ import { NODE_URL } from "./casper/constants";
 import { PUBLIC_TEST_GATEWAY, type GatewayFeePayer } from "./gateways";
 import {
   CHECK_IDS,
-  CHECK_INFO,
   FEE_PAYER_DOWN_MOTES,
   FEE_PAYER_UP_MOTES,
   STATUS_FEE_PAYER,
@@ -107,12 +106,6 @@ const initializeReply = {
   result: { protocolVersion: "2025-06-18", serverInfo: { name: "defi (via CasCet)", version: "0.1.1" } },
 };
 const healthy = { status: "ok", upstream: { state: "connected", tools: { priced: 3, free: 0 } } };
-
-test("every check has a label, a request and a meaning", () => {
-  for (const id of CHECK_IDS) {
-    assert.ok(CHECK_INFO[id].label && CHECK_INFO[id].request && CHECK_INFO[id].meaning, id);
-  }
-});
 
 test("readDiscovery reads the version, the tool count, the tokens and a tool route on the gateway", () => {
   const r = readDiscovery(answer(200, discoveryDoc([tool("get_price"), tool("get_yields"), tool("get_rwa")])), ORIGIN);
@@ -274,15 +267,6 @@ test("the checks target the registry's public test gateway, its own fee payer an
     publicKey: SELF_HOSTED_FEE_PAYER,
   });
   assert.equal(STATUS_NODE_URL, NODE_URL);
-});
-
-test("the fee-payer check says whose account it reads, and not the hosted facilitator's", () => {
-  const { request, meaning } = CHECK_INFO.feePayer;
-  assert.equal(request, "query_balance on a Casper node");
-  assert.match(meaning, /^Payments can settle: the account that pays their network fees holds at least 10 CSPR\. /);
-  assert.match(meaning, /It belongs to CasCet's self-hosted facilitator, which settles this gateway's payments\./);
-  assert.match(meaning, /Under 3 CSPR fails\.$/);
-  assert.doesNotMatch(`${request} ${meaning}`, /CSPR\.cloud|\/supported|Wrapped CSPR/);
 });
 
 test("readFeePayerList reads the hosted facilitator's current signer list and its earlier fee payer per network", () => {

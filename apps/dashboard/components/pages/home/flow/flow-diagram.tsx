@@ -7,8 +7,6 @@ export interface FlowDiagramProps {
   t: FlowDictionary;
   /** The three steps beside the diagram, in order: set the limits, the agent asks, CasCet checks (homeView(lang).how.steps). */
   steps: readonly FlowStep[];
-  /** Ignored: the diagram says "Blocked" in plain words. Accepted only until how-it-works.tsx stops passing it. */
-  refusal?: unknown;
   className?: string;
 }
 

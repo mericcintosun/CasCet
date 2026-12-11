@@ -29,8 +29,6 @@ export const home = {
   how: {
     title: "Three steps. <em>You stay in charge.</em>",
     lead: "You set the limits once. CasCet checks every payment against them.",
-    tagYou: "You",
-    tagAgent: "Your agent",
     /** The captions of the flow diagram, in order (plain text). */
     steps: {
       limits: { title: "Set your limits", body: "Choose who your agent can pay and how much." },

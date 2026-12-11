@@ -2,9 +2,6 @@ import type { GlossaryDictionary } from "../en/glossary";
 
 /** Sözlük: lib/glossary.ts anahtarları için açılır pencere başlığı ve tanımı ("sen" diliyle). */
 export const glossary: GlossaryDictionary = {
-  ui: {
-    title: "Kullandığımız terimler",
-  },
   terms: {
     x402: {
       term: "x402",

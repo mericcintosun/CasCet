@@ -18,15 +18,6 @@ export const SITE_URL = "https://cascet.vercel.app";
 export const SITE_ROUTES = ["/", "/connect", "/tools", "/sell"] as const;
 export type SiteRoute = (typeof SITE_ROUTES)[number];
 
-// ── Approved positioning (2026-12-03) ────────────────────────────────────
-
-/** The homepage H1. */
-export const HEADLINE = "Let your AI agent pay, without losing control.";
-/** Under the logo in the footer, and in the default page title. */
-export const TAGLINE = "Agent payments, under control";
-/** The closing band of the homepage. */
-export const CLOSING_LINE = "Give your agent a budget, not your wallet.";
-
 // ── Links ────────────────────────────────────────────────────────────────
 
 /** A link with its visible text. */
@@ -74,10 +65,6 @@ export const PARTNER_CONTACT = {
 
 /** D5 test-token channel (an issue form; the maintainer sends a small amount by hand): owner decision 2026-12-11. */
 export const TEST_TOKENS_URL = "https://github.com/mericcintosun/CasCet/issues/new?template=testnet_tokens.yml";
-/** D5 the text of every TEST_TOKENS_URL button: a request, not an instant faucet. Changes with the channel. */
-export const TEST_TOKENS_LABEL = "Request test tokens";
-/** D5 the line beside every TEST_TOKENS_URL button. Changes with the channel. */
-export const TEST_TOKENS_NOTE = "A maintainer sends a small amount of test tokens by hand.";
 
 /** D6 credential (cohort), null to hide it everywhere: owner decision 2026-12-11. */
 export const COHORT: TextLink | null = { text: "Casper Forward · Cohort 1", href: "https://forward.casper.network/teams" };
@@ -101,12 +88,6 @@ export const PARTNER_COUNT_TEXT = "three";
 export const MAINNET_PLANNED_TEXT = "Mainnet not live yet";
 /** CHAIN-2 the one status line (README, /sell): testnet today, mainnet not live yet, no date. Never a pill on the site. */
 export const STATUS_LINE = `Live on Casper testnet · ${MAINNET_PLANNED_TEXT}`;
-
-/** The approved audit wording: internal reviews only (SECURITY.md); never "audited" or an audit plan. */
-export const AUDIT_LINE = "Internal security reviews, not externally audited";
-
-/** RESEARCH-2 approved csprUSD wording: no attribution, no quarter, no support promise. */
-export const CSPRUSD_LINE = "csprUSD is still in development, with no confirmed mainnet launch date or timeline.";
 
 /**
  * Words the site must never show (positioning rules of 2026-12-11), matched

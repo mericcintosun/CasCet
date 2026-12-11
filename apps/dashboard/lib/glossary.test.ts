@@ -39,9 +39,8 @@ test("term specs are found in a string and parse as rich text", () => {
 
 test("every language explains exactly the glossary's keys", () => {
   for (const lang of LANGS) {
-    const { terms, ui } = getDictionary(lang).glossary;
+    const { terms } = getDictionary(lang).glossary;
     assert.deepEqual(Object.keys(terms).sort(), [...GLOSSARY_KEYS].sort(), lang);
-    assert.ok(ui.title.trim(), `${lang} glossary.ui.title`);
     for (const key of GLOSSARY_KEYS) {
       assert.ok(terms[key].term.trim() && terms[key].definition.trim(), `${lang} ${key}`);
       // A definition is one or two plain sentences: no markup, so the popover never needs a renderer.

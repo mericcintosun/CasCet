@@ -105,7 +105,6 @@ export const common = {
     securityLine: "Internal security reviews, not externally audited",
     testToken: "CX402 (CasCet test token)",
     csprUsdLine: "csprUSD is still in development, with no confirmed mainnet launch date or timeline.",
-    partners: "We are looking for three design partners.",
     becomePartner: "Become a design partner",
     replyTime: "We reply within two business days.",
     requestTestTokens: "Request test tokens",
@@ -166,14 +165,6 @@ export const common = {
       unavailable: "Copy {what}: not available",
       copied: "Copied {what}",
       blocked: "Copying was blocked; select the text instead",
-    },
-    gatewayStatus: {
-      checking: "Checking",
-      unavailable: "Status unavailable",
-      operational: "Live",
-      degraded: "Degraded",
-      down: "Down",
-      checkedAt: "checked {time}",
     },
     notFound: {
       title: "Page not found",

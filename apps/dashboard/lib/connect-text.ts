@@ -2,13 +2,12 @@ import {
   approxUsd,
   knownToken,
   type AmountResult,
-  type ConnectNetwork,
   type ConnectWarning,
   type GatewayQuote,
   type KnownToken,
   type PrefillField,
 } from "./connect-config";
-import { TOKEN_LABELS, type CasperNetwork } from "./gateways";
+import { TOKEN_LABELS } from "./gateways";
 import type { Lang } from "./i18n/config";
 import type { ConnectDictionary } from "./i18n/en/connect";
 import { format } from "./i18n/format";
@@ -30,11 +29,6 @@ export function localNumber(value: string, lang: Lang): string {
 export function joinList(items: readonly string[], t: ConnectText): string {
   if (items.length <= 1) return items[0] ?? "";
   return format(t.list.and, { a: items.slice(0, -1).join(", "), b: items.at(-1)! });
-}
-
-/** The site's name of a network, in the page's language. */
-export function networkName(network: CasperNetwork | ConnectNetwork, t: ConnectText): string {
-  return network === "casper:casper" || network === "mainnet" ? t.names.mainnet : t.names.testnet;
 }
 
 /** A registry label (TOKEN_LABELS) in the page's language; any other label as it is. */

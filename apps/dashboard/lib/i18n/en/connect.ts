@@ -52,7 +52,6 @@ export const connect = {
   /** Names the page shows for registry values (lib/gateways.ts keeps the English originals). */
   names: {
     testnet: "Casper test network",
-    mainnet: "Casper mainnet",
     wcsprTestnet: "Wrapped CSPR (test)",
     wcsprMainnet: "Wrapped CSPR",
     cx402: "CX402 (CasCet test token)",

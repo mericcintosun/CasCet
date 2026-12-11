@@ -22,7 +22,6 @@ export type FlowPhase = (typeof FLOW_PHASES)[number];
 
 /** The four limits, in the order CasCet checks them (packages/client/src/policy.ts). */
 export const FLOW_LIMITS = ["payTo", "asset", "perCall", "perSession"] as const;
-export type FlowLimit = (typeof FLOW_LIMITS)[number];
 
 /** The ring of the per-call limit: the one that blocks in the blocked scenario. */
 export const PER_CALL_RING = FLOW_LIMITS.indexOf("perCall");
