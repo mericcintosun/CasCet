@@ -1,6 +1,12 @@
 # Paid MCP over x402 — a cascade-aware extension
 
-**Status:** Draft proposal · **Author:** CasCet (Casper Agentic Buildathon 2026) · **Version:** 0.1
+**Status:** Draft proposal · **Author:** CasCet · **Version:** 0.1
+
+> **Status of CasCet's implementation (2026-12-11).** CasCet's gateway and
+> client implement Layers 1, 2 and 4 and the header part of Layer 3.
+> `CascadeController`, the optional on-chain budget controller in Layer 3, is a
+> July 2026 demo deployment: the gateway does not call it, it is not in the
+> payment path, and it is not audited.
 
 This document proposes a small, backwards-compatible convention for turning
 [Model Context Protocol](https://modelcontextprotocol.io) (MCP) servers into
@@ -10,16 +16,17 @@ paid tools, with every hop attributable on-chain.
 
 It is written against Casper's native [x402](https://www.casper.network/ai)
 facilitator, but the conventions are transport- and chain-agnostic. CasCet
-implements every part of this document today; the goal here is to describe the
-convention precisely enough that other MCP servers and agent runtimes can
-interoperate without depending on CasCet's code.
+implements the parts listed in the status note above; the goal here is to
+describe the convention precisely enough that other MCP servers and agent
+runtimes can interoperate without depending on CasCet's code.
 
 > **Transport note.** x402 v2 now defines a dedicated MCP transport, in which an
 > unpaid call returns a JSON-RPC result carrying the payment requirements and
 > the payment travels in `params._meta["x402/payment"]`. CasCet currently uses
 > x402's HTTP transport on the MCP endpoint (Layer 2 below), so a client built
-> only for the x402 MCP transport cannot pay a CasCet gateway yet. Supporting
-> that transport is planned.
+> only for the x402 MCP transport cannot pay a CasCet gateway. CasCet does not
+> support that transport yet, and it is not scheduled (see the
+> [roadmap](architecture.md#roadmap)).
 
 ## Why
 
@@ -68,7 +75,9 @@ clients ignore it and keep working.
 - `priceUsd` is a display price. The **authoritative** amount (asset units) is in
   the x402 challenge (Layer 2) and the Bazaar catalog (Layer 4).
 - A tool with no `_meta.cascet.priceUsd` is free.
-- Prices are per successful call. A tool that fails upstream MUST NOT be charged.
+- Prices are per successful call. A tool that fails upstream MUST NOT be charged,
+  unless it is a settle-before-execute tool (Layer 2), which is paid before it
+  runs.
 
 This one field is what makes agents *economically autonomous*: they can rank
 tools by price and stay within a budget **before** spending anything.
@@ -85,10 +94,11 @@ tools by price and stay within a budget **before** spending anything.
    `PAYMENT-SIGNATURE`.
 3. Gateway verifies the authorization with the x402 facilitator, runs the
    upstream tool, and settles through the facilitator only if the tool
-   succeeded, then returns the MCP result. A failed call is never charged.
+   succeeded, then returns the MCP result, so a failed call is not charged.
    A gateway MAY mark tools that are expensive, have side effects, or buy
    from other paid tools (cascades) as settle-before-execute: such a tool is
-   settled first and runs only after settlement succeeds. Otherwise an
+   settled first and runs only after settlement succeeds, and a failure after
+   that is not refunded. Without that mark, an
    authorization that verifies but then fails to settle gets the call for
    free, and a cascading tool would already have paid its own suppliers.
 
@@ -137,9 +147,11 @@ a cascade MAY be opened against an on-chain **budget controller** (CasCet's
 `CascadeController`): the buyer deposits **one budget that caps the entire
 tree**, the controller pays each hop out of it and *rejects* any hop that would
 exceed the budget, and a configurable share of each child hop's earnings flows
-back up to its parent hop's payee (recursive attribution). This makes "an agent
-cannot overspend across a whole call tree" true *by construction*, not by
-trusting the gateway.
+back up to its parent hop's payee (recursive attribution). In this design the
+contract, not the gateway, keeps an agent from overspending across a whole call
+tree. CasCet's `CascadeController` is a July 2026 demo deployment of this idea:
+the CasCet gateway does not call it, it is not in the payment path, and it is
+not audited.
 
 ## Layer 4 — Discovery (x402 Bazaar)
 
@@ -165,14 +177,17 @@ Layer 4 are RECOMMENDED but not required for basic interoperability.
 
 ## Reference implementation
 
-CasCet (this repository) implements all four layers:
+CasCet (this repository) implements Layers 1, 2 and 4, and the header part of
+Layer 3:
 
 - Header constants: [`packages/core/src/constants.ts`](../packages/core/src/constants.ts)
 - Price advertisement + payment + parent-linking: [`packages/gateway/src/server.ts`](../packages/gateway/src/server.ts)
 - Bazaar discovery: [`packages/gateway/src/discovery.ts`](../packages/gateway/src/discovery.ts)
-- On-chain budget controller: [`contracts/src/cascade_controller.rs`](../contracts/src/cascade_controller.rs)
-- Autonomous buyer (prices, budgets, and buys tools via this convention):
-  [`packages/agent/src/agent.ts`](../packages/agent/src/agent.ts)
+- On-chain budget controller, a July 2026 demo deployment that the gateway does
+  not call (not in the payment path, not audited):
+  [`contracts/src/cascade_controller.rs`](../contracts/src/cascade_controller.rs)
+- Autonomous buyer, demo code (prices, budgets, and buys tools via this
+  convention): [`packages/agent/src/agent.ts`](../packages/agent/src/agent.ts)
 
 ## Open questions
 

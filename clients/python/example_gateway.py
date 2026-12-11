@@ -8,7 +8,7 @@ Call a paid MCP tool on a CasCet gateway from Python and pay its x402 price.
     clients/python/venv/bin/python clients/python/example_gateway.py \\
         http://127.0.0.1:4402/mcp get_cspr_market_data '{}'
 
-It reads the same environment variables as `npx @cascet/cli connect`:
+It reads the same environment variables as `npx -y @cascet/cli@0.1.1 connect`:
 CASCET_NETWORK (comma list, default casper:casper-test), CASCET_ALLOWED_PAYTO
 and CASCET_ALLOWED_ASSETS (required unless CASCET_ALLOW_ANY_SELLER=1),
 CASCET_PREFER_STYLES (optional: legacy-amount, cep3009-value in order of

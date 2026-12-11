@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 
 /**
  * Weekly watch of the hosted CSPR.cloud facilitator's GET /supported, the
- * facilitator the January payment path settles through
+ * facilitator the mainnet payment path settles through
  * (.github/workflows/facilitator-watch.yml). One unauthenticated GET: no key,
  * no node, nothing signed.
  *
@@ -100,7 +100,7 @@ function fieldDiff(object: Record<string, unknown>, expected: readonly string[])
 
 /**
  * Check one GET /supported answer (the parsed JSON body) against the networks
- * the January path needs and the shape recorded on 2026-12-11. Every string
+ * the payment path needs and the shape recorded on 2026-12-11. Every string
  * the report takes from the answer is {@link printable}.
  */
 export function checkSupported(body: unknown): SupportedReport {

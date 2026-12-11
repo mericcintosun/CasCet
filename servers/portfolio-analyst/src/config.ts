@@ -154,7 +154,7 @@ export function describeConfig(cfg: AnalystConfig): string {
   );
 }
 
-const HINT_ACCOUNT_HASH = "run: npx @cascet/cli account-hash <public-key>";
+const HINT_ACCOUNT_HASH = "run: npx -y @cascet/cli@0.1.1 account-hash <public-key>";
 
 /**
  * Validate a payTo allowlist entry and normalize it to "00" + 64 hex

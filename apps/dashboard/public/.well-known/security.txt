@@ -1,0 +1,5 @@
+Contact: https://github.com/mericcintosun/CasCet/security/advisories/new
+Expires: 2027-12-11T00:00:00Z
+Policy: https://github.com/mericcintosun/CasCet/blob/main/SECURITY.md
+Preferred-Languages: en
+Canonical: https://cascet.vercel.app/.well-known/security.txt

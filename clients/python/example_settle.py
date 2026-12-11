@@ -617,7 +617,7 @@ def main(argv: Optional[Sequence[str]] = None, env: Optional[Mapping[str, str]] 
     if missing:
         print(
             "set CASCET_KEY_PATH and CASCET_SELLER_ACCOUNT_HASH explicitly for mainnet "
-            f"(missing: {', '.join(missing)}). This moves real funds, so there are no mainnet defaults: "
+            f"(missing: {', '.join(missing)}). This sends real mainnet transactions, so there are no mainnet defaults: "
             "the repo's demo key is a throwaway key and the old demo payee is the hot deployer account.",
             file=sys.stderr,
         )

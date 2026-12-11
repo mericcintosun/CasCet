@@ -161,10 +161,13 @@ impl PaymentChannel {
     ///
     /// This is what `casper_types::crypto::sign(message, ..).to_bytes()`
     /// returns; the `voucher_signatures_match_the_golden_vectors` test pins
-    /// one vector per key type. Bytes that do not decode as a `Signature`
-    /// (the 64 signature bytes without their tag usually do not) revert with
-    /// Odra's `CouldNotDeserializeSignature`; anything after the first 65
-    /// bytes is ignored. A signature that decodes but does not verify against
+    /// one vector per key type. `signature` must be exactly that one value.
+    /// Bytes that do not decode as a `Signature` (the 64 signature bytes
+    /// without their tag usually do not) revert with Odra's
+    /// `CouldNotDeserializeSignature`, and so does a signature with any bytes
+    /// after it. That last rule is new in Odra 2.12.0: a build with an older
+    /// Odra, which includes every package deployed so far, ignores bytes after
+    /// the signature. A signature that decodes but does not verify against
     /// the sender's key over this exact message reverts with `InvalidVoucher`.
     pub fn redeem(&mut self, channel_id: u64, cumulative: U256, signature: Bytes) {
         let mut channel = self.load(channel_id);
@@ -552,8 +555,9 @@ mod tests {
         assert_eq!(p.token.balance_of(p.payee), U256::zero());
     }
 
-    // Bytes that are not a bytesrepr `Signature` fail to decode; a decodable
-    // signature that does not verify is an invalid voucher (see `redeem`).
+    // Bytes that are not exactly one bytesrepr `Signature` fail to decode; a
+    // decodable signature that does not verify is an invalid voucher (see
+    // `redeem`).
     #[test]
     fn malformed_signature_bytes_are_rejected() {
         let env = odra_test::env();
@@ -564,16 +568,18 @@ mod tests {
         let undecodable: OdraResult<()> = Err(ExecutionError::CouldNotDeserializeSignature.into());
 
         env.set_caller(p.payee);
-        // Empty, truncated after an Ed25519 tag, and an unknown tag.
-        for garbage in [vec![], vec![1u8, 2, 3], vec![5u8; 65]] {
+        // Empty, truncated after an Ed25519 tag, an unknown tag, and a system
+        // signature (tag 0, which has no signature bytes) with 64 bytes after
+        // it.
+        for garbage in [vec![], vec![1u8, 2, 3], vec![5u8; 65], vec![0u8; 65]] {
             assert_eq!(
                 channel.try_redeem(id, cumulative, Bytes::from(garbage)),
                 undecodable
             );
         }
-        // Tag 0 decodes as the system signature, which never verifies.
+        // Tag 0 alone decodes as the system signature, which never verifies.
         assert_eq!(
-            channel.try_redeem(id, cumulative, Bytes::from(vec![0u8; 65])),
+            channel.try_redeem(id, cumulative, Bytes::from(vec![0u8])),
             Err(Error::InvalidVoucher.into())
         );
         // A real voucher signature without its tag byte is rejected too.
@@ -581,8 +587,19 @@ mod tests {
         assert!(channel
             .try_redeem(id, cumulative, Bytes::from(signed[1..].to_vec()))
             .is_err());
+        // So is a real voucher signature with one byte after it. Odra up to
+        // 2.11.0 ignored that byte and paid the voucher.
+        let mut padded = signed.to_vec();
+        padded.push(0);
+        assert_eq!(
+            channel.try_redeem(id, cumulative, Bytes::from(padded)),
+            undecodable
+        );
         assert_eq!(p.token.balance_of(p.payee), U256::zero());
         assert_eq!(channel.redeemable(id), U256::from(1_000u64));
+        // The same signature alone is paid.
+        channel.redeem(id, cumulative, signed);
+        assert_eq!(p.token.balance_of(p.payee), cumulative);
     }
 
     #[test]

@@ -10,7 +10,7 @@
     "url": "git+https://github.com/mericcintosun/CasCet.git",
     "directory": "packages/cli"
   },
-  "keywords": ["mcp", "x402", "casper", "micropayments", "ai-agents", "cli"],
+  "keywords": ["mcp", "x402", "casper", "micropayments", "ai-agents", "cli", "agent-payments", "spending-limits"],
   "engines": { "node": ">=20" },
   "publishConfig": { "access": "public" },
   "bin": {

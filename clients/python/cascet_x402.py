@@ -7,9 +7,9 @@ payment payload that a CasCet gateway (in the `PAYMENT-SIGNATURE` request
 header) or a facilitator (`/verify`, `/settle`) expects.
 
 The digest, signature and payload match the TypeScript client
-(`@casper-ecosystem/casper-eip-712` with `@x402/casper` 2.29 and `@x402/core`
-2.29, and before them `@make-software/casper-x402` 1.0.0 and `@x402/core`
-2.17) byte for byte for the same validity window, and so does the header for
+(`@casper-ecosystem/casper-eip-712` with `@x402/casper` and `@x402/core` 2.33,
+which still reproduce the 2.29 vectors; earlier 2.29, and before them
+`@make-software/casper-x402` 1.0.0 and `@x402/core` 2.17) byte for byte for the same validity window, and so does the header for
 the same input JSON (numbers written with a fraction or an exponent excepted:
 Python writes 300.0 where JavaScript writes 300, which decodes to the same
 value). `tests/eip712_vectors.json` and `tests/x402_casper_2_29_vectors.json`
@@ -435,7 +435,7 @@ def normalize_pay_to(value: str) -> str:
         except ValueError:
             hint = ""
         raise ValueError(
-            f"{value!r} is a Casper public key, not a payTo.{hint} Run `npx @cascet/cli account-hash <public-key>` "
+            f"{value!r} is a Casper public key, not a payTo.{hint} Run `npx -y @cascet/cli@0.1.1 account-hash <public-key>` "
             "(or `python cascet_x402.py account-hash <public-key>`) to get the payTo; "
             "write a contract-package payee as hash-<64 hex>."
         )

@@ -3,7 +3,7 @@ import { describeConfig, loadAnalystConfig } from "./config.js";
 import { createAnalystServer } from "./server.js";
 
 /**
- * Portfolio analyst MCP server — CasCet's cascading-payments flagship.
+ * Portfolio analyst MCP server — CasCet's example of a cascade (a paid tool that buys from other paid tools).
  *
  * Its `analyze_portfolio` tool is itself a PAYING CUSTOMER: it buys market
  * data from the (paid) casper-defi-data gateway using this server's own
@@ -22,7 +22,7 @@ import { createAnalystServer } from "./server.js";
  *   CASCET_NETWORK                 comma list of CAIP-2 networks it may pay on (default casper:casper-test)
  *   CASCET_ALLOWED_PAYTO           comma list of data-seller payTo values: "00"+64 hex or account-hash-<64 hex>
  *                                  (hash-<64 hex> for a contract-package payee); never a public key, use
- *                                  `npx @cascet/cli account-hash <public-key>` to convert one
+ *                                  `npx -y @cascet/cli@0.1.1 account-hash <public-key>` to convert one
  *   CASCET_ALLOWED_ASSETS          comma list of CEP-18 package hashes it may pay in (hash-<64 hex>)
  *                                  -> both allowlists are required unless CASCET_ALLOW_ANY_SELLER=1
  *   CASCET_MAX_PER_CALL            max raw token units for ONE data purchase

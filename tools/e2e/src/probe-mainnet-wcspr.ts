@@ -30,7 +30,7 @@ import { NETWORKS } from "./facilitator-env.js";
 
 /**
  * Read-only probe of the official Wrapped CSPR on Casper mainnet
- * (hash-8df5d267…), the token of the January payment path: what the gateway,
+ * (hash-8df5d267…), the token of the mainnet payment path: what the gateway,
  * its hosted-facilitator preflight and its preemption check read, read from a
  * mainnet node.
  *

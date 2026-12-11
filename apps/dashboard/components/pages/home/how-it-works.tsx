@@ -1,0 +1,23 @@
+import { Reveal } from "@/components/motion/reveal";
+import { SectionHeading } from "@/components/shared/section-heading";
+import { HOW_IT_WORKS_ID } from "@/lib/site-nav";
+import type { HomeView } from "@/lib/home-view";
+import type { FlowDictionary } from "@/lib/i18n/en/flow";
+import { FlowDiagram } from "./flow";
+import { HomeSection } from "./home-section";
+
+/**
+ * #how-it-works: the heading (two-tone title, one plain lead), then the payment flow
+ * diagram, which carries the three steps as captions synced with its run (components/pages/home/flow).
+ */
+export function HowItWorks({ view, flow }: { view: HomeView; flow: FlowDictionary }) {
+  const t = view.how;
+  return (
+    <HomeSection id={HOW_IT_WORKS_ID} labelledBy="how-title">
+      <Reveal>
+        <SectionHeading id="how-title" title={t.title} lead={t.lead} />
+      </Reveal>
+      <FlowDiagram t={flow} steps={t.steps} className="mt-12 lg:mt-16" />
+    </HomeSection>
+  );
+}

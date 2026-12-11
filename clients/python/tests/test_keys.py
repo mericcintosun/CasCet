@@ -83,7 +83,7 @@ class TestNormalization(unittest.TestCase):
         message = str(ctx.exception)
         self.assertIn("public key", message)
         self.assertIn(TEST_KEY.account_address(), message)
-        self.assertIn("npx @cascet/cli account-hash", message)
+        self.assertRegex(message, r"npx -y @cascet/cli@\d+\.\d+\.\d+ account-hash <public-key>")
 
     def test_pay_to_rejects_garbage(self):
         for bad in ("", "00", "hash-", "account-hash-xyz", "03" + "ab" * 32, "00" + "ab" * 33, "ab" * 32):

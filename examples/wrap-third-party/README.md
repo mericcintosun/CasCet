@@ -37,17 +37,15 @@ published. Check the tool list again before you move the pin.
 
 - Node.js 22 or newer, pnpm, and a clone of this repository (the self-hosted
   facilitator lives in `tools/e2e`; it is not published to npm).
-- The CasCet CLI of this checkout (`node packages/cli/dist/cli.js` after
-  `pnpm build`). Every command below runs it from there. Its `--version` prints
-  `0.1.0` until the 0.1.1 release bumps the checkout's packages; that is
-  expected, and it is still this checkout's code. The published `@cascet/cli`
-  0.1.0 has no `--version` (it prints its usage text instead) and no
-  `account-hash`. Never run this example with it: its gateway listens on every
-  network interface, allows any website (CORS `*`) and passes every unpriced
-  tool through for free, so it would serve `get-env` (the gateway's whole
-  environment) and `gzip-file-as-resource` (fetches any URL) to anyone who can
-  reach it, and its `connect` silently ignores the allowlist and budget
-  variables.
+- The CasCet CLI 0.1.1 from npm. Every command below runs it pinned to that
+  exact version, as `npx -y @cascet/cli@0.1.1`; in the clone,
+  `node packages/cli/dist/cli.js` (after `pnpm build`) runs the same code.
+  Never run this example with the deprecated 0.1.0: its gateway listens on
+  every network interface, allows any website (CORS `*`) and passes every
+  unpriced tool through for free, so it would serve `get-env` (the gateway's
+  whole environment) and `gzip-file-as-resource` (fetches any URL) to anyone
+  who can reach it. Its `connect` has no payTo or asset allowlist and makes the
+  budgets optional, so it pays any seller in any token, on any Casper network.
 - Three Casper testnet key pairs (ed25519 PEM files):
   - **seller**: receives the payments;
   - **fee payer**: the facilitator pays the gas for each settlement from this
@@ -64,12 +62,13 @@ published. Check the tool list again before you move the pin.
 
 - **Fee payer:** import the key into Casper Wallet and request testnet CSPR
   from the faucet at <https://testnet.cspr.live/tools/faucet>.
-- **Buyer:** the payment token is CasCet's testnet x402 token
+- **Buyer:** the payment token is CX402, CasCet's test token
   (`hash-cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3`,
-  9 decimals). Its supply is held by the CasCet maintainers, so open a
-  [GitHub issue](https://github.com/mericcintosun/CasCet/issues) titled
-  "Testnet x402 tokens" with the buyer's account hash, and a maintainer sends
-  you some.
+  9 decimals; its on-chain symbol is `WCSPR`, but it is not Wrapped CSPR, so
+  the config labels it `CX402`). It has no faucet: fill in the
+  [Request test tokens](https://github.com/mericcintosun/CasCet/issues/new?template=testnet_tokens.yml)
+  form with the buyer's account hash, and the maintainer sends a small amount
+  by hand.
 
 The buyer needs no CSPR: the facilitator pays the gas.
 
@@ -81,32 +80,32 @@ All commands run from the repository root.
 pnpm install --frozen-lockfile && pnpm build
 
 # 1. payTo is the seller's account hash ("00" + 64 hex), never a public key.
-node packages/cli/dist/cli.js account-hash "$(cat tools/e2e/keys/seller-data.pub)"
+npx -y @cascet/cli@0.1.1 account-hash "$(cat tools/e2e/keys/seller-data.pub)"
 #    Paste the printed value into "payTo" in examples/wrap-third-party/cascet.config.json.
 
 # 2. Start the self-hosted facilitator (testnet, 127.0.0.1:4501). It only
-#    settles payments to the seller's account hash and in the testnet x402 token.
+#    settles payments to the seller's account hash and in CX402.
 #    pnpm runs it from tools/e2e, so pass the key as an absolute path.
 CASCET_FACILITATOR_KEY="$PWD/tools/e2e/keys/analyst.pem" \
 CASCET_SELLER_ACCOUNT_HASH=<the 00... value from step 1> \
 pnpm --filter @cascet/e2e facilitator
 
 # 3. In a second terminal, start the paid gateway (127.0.0.1:4410).
-node packages/cli/dist/cli.js wrap examples/wrap-third-party/cascet.config.json
+npx -y @cascet/cli@0.1.1 wrap examples/wrap-third-party/cascet.config.json
 
 # 4. Discover the paid tools (x402 Bazaar format).
 curl http://127.0.0.1:4410/.well-known/x402.json
 
 # 5. The paying bridge. Your MCP host starts it: register this command and
-#    these variables (with absolute paths) as a stdio MCP server, as shown under
-#    "Point an agent at it" in the main README.
+#    these variables (with absolute paths) as a stdio MCP server in the host's
+#    MCP config.
 CASCET_KEY_PATH=tools/e2e/keys/agent.pem \
 CASCET_NETWORK=casper:casper-test \
 CASCET_ALLOWED_PAYTO=<the 00... value from step 1> \
 CASCET_ALLOWED_ASSETS=hash-cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3 \
 CASCET_MAX_PER_CALL=2500000000 \
 CASCET_MAX_SESSION=10000000000 \
-node packages/cli/dist/cli.js connect http://127.0.0.1:4410/mcp
+npx -y @cascet/cli@0.1.1 connect http://127.0.0.1:4410/mcp
 ```
 
 `connect` refuses to start without the payTo and asset allowlists and without
@@ -125,10 +124,10 @@ a non-loopback address without one), and put the same token in
 
 The hosted CSPR.cloud facilitator only settles CEP-3009 tokens whose
 `transfer_with_authorization` takes a `value` argument (for example the
-official Wrapped CSPR). CasCet's x402 tokens, on testnet and on mainnet, are the
-earlier reference build that takes `amount`, so the hosted facilitator cannot
-settle them. The self-hosted facilitator in `tools/e2e` builds its own
-settlement in each token's style, `amount` for these tokens and `value` for
+official Wrapped CSPR). CX402, CasCet's test token, on testnet and on mainnet,
+is the earlier reference build that takes `amount`, so the hosted facilitator
+cannot settle it. The self-hosted facilitator in `tools/e2e` builds its own
+settlement in each token's style, `amount` for CX402 and `value` for
 CEP-3009 tokens, and still settles to account hashes only. Background and
 transaction evidence: [`docs/onchain.md`](../../docs/onchain.md#why-cascet-runs-its-own-x402-facilitator).
 
@@ -139,7 +138,10 @@ tools for the official testnet Wrapped CSPR (WCSPR,
 `hash-3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e`, a
 `cep3009-value` token: its `transfer_with_authorization` takes `value`), settled
 by the hosted CSPR.cloud facilitator, on port 4411. No fee payer of your own is
-needed: the hosted facilitator pays the gas.
+needed: the hosted facilitator pays the gas. CasCet has not yet recorded a
+payment in Wrapped CSPR through the hosted facilitator, so test this variant
+with a small amount first. The first such payment will be listed in
+[`docs/onchain.md`](../../docs/onchain.md).
 
 - Put your CSPR.cloud access key in `facilitator.apiKey`. The gateway sends it
   raw in the `Authorization` header (`"authScheme": "raw"`; the hosted
@@ -162,7 +164,7 @@ needed: the hosted facilitator pays the gas.
   `CASCET_ALLOWED_ASSETS` and set `facilitator` in this file as in
   `cascet.config.json`.
 - In step 3, start the gateway with this file:
-  `node packages/cli/dist/cli.js wrap examples/wrap-third-party/cascet.wcspr.config.json`.
+  `npx -y @cascet/cli@0.1.1 wrap examples/wrap-third-party/cascet.wcspr.config.json`.
 - Buyers pay in WCSPR, which is testnet CSPR wrapped 1:1. A buyer with testnet
   CSPR from the faucet can wrap it from a clone of this repository (a dry run
   first, then `--send`):
@@ -181,13 +183,15 @@ needed: the hosted facilitator pays the gas.
   `CASCET_ALLOWED_ASSETS=hash-3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e`
   and connect to `http://127.0.0.1:4411/mcp`.
 
-**Known blocker (2026-11-01):** the hosted facilitator's testnet fee payer held
-2.145 CSPR, less than the 2.5 CSPR one settle needs, so hosted testnet
-settlements fail until MAKE refills it: the gateway answers each paid call with
-`payment settlement failed` instead of the result, and nothing is charged. Check the fee
-payer's balance on [testnet.cspr.live](https://testnet.cspr.live) (account hash
-`81d557c9dcaadea97c34d79bf7b6af07aa9d760e5dd1aabf78a45fb39e072c3a`, as listed by
-`https://x402-facilitator.cspr.cloud/supported`) before you try it.
+**Hosted fee payer (checked 2026-12-11):** the hosted facilitator's testnet fee
+payer (account hash
+`81d557c9dcaadea97c34d79bf7b6af07aa9d760e5dd1aabf78a45fb39e072c3a`, listed under
+`signers` in `https://x402-facilitator.cspr.cloud/supported`) held 675.86 CSPR,
+read with a read-only `query_balance` call; one settle needs 2.5 CSPR. If that
+balance runs low, hosted settlements fail: the gateway answers each paid call
+with `payment settlement failed` instead of the result, and nothing is charged.
+Check the balance on [testnet.cspr.live](https://testnet.cspr.live) before you
+rely on it.
 
 The upstream server is unmodified: CasCet adds the paywall, receipts and
 discovery around it.

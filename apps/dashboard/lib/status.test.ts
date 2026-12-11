@@ -1,20 +1,82 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { NODE_URL } from "./casper/constants";
+import { PUBLIC_TEST_GATEWAY, type GatewayFeePayer } from "./gateways";
 import {
   CHECK_IDS,
   CHECK_INFO,
+  FEE_PAYER_DOWN_MOTES,
+  FEE_PAYER_UP_MOTES,
+  STATUS_FEE_PAYER,
+  STATUS_GATEWAY_URL,
+  STATUS_NETWORK,
+  STATUS_NODE_URL,
   checkGateway,
   createStatusCache,
+  formatCspr,
+  judgeFeePayer,
+  overallOf,
+  readBalance,
   readDiscovery,
+  readFeePayerList,
   readMcp,
   readPaywall,
+  readSupported,
   readUpstream,
   summarize,
+  type CheckOptions,
+  type CheckState,
   type Probe,
   type StatusReport,
 } from "./status";
 
 const ORIGIN = "https://gateway.example";
+const FACILITATOR = "https://facilitator.example";
+const NODE = "https://node.example/rpc";
+
+/** The fee payer of CasCet's self-hosted facilitator: the initiator of the public test gateway's settles on chain. */
+const SELF_HOSTED_FEE_PAYER = "0126065e53ea62cb513c3d8712d0ced9a65424bbc5b277569f86dc76e3b34ab08c";
+/** The hosted CSPR.cloud facilitator's signers, by account hash. */
+const TESTNET_FEE_PAYER = "81d557c9dcaadea97c34d79bf7b6af07aa9d760e5dd1aabf78a45fb39e072c3a";
+const MAINNET_FEE_PAYER = "d8af1dc245e14a56157c171c614eb099d8aa7ea69f485fe6d48719123c90b033";
+
+/** A gateway settled by a hosted facilitator on FACILITATOR, which names its fee payers in /supported. */
+const HOSTED: GatewayFeePayer = { kind: "facilitator", facilitator: "the hosted CSPR.cloud facilitator", url: FACILITATOR };
+
+/** GET https://x402-facilitator.cspr.cloud/supported, recorded 2026-12-11: one signer list for every Casper network. */
+const SUPPORTED_NOW: unknown = JSON.parse(readFileSync(new URL("./fixtures/hosted-facilitator.supported.json", import.meta.url), "utf8"));
+/** The same endpoint's earlier format, recorded 2026-11-01 (tools/e2e/src/demo-matrix.test.ts): one fee payer per network. */
+const SUPPORTED_EARLIER = {
+  kinds: [
+    { x402Version: 2, scheme: "exact", network: "casper:casper", extra: { feePayer: MAINNET_FEE_PAYER } },
+    { x402Version: 2, scheme: "exact", network: "casper:casper-test", extra: { feePayer: TESTNET_FEE_PAYER } },
+  ],
+  extensions: [],
+  signers: { "casper:*": [MAINNET_FEE_PAYER, TESTNET_FEE_PAYER] },
+};
+
+/** A Casper 2.0 node's query_balance answer, as the repo's e2e tests record it. */
+const balanceReply = (motes: string) => ({ jsonrpc: "2.0", id: 1, result: { api_version: "2.0.0", balance: motes } });
+/** A JSON-RPC error answer. The check reads any error as "no balance here", whatever its code and text. */
+const rpcError = { jsonrpc: "2.0", id: 1, error: { code: -32003, message: "Query failed" } };
+
+/**
+ * A node route whose testnet main purses are `purses` (account hash or public
+ * key → motes); any other account gets an error.
+ */
+function nodeWith(purses: Record<string, string>) {
+  return (init?: RequestInit) => {
+    const request = JSON.parse(String(init?.body)) as {
+      method?: unknown;
+      params?: { purse_identifier?: { main_purse_under_account_hash?: string; main_purse_under_public_key?: string } };
+    };
+    const purse = request.params?.purse_identifier;
+    const account = purse?.main_purse_under_public_key ?? purse?.main_purse_under_account_hash?.replace(/^account-hash-/, "") ?? "";
+    const motes = request.method === "query_balance" && Object.hasOwn(purses, account) ? purses[account] : undefined;
+    return Response.json(motes === undefined ? rpcError : balanceReply(motes));
+  };
+}
 
 const answer = (status: number, body: unknown, headers: Record<string, string> = {}): Probe => ({
   ok: true,
@@ -178,30 +240,193 @@ test("summarize: all pass is operational, none passes is down, anything between 
   assert.equal(summarize(states()), "down");
 });
 
-/** A fetch that serves a healthy gateway on ORIGIN, with per-path overrides, and records every call. */
-function fakeGateway(overrides: Record<string, () => Response | Promise<Response>> = {}) {
+test("summarize: a degraded check is an answer, so it is never down", () => {
+  assert.equal(summarize([{ state: "up" }, { state: "degraded" }]), "degraded");
+  assert.equal(summarize([{ state: "degraded" }, { state: "down" }]), "degraded");
+});
+
+test("overallOf: the fee payer can lower operational to degraded, never lifts a down gateway, and a skipped one changes nothing", () => {
+  const report = (gateway: CheckState[], feePayer?: CheckState) => [
+    ...gateway.map((state, i) => ({ id: CHECK_IDS[i]!, state })),
+    ...(feePayer === undefined ? [] : [{ id: "feePayer" as const, state: feePayer }]),
+  ];
+  const allUp: CheckState[] = ["up", "up", "up", "up"];
+  assert.equal(overallOf(report(allUp, "up")), "operational");
+  assert.equal(overallOf(report(allUp, "skipped")), "operational");
+  assert.equal(overallOf(report(allUp, "degraded")), "degraded");
+  assert.equal(overallOf(report(allUp, "down")), "degraded");
+  assert.equal(overallOf(report(["up", "up", "down", "up"], "up")), "degraded");
+  assert.equal(overallOf(report(["down", "down", "skipped", "down"], "up")), "down");
+  assert.equal(overallOf(report(["down", "down", "skipped", "down"], "skipped")), "down");
+  // A report without the fee payer (as before it existed): the gateway's checks decide alone.
+  assert.equal(overallOf(report(allUp)), "operational");
+});
+
+test("the checks target the registry's public test gateway, its own fee payer and the site's testnet node", () => {
+  assert.equal(STATUS_GATEWAY_URL, "https://cascet.mericcintosun.com");
+  assert.equal(STATUS_GATEWAY_URL, new URL(PUBLIC_TEST_GATEWAY.discoveryUrl).origin);
+  assert.equal(STATUS_NETWORK, "casper:casper-test");
+  // The account that settles this gateway's payments, not the hosted facilitator's.
+  assert.equal(STATUS_FEE_PAYER, PUBLIC_TEST_GATEWAY.feePayer);
+  assert.deepEqual(STATUS_FEE_PAYER, {
+    kind: "account",
+    facilitator: "CasCet's self-hosted facilitator",
+    publicKey: SELF_HOSTED_FEE_PAYER,
+  });
+  assert.equal(STATUS_NODE_URL, NODE_URL);
+});
+
+test("the fee-payer check says whose account it reads, and not the hosted facilitator's", () => {
+  const { request, meaning } = CHECK_INFO.feePayer;
+  assert.equal(request, "query_balance on a Casper node");
+  assert.match(meaning, /^Payments can settle: the account that pays their network fees holds at least 10 CSPR\. /);
+  assert.match(meaning, /It belongs to CasCet's self-hosted facilitator, which settles this gateway's payments\./);
+  assert.match(meaning, /Under 3 CSPR fails\.$/);
+  assert.doesNotMatch(`${request} ${meaning}`, /CSPR\.cloud|\/supported|Wrapped CSPR/);
+});
+
+test("readFeePayerList reads the hosted facilitator's current signer list and its earlier fee payer per network", () => {
+  // Today: one list for mainnet and testnet, so each account's testnet balance tells which one pays there.
+  assert.deepEqual(readFeePayerList(SUPPORTED_NOW, "casper:casper-test"), {
+    accounts: [MAINNET_FEE_PAYER, TESTNET_FEE_PAYER],
+    networkSpecific: false,
+  });
+  assert.deepEqual(readFeePayerList(SUPPORTED_EARLIER, "casper:casper-test"), { accounts: [TESTNET_FEE_PAYER], networkSpecific: true });
+  assert.deepEqual(readFeePayerList(SUPPORTED_EARLIER, "casper:casper"), { accounts: [MAINNET_FEE_PAYER], networkSpecific: true });
+  // A list for the network itself comes before the list for every Casper network.
+  assert.deepEqual(
+    readFeePayerList({ signers: { "casper:*": [MAINNET_FEE_PAYER], "casper:casper-test": [`Account-Hash-${TESTNET_FEE_PAYER.toUpperCase()}`] } }),
+    { accounts: [TESTNET_FEE_PAYER], networkSpecific: true },
+  );
+});
+
+test("readFeePayerList keeps only strictly formatted account hashes, at most four, once each", () => {
+  const hex = (n: number) => n.toString(16).padStart(64, "0");
+  const messy = [7, null, "<script>", "ab".repeat(31), "ab".repeat(33), `01${"ab".repeat(32)}`, hex(1), hex(1), ` ${hex(2)} `, hex(3), hex(4), hex(5)];
+  assert.deepEqual(readFeePayerList({ signers: { "casper:*": messy } }).accounts, [hex(1), hex(2), hex(3), hex(4)]);
+  // A kind of another scheme, or with a malformed fee payer, names nobody (as tools/e2e reads it).
+  assert.deepEqual(
+    readFeePayerList({
+      kinds: [
+        { scheme: "upto", network: "casper:casper-test", extra: { feePayer: hex(9) } },
+        { scheme: "exact", network: "casper:casper-test", extra: { feePayer: "short" } },
+      ],
+    }).accounts,
+    [],
+  );
+  for (const doc of [null, "text", [], {}, { kinds: "x", signers: [] }, { signers: { "casper:*": "not a list" } }, { signers: { "casper:*": [] } }]) {
+    assert.deepEqual(readFeePayerList(doc).accounts, [], JSON.stringify(doc));
+  }
+});
+
+test("readSupported names the accounts to read, or says why the fee payer is not checked", () => {
+  assert.deepEqual(readSupported(answer(200, SUPPORTED_NOW)), {
+    accounts: [MAINNET_FEE_PAYER, TESTNET_FEE_PAYER],
+    networkSpecific: false,
+    detail: null,
+  });
+  assert.deepEqual(
+    [
+      readSupported({ ok: false, reason: "timeout", latencyMs: null }).detail,
+      readSupported({ ok: false, reason: "network", latencyMs: null }).detail,
+      readSupported({ ok: false, reason: "too-large", latencyMs: 30 }).detail,
+      readSupported(answer(503, "busy")).detail,
+      readSupported(answer(301, "")).detail,
+      readSupported(answer(200, "<html>")).detail,
+      readSupported(answer(200, { kinds: [], extensions: [], signers: {} })).detail,
+    ],
+    [
+      "not checked: the facilitator did not answer in time",
+      "not checked: could not connect to the facilitator",
+      "not checked: the facilitator's answer was too large to read",
+      "not checked: the facilitator answered HTTP 503",
+      "not checked: the facilitator answered HTTP 301",
+      "not checked: the facilitator's answer was not valid JSON",
+      "not checked: the facilitator names no fee payer for Casper testnet",
+    ],
+  );
+});
+
+test("readBalance reads the balance of a query_balance answer and nothing else", () => {
+  assert.equal(readBalance(answer(200, balanceReply("9976860000000"))), 9_976_860_000_000n);
+  assert.equal(readBalance(answer(200, balanceReply("0"))), 0n);
+  const malformed = [rpcError, { result: { balance: 12 } }, { result: { balance: "-1" } }, { result: { balance: "1e9" } }, { result: { balance: "1".repeat(31) } }, { result: {} }, "not json"];
+  for (const body of malformed) assert.equal(readBalance(answer(200, body)), null, JSON.stringify(body));
+  assert.equal(readBalance(answer(500, balanceReply("1"))), null);
+  assert.equal(readBalance({ ok: false, reason: "timeout", latencyMs: null }), null);
+});
+
+test("formatCspr rounds down to two decimals and groups thousands", () => {
+  assert.deepEqual(
+    [9_976_860_000_000n, 2_145_235_542n, 10_000_000_000n, 5_200_000_000n, 2_999_999_999n, 0n, 1_234_567_890_123_456_789n].map(formatCspr),
+    ["9,976.86", "2.14", "10", "5.2", "2.99", "0", "1,234,567,890.12"],
+  );
+});
+
+test("judgeFeePayer: 10 CSPR or more passes, under 3 fails, and in between it is degraded", () => {
+  assert.equal(FEE_PAYER_UP_MOTES, 10_000_000_000n);
+  assert.equal(FEE_PAYER_DOWN_MOTES, 3_000_000_000n);
+  const one = (motes: bigint) => judgeFeePayer([{ account: TESTNET_FEE_PAYER, motes }], true);
+  assert.deepEqual(one(9_976_860_000_000n), { state: "up", detail: "fee payer 81d557c9… holds 9,976.86 CSPR" });
+  assert.deepEqual(one(FEE_PAYER_UP_MOTES), { state: "up", detail: "fee payer 81d557c9… holds 10 CSPR" });
+  assert.deepEqual(one(FEE_PAYER_UP_MOTES - 1n), { state: "degraded", detail: "fee payer 81d557c9… holds 9.99 CSPR, which is running low" });
+  assert.deepEqual(one(FEE_PAYER_DOWN_MOTES), { state: "degraded", detail: "fee payer 81d557c9… holds 3 CSPR, which is running low" });
+  assert.deepEqual(one(FEE_PAYER_DOWN_MOTES - 1n), {
+    state: "down",
+    detail: "fee payer 81d557c9… holds 2.99 CSPR, too little to keep settling payments",
+  });
+  // The hosted testnet fee payer on 2026-11-01 (tools/e2e/src/demo-matrix.ts).
+  assert.equal(one(2_145_235_542n).state, "down");
+});
+
+test("judgeFeePayer: every fee payer of the network must be funded; across networks the funded account is the fee payer", () => {
+  const funded = { account: TESTNET_FEE_PAYER, motes: 50_000_000_000n };
+  const empty = { account: MAINNET_FEE_PAYER, motes: 0n };
+  assert.deepEqual(judgeFeePayer([funded, empty], true), {
+    state: "down",
+    detail: "fee payer d8af1dc2… holds 0 CSPR, the lowest of 2, too little to keep settling payments",
+  });
+  assert.deepEqual(judgeFeePayer([empty, funded], false), { state: "up", detail: "fee payer 81d557c9… holds 50 CSPR" });
+  assert.deepEqual(judgeFeePayer([], true), { state: "skipped", detail: "not checked: the fee payer's balance could not be read" });
+});
+
+type Route = (init?: RequestInit) => Response | Promise<Response>;
+
+/**
+ * A fetch that serves a healthy gateway on ORIGIN, the hosted facilitator's
+ * current /supported on FACILITATOR and a node on NODE where the self-hosted
+ * facilitator's fee payer holds 250.75 CSPR and the hosted testnet fee payer
+ * 9,976.86 CSPR, with per-route overrides ("METHOD /path" on the gateway,
+ * "METHOD <url>" elsewhere), and records every call.
+ */
+function fakeGateway(overrides: Record<string, Route> = {}) {
   const calls: { url: string; method: string; redirect: unknown; body: unknown }[] = [];
-  const routes: Record<string, () => Response | Promise<Response>> = {
+  const routes: Record<string, Route> = {
     "GET /.well-known/x402.json": () => Response.json(discoveryDoc([tool("get_price"), tool("get_yields")])),
     "POST /mcp": () => Response.json(initializeReply),
     "GET /health": () => Response.json(healthy),
     "POST /tools/get_price": () => new Response("{}", { status: 402, headers: { "payment-required": paymentRequired } }),
+    [`GET ${FACILITATOR}/supported`]: () => Response.json(SUPPORTED_NOW),
+    [`POST ${NODE}`]: nodeWith({ [SELF_HOSTED_FEE_PAYER]: "250750000000", [TESTNET_FEE_PAYER]: "9976860000000" }),
     ...overrides,
   };
   const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     const method = init?.method ?? "GET";
     calls.push({ url: url.href, method, redirect: init?.redirect, body: init?.body });
-    const route = routes[`${method} ${url.pathname}`];
-    if (url.origin !== ORIGIN || !route) throw new TypeError("fetch failed");
-    return route();
+    const route = routes[url.origin === ORIGIN ? `${method} ${url.pathname}` : `${method} ${url.origin}${url.pathname}`];
+    if (!route) throw new TypeError("fetch failed");
+    return route(init);
   }) as typeof fetch;
   return { fetchFn, calls };
 }
 
-const fixed = { date: () => new Date("2026-12-03T15:00:00.000Z") };
+/** The registry's fee payer (the default), read from NODE. */
+const fixed: CheckOptions = { date: () => new Date("2026-12-03T15:00:00.000Z"), nodeUrl: NODE };
+/** The same, for a gateway settled by the hosted facilitator on FACILITATOR. */
+const hosted: CheckOptions = { ...fixed, feePayer: HOSTED };
 
-test("checkGateway: a healthy gateway is operational, with four requests that never follow a redirect", async () => {
+test("checkGateway: a healthy gateway is operational; every request only reads and never follows a redirect", async () => {
   const { fetchFn, calls } = fakeGateway();
   const report = await checkGateway(`${ORIGIN}/ignored/path`, { fetch: fetchFn, ...fixed });
   assert.equal(report.overall, "operational");
@@ -209,9 +434,10 @@ test("checkGateway: a healthy gateway is operational, with four requests that ne
   assert.equal(report.checkedAt, "2026-12-03T15:00:00.000Z");
   assert.deepEqual(
     report.checks.map((c) => [c.id, c.state]),
-    [["discovery", "up"], ["mcp", "up"], ["paywall", "up"], ["upstream", "up"]],
+    [["discovery", "up"], ["mcp", "up"], ["paywall", "up"], ["upstream", "up"], ["feePayer", "up"]],
   );
   assert.ok(report.checks.every((c) => typeof c.latencyMs === "number" && c.latencyMs >= 0));
+  assert.equal(report.checks.find((c) => c.id === "feePayer")?.detail, "fee payer 0126065e… holds 250.75 CSPR");
   assert.deepEqual(report.facts, {
     gatewayVersion: "0.1.1",
     x402Version: 2,
@@ -220,13 +446,25 @@ test("checkGateway: a healthy gateway is operational, with four requests that ne
     networks: ["casper:casper-test"],
     paidToolPath: "/tools/get_price",
   });
+  // Four requests to the gateway and one balance read of the registry's fee payer. No facilitator is asked.
   assert.deepEqual(
     calls.map((c) => `${c.method} ${c.url}`).sort(),
-    [`GET ${ORIGIN}/.well-known/x402.json`, `GET ${ORIGIN}/health`, `POST ${ORIGIN}/mcp`, `POST ${ORIGIN}/tools/get_price`],
+    [
+      `GET ${ORIGIN}/.well-known/x402.json`,
+      `GET ${ORIGIN}/health`,
+      `POST ${ORIGIN}/mcp`,
+      `POST ${ORIGIN}/tools/get_price`,
+      `POST ${NODE}`,
+    ].sort(),
   );
   assert.ok(calls.every((c) => c.redirect === "manual"));
   // The unpaid call carries an empty JSON object: no payment, no arguments.
   assert.equal(calls.find((c) => c.url.endsWith("/tools/get_price"))?.body, "{}");
+  // The node is only asked for a balance: query_balance of the fee payer's main purse, by its public key.
+  assert.deepEqual(
+    calls.filter((c) => c.url === NODE).map((c) => JSON.parse(String(c.body)) as unknown),
+    [{ jsonrpc: "2.0", id: 1, method: "query_balance", params: { purse_identifier: { main_purse_under_public_key: SELF_HOSTED_FEE_PAYER } } }],
+  );
 });
 
 test("checkGateway: an unreachable gateway is down and the paywall check is skipped", async () => {
@@ -242,6 +480,7 @@ test("checkGateway: an unreachable gateway is down and the paywall check is skip
       ["mcp", "down", null, "could not connect"],
       ["paywall", "skipped", null, "not checked: no paid tool of this gateway is listed"],
       ["upstream", "down", null, "could not connect"],
+      ["feePayer", "skipped", null, "not checked: the fee payer's balance could not be read"],
     ],
   );
   assert.equal(report.facts.paidTools, null);
@@ -277,7 +516,9 @@ test("checkGateway: a tool route on another host is never called", async () => {
   const report = await checkGateway(ORIGIN, { fetch: fetchFn, ...fixed });
   assert.equal(report.checks.find((c) => c.id === "paywall")?.state, "skipped");
   assert.equal(report.overall, "degraded");
-  assert.ok(calls.every((c) => c.url.startsWith(`${ORIGIN}/`)));
+  // Only the gateway itself, the facilitator and the node are ever asked.
+  assert.ok(calls.every((c) => c.url.startsWith(`${ORIGIN}/`) || c.url.startsWith(`${FACILITATOR}/`) || c.url === NODE));
+  assert.equal(calls.some((c) => c.url.includes("evil.example")), false);
 });
 
 test("checkGateway: nothing the gateway says reaches the report as text", async () => {
@@ -293,6 +534,120 @@ test("checkGateway: nothing the gateway says reaches the report as text", async 
   const report = await checkGateway(ORIGIN, { fetch: fetchFn, ...fixed });
   assert.equal(report.overall, "operational");
   assert.equal(JSON.stringify(report).includes("script"), false);
+});
+
+const feePayerOf = (report: StatusReport) => report.checks.find((c) => c.id === "feePayer");
+
+test("checkGateway: a drained fee payer makes an otherwise operational gateway degraded, whatever the hosted one holds", async () => {
+  const { fetchFn } = fakeGateway({
+    [`POST ${NODE}`]: nodeWith({ [SELF_HOSTED_FEE_PAYER]: "2145235542", [TESTNET_FEE_PAYER]: "9976860000000" }),
+  });
+  const report = await checkGateway(ORIGIN, { fetch: fetchFn, ...fixed });
+  assert.equal(report.overall, "degraded");
+  assert.equal(feePayerOf(report)?.state, "down");
+  assert.equal(feePayerOf(report)?.detail, "fee payer 0126065e… holds 2.14 CSPR, too little to keep settling payments");
+  assert.equal(typeof feePayerOf(report)?.latencyMs, "number");
+});
+
+test("checkGateway: a fee payer running low makes the report degraded", async () => {
+  const { fetchFn } = fakeGateway({ [`POST ${NODE}`]: nodeWith({ [SELF_HOSTED_FEE_PAYER]: "5200000000" }) });
+  const report = await checkGateway(ORIGIN, { fetch: fetchFn, ...fixed });
+  assert.equal(report.overall, "degraded");
+  assert.deepEqual([feePayerOf(report)?.state, feePayerOf(report)?.detail], ["degraded", "fee payer 0126065e… holds 5.2 CSPR, which is running low"]);
+});
+
+test("checkGateway: with a hosted facilitator, the fee payers its /supported names are read", async () => {
+  const { fetchFn, calls } = fakeGateway();
+  const report = await checkGateway(ORIGIN, { fetch: fetchFn, ...hosted });
+  assert.equal(report.overall, "operational");
+  assert.equal(feePayerOf(report)?.detail, "fee payer 81d557c9… holds 9,976.86 CSPR");
+  // One request to the facilitator, then one balance read per account it names.
+  assert.deepEqual(
+    calls.filter((c) => !c.url.startsWith(`${ORIGIN}/`)).map((c) => `${c.method} ${c.url}`).sort(),
+    [`GET ${FACILITATOR}/supported`, `POST ${NODE}`, `POST ${NODE}`].sort(),
+  );
+  const rpc = calls.filter((c) => c.url === NODE).map((c) => JSON.parse(String(c.body)) as { method: string; params: unknown });
+  assert.ok(rpc.every((r) => r.method === "query_balance"));
+  assert.deepEqual(
+    rpc.map((r) => JSON.stringify(r.params)).sort(),
+    [MAINNET_FEE_PAYER, TESTNET_FEE_PAYER]
+      .map((account) => JSON.stringify({ purse_identifier: { main_purse_under_account_hash: `account-hash-${account}` } }))
+      .sort(),
+  );
+});
+
+test("checkGateway: a fee payer that cannot be found or read is skipped and does not fail the gateway", async () => {
+  const cases: [string, Record<string, Route>, CheckOptions][] = [
+    ["facilitator unreachable", { [`GET ${FACILITATOR}/supported`]: () => Promise.reject(new TypeError("fetch failed")) }, hosted],
+    ["facilitator redirects", { [`GET ${FACILITATOR}/supported`]: () => new Response(null, { status: 302, headers: { location: "https://elsewhere.example/" } }) }, hosted],
+    ["no fee payer named", { [`GET ${FACILITATOR}/supported`]: () => Response.json({ kinds: [], extensions: [], signers: {} }) }, hosted],
+    ["no testnet purse for either hosted account", { [`POST ${NODE}`]: nodeWith({}) }, hosted],
+    ["no testnet purse for the registry's account", { [`POST ${NODE}`]: nodeWith({}) }, fixed],
+    ["node down", { [`POST ${NODE}`]: () => new Response("busy", { status: 503 }) }, fixed],
+    ["node unreachable", { [`POST ${NODE}`]: () => Promise.reject(new TypeError("fetch failed")) }, fixed],
+  ];
+  for (const [name, overrides, options] of cases) {
+    const report = await checkGateway(ORIGIN, { fetch: fakeGateway(overrides).fetchFn, ...options });
+    assert.equal(report.overall, "operational", name);
+    assert.equal(feePayerOf(report)?.state, "skipped", name);
+    assert.equal(feePayerOf(report)?.latencyMs, null, name);
+    assert.match(feePayerOf(report)?.detail ?? "", /^not checked: /, name);
+  }
+});
+
+test("checkGateway: with the facilitator's earlier format only the named testnet fee payer is read", async () => {
+  const { fetchFn, calls } = fakeGateway({ [`GET ${FACILITATOR}/supported`]: () => Response.json(SUPPORTED_EARLIER) });
+  const report = await checkGateway(ORIGIN, { fetch: fetchFn, ...hosted });
+  assert.equal(feePayerOf(report)?.state, "up");
+  assert.deepEqual(
+    calls.filter((c) => c.url === NODE).map((c) => (JSON.parse(String(c.body)) as { params: unknown }).params),
+    [{ purse_identifier: { main_purse_under_account_hash: `account-hash-${TESTNET_FEE_PAYER}` } }],
+  );
+});
+
+test("checkGateway: a funded fee payer never lifts a gateway that does not answer", async () => {
+  const down: Route = () => Promise.reject(new TypeError("fetch failed"));
+  const { fetchFn } = fakeGateway({ "GET /.well-known/x402.json": down, "POST /mcp": down, "GET /health": down });
+  const report = await checkGateway(ORIGIN, { fetch: fetchFn, ...fixed });
+  assert.equal(feePayerOf(report)?.state, "up");
+  assert.equal(report.overall, "down");
+});
+
+test("checkGateway: by default the registry's fee payer is read from the site's testnet node, and no facilitator is asked", async () => {
+  const node = new URL(NODE_URL);
+  const { fetchFn, calls } = fakeGateway({
+    [`POST ${node.origin}${node.pathname}`]: nodeWith({ [SELF_HOSTED_FEE_PAYER]: "250750000000" }),
+  });
+  const report = await checkGateway(ORIGIN, { fetch: fetchFn, date: fixed.date });
+  assert.deepEqual([feePayerOf(report)?.state, feePayerOf(report)?.detail], ["up", "fee payer 0126065e… holds 250.75 CSPR"]);
+  assert.deepEqual(
+    calls.filter((c) => c.method === "POST" && c.url === node.href).map((c) => (JSON.parse(String(c.body)) as { params: unknown }).params),
+    [{ purse_identifier: { main_purse_under_public_key: SELF_HOSTED_FEE_PAYER } }],
+  );
+  assert.ok(calls.every((c) => c.url.startsWith(`${ORIGIN}/`) || c.url === node.href));
+});
+
+test("checkGateway: nothing the facilitator or the node says reaches the report as text", async () => {
+  const marker = "<script>alert(1)</script>";
+  const { fetchFn } = fakeGateway({
+    [`GET ${FACILITATOR}/supported`]: () =>
+      Response.json({
+        note: marker,
+        kinds: [{ scheme: "exact", network: "casper:casper-test", extra: { feePayer: marker } }],
+        signers: { "casper:*": [marker, TESTNET_FEE_PAYER, `account-hash-${marker}`] },
+      }),
+    [`POST ${NODE}`]: () => Response.json({ jsonrpc: "2.0", id: 1, result: { api_version: marker, balance: "12000000000", note: marker } }),
+  });
+  const report = await checkGateway(ORIGIN, { fetch: fetchFn, ...hosted });
+  assert.equal(feePayerOf(report)?.detail, "fee payer 81d557c9… holds 12 CSPR");
+  assert.equal(JSON.stringify(report).includes("script"), false);
+  // A balance that is not a plain integer string is no balance, and a node error is never quoted.
+  for (const reply of [{ result: { balance: marker } }, { error: { code: -1, message: marker } }, marker]) {
+    const answer: Route = () => (typeof reply === "string" ? new Response(reply) : Response.json({ jsonrpc: "2.0", id: 1, ...reply }));
+    const r = await checkGateway(ORIGIN, { fetch: fakeGateway({ [`POST ${NODE}`]: answer }).fetchFn, ...fixed });
+    assert.deepEqual([feePayerOf(r)?.state, feePayerOf(r)?.detail], ["skipped", "not checked: the fee payer's balance could not be read"]);
+    assert.equal(JSON.stringify(r).includes("script"), false);
+  }
 });
 
 const reportAt = (checkedAt: string): StatusReport => ({

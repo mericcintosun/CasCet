@@ -35,7 +35,7 @@ describe("WCSPR wrap: facts", () => {
 
   test("the consumption estimate starts from the recorded deposit and adds the cargo purse on first use", () => {
     assert.equal(RECORDED_DEPOSIT_CONSUMED_MOTES, BigInt(wcsprDepositResult.execution_info.execution_result.Version2.consumed));
-    // No allowance for the proxy: the pinned 41 KB proxy consumed 0.9836 CSPR on testnet (445a2861…), below the recording.
+    // No allowance for the proxy: the pinned 41 KB proxy consumed 0.9836 CSPR on testnet (bcb74acd…), below the recording.
     assert.equal(estimateWrapConsumedMotes(true), 987_646_582n);
     assert.equal(estimateWrapConsumedMotes(false), 987_646_582n + CARGO_PURSE_SETUP_MOTES);
     assert.ok(DEFAULT_WRAP_GAS_MOTES >= 2n * estimateWrapConsumedMotes(false), "the default limit has 2x headroom over the worst estimate");

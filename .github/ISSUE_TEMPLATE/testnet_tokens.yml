@@ -1,0 +1,51 @@
+name: Request test tokens
+description: Ask for test tokens to try a paid call on Casper testnet (testnet only)
+title: "Test tokens: "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is for **Casper testnet only**. Test tokens have no value.
+
+        **Never post a private key, a secret key file or a seed phrase.** Post
+        only a public key or an account hash.
+
+        The maintainer reads each request and sends a small amount by hand.
+        Unless you ask for CX402, you get official testnet Wrapped CSPR, which
+        the README's example pays in. You need no CSPR to pay through a CasCet
+        gateway: the facilitator pays the network fees.
+  - type: input
+    id: account
+    attributes:
+      label: Public key or account hash
+      description: The testnet account that should receive the tokens. A public key starts with 01 (Ed25519) or 02 (secp256k1). An account hash is 00 followed by 64 hex characters, as `npx -y @cascet/cli@0.1.1 account-hash <public key>` prints it.
+      placeholder: 01… or 00…
+    validations:
+      required: true
+  - type: dropdown
+    id: token
+    attributes:
+      label: Token
+      description: Both are testnet tokens with 9 decimals. CX402 is CasCet's own test token, not Wrapped CSPR.
+      options:
+        - Official testnet Wrapped CSPR (3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e)
+        - CX402, CasCet test token (cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3)
+        - Both
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: What do you want to try?
+      description: For example, a paid call through the public test gateway, or a gateway of your own.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Checks
+      options:
+        - label: This is a Casper testnet account, and I have not posted a private key or a seed phrase.
+          required: true

@@ -205,9 +205,8 @@ writes a template for Casper Mainnet instead; `--network testnet` is the default
 **Mainnet (`--network mainnet`) (0.1.2, not yet published).** Buyers pay in the
 official Wrapped CSPR (1 WCSPR = 1 CSPR), and every payment is a mainnet transfer.
 As of 2026-12-11 no official Wrapped CSPR payment has settled on mainnet through
-CasCet; the first run is planned for 2026-12-22. Start with your smallest price, and
-ask buyers to start with small caps. No CasCet checkout and no fee-payer key are
-needed:
+CasCet. Start with your smallest price, and ask buyers to start with small caps. No
+CasCet checkout and no fee-payer key are needed:
 
 - **`asset`** is the official Wrapped CSPR,
   `hash-8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6`

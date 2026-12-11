@@ -85,7 +85,7 @@ function recipientArg(value: string): string {
   } catch {
     throw new UsageError(
       `the recipient must be an account hash ("00" + 64 hex, account-hash-<hex> or 64 hex), got "${value.slice(0, 80)}"; ` +
-        "a public key is not one (npx @cascet/cli account-hash <public-key> prints it)",
+        'a public key is not one ("cascet account-hash <public-key>" from @cascet/cli prints it)',
     );
   }
 }
