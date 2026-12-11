@@ -22,11 +22,7 @@ export function HomeIntro({ view }: { view: HomeView }) {
   const { lang, hero, intro } = view;
   return (
     <ScrollVideo
-      src="/cinematic-cascet.mp4"
-      poster="/hero.png"
       heightVh={300}
-      // Crop ~16% off the bottom (anchored to the top): hides the generator's mark in the clip's lower edge.
-      videoClassName="absolute left-0 top-0 h-[120%] w-full object-cover object-top"
       captions={[
         <div key="hero" className="relative flex flex-col items-center">
           {/* a soft stage-colored scrim behind the hero's small text, over the bright branches of the poster */}
