@@ -95,3 +95,23 @@ export {
   type TeamPolicyV1,
 } from "./cloud-protocol.js";
 export { canonicalJson } from "./tool-pins.js";
+export type { TeamGateDecision, TeamGateLike, TeamGateRequest } from "./paying-fetch.js";
+export { createTeamGate, type TeamGate, type TeamGateOptions, type TeamGateStatus } from "./team/gate.js";
+export {
+  acceptPolicy,
+  effectiveLimits,
+  policyShapeError,
+  type AcceptPolicyOptions,
+  type AcceptPolicyResult,
+  type EffectiveLimits,
+  type LocalLimits,
+  type SignedTeamPolicy,
+} from "./team/policy.js";
+export { TeamLedger, type LedgerCaps } from "./team/ledger.js";
+export {
+  PanelClient,
+  PanelUnavailableError,
+  panelErrorMessage,
+  type PanelClientOptions,
+  type PanelResponse,
+} from "./team/panel-client.js";
