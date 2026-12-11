@@ -8,7 +8,9 @@ packages:
 # Each entry is a FLOOR inside the same major line (never an exact pin), so later
 # patch releases and Dependabot security updates still apply.
 #  - postcss GHSA-qx2v-qp2m-jg93, GHSA-r28c-9q8g-f849 (path traversal via source maps)
-#  - brace-expansion ReDoS/DoS series (GHSA-3jxr-9vmj-r5cp ... GHSA-qhr7-859c-m2p7); via casper-js-sdk>glob>minimatch
+#  - brace-expansion ReDoS/DoS series (GHSA-3jxr-9vmj-r5cp ... GHSA-qhr7-859c-m2p7); it came in via
+#    casper-js-sdk>glob 7>minimatch. With the glob override below nothing resolves 1.x today; the floor stays
+#    in case it returns
 #  - fast-uri host-confusion / SSRF series (CVE-2026-16221 ... GHSA-qw65-cvwx-89v3); via @modelcontextprotocol/sdk>ajv
 #  - sharp libvips/libheif/librsvg CVEs (GHSA-f88m-g3jw-g9cj, GHSA-rgj7-g3m4-5g8c, GHSA-wq5f-xc86-pv6w); via next
 #  - @hono/node-server GHSA-frvp-7c67-39w9 + GHSA-9mqv-5hh9-4cgg; via @modelcontextprotocol/sdk,
@@ -26,6 +28,10 @@ overrides:
   # @make-software/casper-x402 1.0.0, a test-only reference client; its
   # @x402/core 2.15 runs on zod 4 in the tests that use it.
   "@x402/core@2.15.0>zod": "^4.6.7"
+  # glob (GHSA-c6wh-w8c3-cv3g, no patched release before 14.0.6) reaches the
+  # tree only through casper-js-sdk 5.0.12, which lists glob but never imports
+  # it. That SDK comes with the same test-only reference client.
+  "casper-js-sdk@5.0.12>glob": "^14.0.6"
 
 # Pin the peer-install mode this lockfile was resolved with, so
 # `pnpm install --frozen-lockfile` (CI, contributors) no longer depends on
