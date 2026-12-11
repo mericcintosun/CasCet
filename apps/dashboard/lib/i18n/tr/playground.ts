@@ -4,9 +4,11 @@ import type { PlaygroundDictionary } from "../en/playground";
 export const playground: PlaygroundDictionary = {
   label: "Limit deneme alanı",
   simulation: "Simülasyon · ödeme yapılmaz",
+  fidelity: "Gerçek köprünün dört kontrolü: aynı sırayla, aynı ret metniyle.",
+  reset: "Limitleri sıfırla",
 
   limits: {
-    title: "Senin limitlerin",
+    title: "Limitlerin",
     switchLabel: "“{limit}” kontrol edilsin",
     off: {
       payTo: "Kapalı: köprü her satıcıya öder.",
@@ -16,6 +18,7 @@ export const playground: PlaygroundDictionary = {
     },
     emptyList: "Hiçbiri seçili değil: her çağrı reddedilir.",
     unit: "token",
+    fieldLabel: "{limit}, {unit} cinsinden",
     invalidAmount: "Sıfırdan büyük bir miktar gir.",
   },
 
@@ -25,21 +28,26 @@ export const playground: PlaygroundDictionary = {
     lookalike: "Taklitçi",
   },
 
+  track: {
+    agent: "Ajanın",
+    bridge: "CasCet köprüsü",
+    tool: "Ücretli araç",
+  },
+
   session: {
     title: "Ajan oturumu (simülasyon)",
     callsTitle: "Bir çağrı yap",
-    call: "{tool} · {price}",
-    seller: "Satıcı: {seller}",
     callLabel: "{seller} satıcısından {tool} aracını {price} karşılığında çağır",
     logTitle: "Köprünün kararları",
     logEmpty: "Henüz çağrı yok. Bir tane yap, köprünün nasıl karar verdiğini gör.",
     paid: "{price} ödendi",
     refused: "“{limit}” limitine takıldı",
     budgetTitle: "Oturum bütçesi",
-    budgetLeft: "{total} bütçeden {left} kaldı",
+    budgetHint: "Token başına kalan",
+    budgetLeft: "{total} içinden {left} kaldı",
     budgetOff: "Oturum sınırı yok",
+    spent: "{amount} harcandı",
     newSession: "Yeni oturum başlat",
-    reset: "Limitleri sıfırla",
   },
 
   prices: {
