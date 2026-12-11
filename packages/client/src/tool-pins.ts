@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { accessSync, constants, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { stripPriceSuffix } from "@cascet/core";
 
 /**
  * Definition pinning against tool poisoning (OWASP MCP03).
@@ -16,10 +17,25 @@ import { dirname, join } from "node:path";
  * restarting with `--accept-tool-changes=<sha256>[,<sha256>...]`. Any other
  * change stays quarantined, even while that flag is set, so a flag left in an
  * MCP host config never accepts a later change.
+ *
+ * A tool's digest leaves out the price suffix a CasCet gateway appends to its
+ * description ("[PAID: $0.01 per call via x402/Casper…]", @cascet/core's
+ * price-suffix grammar), so a seller can change a price without every buyer's
+ * bridge quarantining the tool. The price itself stays bounded by the bridge's
+ * spending limits, which check every 402. Only an exact suffix at the very end
+ * of the description is left out; any other change still counts.
  */
 
 /** Model-visible fields of an MCP tool definition; the pin covers exactly these. */
 export const PINNED_TOOL_FIELDS = ["name", "title", "description", "inputSchema", "outputSchema", "annotations"] as const;
+
+/**
+ * Version of the pin file this module writes. Version 2 (CasCet 0.1.2): tool
+ * digests leave out the price suffix. Version-1 files are migrated when read:
+ * each tool's stored definition is hashed again without the suffix, and the
+ * file is written as version 2 the next time a pin is saved.
+ */
+export const PIN_FILE_VERSION = 2;
 
 /** The `cascet connect` flag that accepts reviewed definitions by digest. */
 export const ACCEPT_TOOL_CHANGES_FLAG = "--accept-tool-changes";
@@ -39,9 +55,13 @@ export interface ToolPinOptions {
 
 /** A pinned definition: a tool's pinned fields, or `{ instructions }` of a gateway. */
 export interface PinnedDefinition {
+  /** {@link toolDigest} of a tool's definition, or {@link instructionsDigest} of the instructions. */
   sha256: string;
   pinnedAt: string;
-  /** The pinned fields, kept so a later change can be shown next to the original. */
+  /**
+   * The pinned fields as the gateway served them (a tool's description with its
+   * price suffix), kept so a later change can be shown next to the original.
+   */
   definition: Record<string, unknown>;
 }
 
@@ -53,7 +73,7 @@ export interface GatewayPins {
 }
 
 export interface PinFile {
-  version: 1;
+  version: typeof PIN_FILE_VERSION;
   gateways: Record<string, GatewayPins>;
 }
 
@@ -84,9 +104,19 @@ export function pinnedToolDefinition(tool: Record<string, unknown>): Record<stri
   return definition;
 }
 
-/** sha256 (hex) over the canonical JSON of a tool's pinned fields. */
+/**
+ * What a tool's digest covers: its pinned fields, with the price suffix left
+ * out of the description ({@link stripPriceSuffix}).
+ */
+export function stableToolDefinition(tool: Record<string, unknown>): Record<string, unknown> {
+  const definition = pinnedToolDefinition(tool);
+  if (typeof definition.description === "string") definition.description = stripPriceSuffix(definition.description);
+  return definition;
+}
+
+/** sha256 (hex) over the canonical JSON of a tool's pinned fields, without the price suffix ({@link stableToolDefinition}). */
 export function toolDigest(tool: Record<string, unknown>): string {
-  return sha256(canonicalJson(pinnedToolDefinition(tool)));
+  return sha256(canonicalJson(stableToolDefinition(tool)));
 }
 
 /** sha256 (hex) of a gateway's initialize instructions, as printed in a quarantine warning. */
@@ -125,13 +155,16 @@ export function normalizeAcceptDigests(digests: readonly string[]): string[] {
   return [...out];
 }
 
-/** Read a pin file. A missing file is an empty store; anything unreadable or malformed throws PinFileError. */
+/**
+ * Read a pin file, migrating a version-1 file in memory ({@link PIN_FILE_VERSION}).
+ * A missing file is an empty store; anything unreadable or malformed throws PinFileError.
+ */
 export function readPinFile(path: string): PinFile {
   let text: string;
   try {
     text = readFileSync(path, "utf8");
   } catch (err) {
-    if ((err as { code?: unknown }).code === "ENOENT") return { version: 1, gateways: {} };
+    if ((err as { code?: unknown }).code === "ENOENT") return { version: PIN_FILE_VERSION, gateways: {} };
     throw new PinFileError(`cannot read the tool pin file ${path}: ${(err as Error).message}`);
   }
   let data: unknown;
@@ -140,10 +173,35 @@ export function readPinFile(path: string): PinFile {
   } catch {
     throw new PinFileError(`the tool pin file ${path} is not valid JSON; fix it or delete it to pin again`);
   }
-  if (!isPinFile(data)) {
+  const version = isRecord(data) ? data.version : undefined;
+  if (typeof version === "number" && Number.isSafeInteger(version) && version > PIN_FILE_VERSION) {
+    throw new PinFileError(
+      `the tool pin file ${path} was written by a newer CasCet (pin file version ${version}); upgrade @cascet/cli, ` +
+        "or set CASCET_TOOL_PINS to another file",
+    );
+  }
+  if ((version !== 1 && version !== PIN_FILE_VERSION) || !hasPinFileShape(data)) {
     throw new PinFileError(`the tool pin file ${path} has an unexpected format; fix it or delete it to pin again`);
   }
-  return data;
+  return version === 1 ? migrateVersion1(data) : { version: PIN_FILE_VERSION, gateways: data.gateways };
+}
+
+/**
+ * A version-1 store as version 2: version 1 hashed a tool's description with
+ * its price suffix, so each tool pin's stored definition is hashed again
+ * without it. A pin whose digest does not match its stored definition keeps
+ * its digest, so that tool stays quarantined until it is accepted again.
+ * Instructions pins are unchanged.
+ */
+function migrateVersion1(store: { gateways: Record<string, GatewayPins> }): PinFile {
+  for (const gateway of Object.values(store.gateways)) {
+    for (const name of Object.keys(gateway.tools)) {
+      const pin = gateway.tools[name]!;
+      if (sha256(canonicalJson(pin.definition)) !== pin.sha256) continue;
+      defineOwn(gateway.tools, name, { ...pin, sha256: toolDigest(pin.definition) });
+    }
+  }
+  return { version: PIN_FILE_VERSION, gateways: store.gateways };
 }
 
 /** Write a pin file atomically (temp file + rename), readable by the owner only. */
@@ -278,7 +336,8 @@ export class ToolPinGuard {
         continue;
       }
       const definition = pinnedToolDefinition(tool);
-      const digest = sha256(canonicalJson(definition));
+      // A price change alone keeps the digest, and so the pin: the suffix is not part of it.
+      const digest = toolDigest(definition);
       const previous = this.sessionPins.get(name) ?? own(pinned, name);
       if (previous?.sha256 === digest) {
         this.trust.set(name, "trusted");
@@ -538,8 +597,9 @@ function isPinnedDefinition(value: unknown): value is PinnedDefinition {
   );
 }
 
-function isPinFile(value: unknown): value is PinFile {
-  if (!isRecord(value) || value.version !== 1 || !isRecord(value.gateways)) return false;
+/** The structure every pin file version shares: gateways, each with tool pins and optional instructions pins. */
+function hasPinFileShape(value: unknown): value is { version: unknown; gateways: Record<string, GatewayPins> } {
+  if (!isRecord(value) || !isRecord(value.gateways)) return false;
   for (const gateway of Object.values(value.gateways)) {
     if (!isRecord(gateway) || !isRecord(gateway.tools)) return false;
     if (gateway.instructions !== undefined && !isPinnedDefinition(gateway.instructions)) return false;
