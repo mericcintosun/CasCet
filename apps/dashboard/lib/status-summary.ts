@@ -1,6 +1,6 @@
 /**
  * The part of an /api/status report that the live badge shows
- * (components/gateway-status-badge.tsx), read defensively: the badge runs in
+ * (components/site/gateway-status-badge.tsx), read defensively: the badge runs in
  * the browser and must never show something the report does not say.
  */
 

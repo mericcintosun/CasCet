@@ -23,12 +23,12 @@ export const common: CommonDictionary = {
 
   cta: {
     setLimits: "Ajanının limitlerini belirle",
-    setLimitsShort: "Limit belirle",
+    setLimitsShort: "Limitleri belirle",
   },
 
   facts: {
     tagline: "Ajan ödemeleri kontrolünde",
-    statusLine: "Casper test ağında yayında · Ana ağa geçiş Ocak 2027'de planlanıyor",
+    statusLine: "Casper test ağında canlı · Ana ağa geçiş Ocak 2027'de planlanıyor",
     feeLine: "Pilot süresince ücret yok: ödemeler doğrudan alıcıdan satıcıya gider.",
     securityLine: "İç güvenlik incelemeleri yapıldı; bağımsız bir denetim yapılmadı",
     testToken: "CX402 (CasCet'in test token'ı)",
@@ -37,7 +37,7 @@ export const common: CommonDictionary = {
     becomePartner: "Tasarım ortağımız ol",
     replyTime: "İki iş günü içinde yanıt veriyoruz.",
     requestTestTokens: "Test token'ı iste",
-    testTokensNote: "Proje ekibinden biri sana elle az miktarda test token'ı gönderir.",
+    testTokensNote: "Form İngilizce. Ekipten biri sana az miktarda test token'ı elle gönderir.",
     cohort: "Casper Forward · 1. Dönem",
     buildathon: "Casper Agentic Buildathon 2026'da ikincilik",
   },
@@ -92,7 +92,7 @@ export const common: CommonDictionary = {
     gatewayStatus: {
       checking: "Kontrol ediliyor",
       unavailable: "Durum alınamadı",
-      operational: "Çalışıyor",
+      operational: "Canlı",
       degraded: "Yavaşladı",
       down: "Çalışmıyor",
       checkedAt: "kontrol: {time}",

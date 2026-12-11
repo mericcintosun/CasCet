@@ -15,7 +15,7 @@ import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways";
 import { HOME_IDS, PUBLIC_TEST_GATEWAY_HREF, TESTNET_EXPLORER_URL, type HomeView } from "@/lib/home-view";
 import { localizedHref } from "@/lib/i18n/paths";
 import { GITHUB_URL, PARTNER_CONTACT, SET_LIMITS_HREF, TEST_TOKENS_URL } from "@/lib/site";
-import { GatewayStatusBadge } from "./gateway-status-badge";
+import { GatewayStatusBadge } from "@/components/site/gateway-status-badge";
 import { HomeFaq } from "./home-faq";
 import { StepRail } from "./step-rail";
 
@@ -195,7 +195,7 @@ export function TryIt({ view }: { view: HomeView }) {
                 <h3 className="font-mono text-xs text-muted-foreground">{card.title}</h3>
                 <p className="mt-1 text-xs text-muted-foreground">{card.subtitle}</p>
               </div>
-              <GatewayStatusBadge label={card.title} />
+              <GatewayStatusBadge label={card.title} className="justify-end pt-0.5" />
             </div>
             {card.rows ? (
               <ul aria-label={card.pricesSr} className="divide-y divide-border border-y border-border">

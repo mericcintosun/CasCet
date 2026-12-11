@@ -121,7 +121,7 @@ test("the /sell strings keep the honesty rules", () => {
 test("the payTo hint takes a command with angle brackets: the markup is parsed before the values are filled in", () => {
   const command = cliCommand("account-hash <public-key>");
   for (const t of [enSell, trSell]) {
-    // Filling first would read <public-key> as markup (components/pages/sell/rich-format.tsx parses first).
+    // Filling first would read <public-key> as markup (components/i18n/rich-format.tsx parses first).
     assert.throws(() => parseRich(format(t.wizard.payment.payToHint, { command })));
     const parts = parseRich(t.wizard.payment.payToHint).map((p) => ({ ...p, text: format(p.text, { command }) }));
     assert.ok(parts.some((p) => p.tag === "code" && p.text === command));

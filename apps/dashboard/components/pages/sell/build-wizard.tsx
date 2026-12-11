@@ -38,7 +38,7 @@ import {
 import { GITHUB_URL, ONCHAIN_DOC_URL } from "@/lib/site";
 import { useAccountHashes } from "@/lib/use-account-hashes";
 import { shortHex } from "@/lib/utils";
-import { richFormat } from "./rich-format";
+import { richFormat } from "@/components/i18n/rich-format";
 
 /*
  * Settlement setups that actually settle (M03 / M40), with their tokens in lib/sell-setup.ts. The hosted

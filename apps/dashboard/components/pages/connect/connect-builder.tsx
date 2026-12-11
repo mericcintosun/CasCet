@@ -54,7 +54,7 @@ import { format } from "@/lib/i18n/format";
 import { localizedHref } from "@/lib/i18n/paths";
 import { useAccountHashes } from "@/lib/use-account-hashes";
 import { cn, shortHex } from "@/lib/utils";
-import { richFormat } from "./rich-format";
+import { richFormat } from "@/components/i18n/rich-format";
 import { TerminalCode } from "./terminal-code";
 
 export interface ConnectBuilderProps {

@@ -30,7 +30,7 @@ import {
   toolDescription,
   type LocalPrice,
 } from "@/lib/tools-view";
-import { GatewayStatusBadge } from "./gateway-status-badge";
+import { GatewayStatusBadge } from "@/components/site/gateway-status-badge";
 import { LiveChecks } from "./live-checks";
 
 /** CopyButton on an always-dark terminal card (design kit 2.3, CodeBlock). */

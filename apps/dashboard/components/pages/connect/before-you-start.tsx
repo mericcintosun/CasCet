@@ -11,7 +11,7 @@ import type { CommonDictionary } from "@/lib/i18n/en/common";
 import type { ConnectDictionary } from "@/lib/i18n/en/connect";
 import { format } from "@/lib/i18n/format";
 import { TEST_TOKENS_URL } from "@/lib/site";
-import { richFormat } from "./rich-format";
+import { richFormat } from "@/components/i18n/rich-format";
 import { TerminalCode } from "./terminal-code";
 
 /** Where the key command keeps keys: outside every project folder. */
