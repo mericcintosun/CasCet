@@ -25,7 +25,7 @@ import { homePriceRows } from "./home-prices";
 import { sessionStepProgress, trySessionLines } from "./home-session";
 import { centsOf, settleScale } from "./seller-pricing";
 
-/** The anchors of the homepage. HOW_IT_WORKS_ID (components/site-nav.ts) is "how-it-works". */
+/** The anchors of the homepage. HOW_IT_WORKS_ID (lib/site-nav.ts) is "how-it-works". */
 export const HOME_IDS = { limits: "limits", tryIt: "try-it", sellers: "for-sellers", faq: "faq" } as const;
 
 /** FAQ item ids, in order: docs and other pages link to them (/#faq-pay-with opens that answer). */
