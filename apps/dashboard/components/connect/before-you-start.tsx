@@ -41,8 +41,8 @@ export function BeforeYouStart() {
 
         <Step n={3} id="step-keep" title="Keep the key away from your agent">
           <p>
-            Keep <code className="font-mono text-xs">~/.cascet</code> outside every project folder, so no file your agent can open
-            holds the key. The bridge reads the key; your agent never needs to.
+            Keep the key file outside every project folder, as <code className="font-mono text-xs">~/.cascet</code> is, so the
+            files your agent works with never include it. The bridge reads the key; your agent never needs to.
           </p>
           <Alert variant="warning" role="note">
             <ShieldAlert aria-hidden />
