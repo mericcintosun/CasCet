@@ -1,6 +1,5 @@
-import { DEFAULT_FACILITATOR_URL } from "@cascet/core";
 import { NODE_URL } from "./casper/constants";
-import { NETWORK_LABELS, PUBLIC_TEST_GATEWAY, type CasperNetwork } from "./gateways";
+import { NETWORK_LABELS, PUBLIC_TEST_GATEWAY, type CasperNetwork, type GatewayFeePayer } from "./gateways";
 import { SITE_URL } from "./site";
 import { isTimeoutError, timeoutSignal } from "./timeout";
 
@@ -13,9 +12,9 @@ import { isTimeoutError, timeoutSignal } from "./timeout";
  *   mcp        POST /mcp (initialize)        the MCP endpoint answers
  *   paywall    POST the first paid tool      an unpaid call gets HTTP 402 and payment terms
  *   upstream   GET  /health                  the gateway reaches the tool server behind it
- *   feePayer   GET  <facilitator>/supported, then query_balance on a Casper testnet node:
+ *   feePayer   query_balance on a Casper testnet node:
  *                                            the account that pays the network fee of each
- *                                            Wrapped CSPR settle holds enough CSPR
+ *                                            settle of the gateway's payments holds enough CSPR
  *
  * A report never carries response text. Details are built from status codes,
  * validated numbers and strictly formatted tokens, so nothing a gateway, the
@@ -29,11 +28,12 @@ export const STATUS_GATEWAY_URL = new URL(PUBLIC_TEST_GATEWAY.mcpUrl).origin;
 export const STATUS_NETWORK: CasperNetwork = PUBLIC_TEST_GATEWAY.network;
 
 /**
- * The facilitator that settles the status gateway's Wrapped CSPR payments: the
- * hosted CSPR.cloud facilitator. (CX402, CasCet's test token, settles through
- * the operator's own facilitator, which is not checked here.)
+ * Who pays the network fee of each settle of the status gateway's payments,
+ * from the registry: the fee payer of CasCet's self-hosted facilitator, which
+ * settles both of its tokens. The hosted CSPR.cloud facilitator does not settle
+ * this gateway's payments, so its fee payer is not checked.
  */
-export const FEE_PAYER_FACILITATOR_URL = DEFAULT_FACILITATOR_URL;
+export const STATUS_FEE_PAYER: GatewayFeePayer = PUBLIC_TEST_GATEWAY.feePayer;
 
 /** The Casper testnet node the fee payer's balance is read from: the one the rest of the site reads testnet from. */
 export const STATUS_NODE_URL = NODE_URL;
@@ -123,10 +123,14 @@ export const CHECK_INFO: Record<CheckId, { label: string; request: string; meani
   },
   feePayer: {
     label: "Fee payer",
-    request: "GET /supported on the facilitator, then query_balance on a Casper node",
+    request:
+      STATUS_FEE_PAYER.kind === "account"
+        ? "query_balance on a Casper node"
+        : "GET /supported on the facilitator, then query_balance on a Casper node",
     meaning:
-      `Wrapped CSPR payments can settle: the account that pays their network fees holds at least ` +
-      `${formatCspr(FEE_PAYER_UP_MOTES)} CSPR. Under ${formatCspr(FEE_PAYER_DOWN_MOTES)} CSPR fails.`,
+      `Payments can settle: the account that pays their network fees holds at least ${formatCspr(FEE_PAYER_UP_MOTES)} CSPR. ` +
+      `It belongs to ${STATUS_FEE_PAYER.facilitator}, which settles this gateway's payments. ` +
+      `Under ${formatCspr(FEE_PAYER_DOWN_MOTES)} CSPR fails.`,
   },
 };
 
@@ -403,6 +407,7 @@ export function readBalance(probe: Probe): bigint | null {
 }
 
 export interface FeePayerBalance {
+  /** The account as the check knows it: a bare account hash or a public key, hex. */
   account: string;
   motes: bigint;
 }
@@ -453,8 +458,8 @@ export interface CheckOptions {
   /** Wall clock, for `checkedAt`. */
   date?: () => Date;
   timeoutMs?: number;
-  /** The facilitator whose fee payer is checked. Default {@link FEE_PAYER_FACILITATOR_URL}. */
-  facilitatorUrl?: string;
+  /** Whose balance the fee-payer check reads. Default {@link STATUS_FEE_PAYER}. */
+  feePayer?: GatewayFeePayer;
   /** Casper node JSON-RPC endpoint the fee payer's balance is read from. Default {@link STATUS_NODE_URL}. */
   nodeUrl?: string;
   /** The network whose fee payer is checked. Default {@link STATUS_NETWORK}. */
@@ -499,39 +504,47 @@ async function probe(
   }
 }
 
+/** The main purse of an account, as query_balance names it. */
+type PurseIdentifier = { main_purse_under_public_key: string } | { main_purse_under_account_hash: string };
+
 /** The read-only JSON-RPC request for the CSPR balance of an account's main purse. */
-function queryBalance(account: string) {
-  return {
-    jsonrpc: "2.0",
-    id: 1,
-    method: "query_balance",
-    params: { purse_identifier: { main_purse_under_account_hash: `account-hash-${account}` } },
-  };
+function queryBalance(purse: PurseIdentifier) {
+  return { jsonrpc: "2.0", id: 1, method: "query_balance", params: { purse_identifier: purse } };
 }
 
 /**
- * The fee-payer check: GET /supported on the facilitator, then the balance of
- * each account it names, read from the node. Both requests only read. Never
- * rejects. Its latency covers both steps; a skipped check has none.
+ * The fee-payer check: the balance of the fee payer, read from the node. For a
+ * hosted facilitator, its GET /supported first names the accounts to read.
+ * Every request only reads. Never rejects. Its latency covers every step; a
+ * skipped check has none.
  */
 async function checkFeePayer(
   fetchFn: typeof fetch,
-  o: { facilitatorUrl: string; nodeUrl: string; network: CasperNetwork; timeoutMs: number; now: () => number },
+  o: { feePayer: GatewayFeePayer; nodeUrl: string; network: CasperNetwork; timeoutMs: number; now: () => number },
 ): Promise<CheckResult> {
   const started = o.now();
-  const supportedUrl = `${o.facilitatorUrl.replace(/\/+$/, "")}/supported`;
-  const supported = readSupported(await probe(fetchFn, supportedUrl, { method: "GET", accept: "application/json" }, o.timeoutMs, o.now), o.network);
-  if (supported.detail !== null) return { id: "feePayer", state: "skipped", latencyMs: null, detail: supported.detail };
+  let accounts: { account: string; purse: PurseIdentifier }[];
+  let networkSpecific = true;
+  if (o.feePayer.kind === "account") {
+    const { publicKey } = o.feePayer;
+    accounts = [{ account: publicKey, purse: { main_purse_under_public_key: publicKey } }];
+  } else {
+    const supportedUrl = `${o.feePayer.url.replace(/\/+$/, "")}/supported`;
+    const supported = readSupported(await probe(fetchFn, supportedUrl, { method: "GET", accept: "application/json" }, o.timeoutMs, o.now), o.network);
+    if (supported.detail !== null) return { id: "feePayer", state: "skipped", latencyMs: null, detail: supported.detail };
+    accounts = supported.accounts.map((account) => ({ account, purse: { main_purse_under_account_hash: `account-hash-${account}` } }));
+    networkSpecific = supported.networkSpecific;
+  }
   const answers = await Promise.all(
-    supported.accounts.map((account) =>
-      probe(fetchFn, o.nodeUrl, { method: "POST", accept: "application/json", body: queryBalance(account) }, o.timeoutMs, o.now),
+    accounts.map(({ purse }) =>
+      probe(fetchFn, o.nodeUrl, { method: "POST", accept: "application/json", body: queryBalance(purse) }, o.timeoutMs, o.now),
     ),
   );
-  const balances = supported.accounts.flatMap((account, i) => {
+  const balances = accounts.flatMap(({ account }, i) => {
     const motes = readBalance(answers[i]!);
     return motes === null ? [] : [{ account, motes }];
   });
-  const verdict = judgeFeePayer(balances, supported.networkSpecific);
+  const verdict = judgeFeePayer(balances, networkSpecific);
   return {
     id: "feePayer",
     ...verdict,
@@ -541,8 +554,9 @@ async function checkFeePayer(
 
 /**
  * Run the five checks: four against `gateway`, and the fee payer of the
- * facilitator that settles its Wrapped CSPR payments. Never rejects: a failed
- * request is a failed (or, for the fee payer, skipped) check.
+ * facilitator that settles its payments (`o.feePayer`, by default the
+ * registry's). Never rejects: a failed request is a failed (or, for the fee
+ * payer, skipped) check.
  */
 export async function checkGateway(gateway: string = STATUS_GATEWAY_URL, o: CheckOptions = {}): Promise<StatusReport> {
   const fetchFn = o.fetch ?? fetch;
@@ -558,7 +572,7 @@ export async function checkGateway(gateway: string = STATUS_GATEWAY_URL, o: Chec
     post("/mcp", INITIALIZE, "application/json, text/event-stream"),
     get("/health"),
     checkFeePayer(fetchFn, {
-      facilitatorUrl: o.facilitatorUrl ?? FEE_PAYER_FACILITATOR_URL,
+      feePayer: o.feePayer ?? STATUS_FEE_PAYER,
       nodeUrl: o.nodeUrl ?? STATUS_NODE_URL,
       network: o.network ?? STATUS_NETWORK,
       timeoutMs,

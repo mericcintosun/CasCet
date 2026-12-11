@@ -6,8 +6,9 @@
  * (lib/gateway-prices.ts, lib/status.ts), never its names or descriptions.
  *
  * Every value was checked by hand against the gateway's live
- * /.well-known/x402.json on 2026-12-11 (copy: lib/fixtures/). Add or change a
- * gateway only after the same check, and only with its operator's OK.
+ * /.well-known/x402.json on 2026-12-11 (copy: lib/fixtures/), and the fee
+ * payer against the gateway's settlements on chain. Add or change a gateway
+ * only after the same checks, and only with its operator's OK.
  * Plain data with no imports: server and client components can both use it.
  */
 
@@ -55,6 +56,28 @@ export interface GatewayTool {
   description: string;
 }
 
+/**
+ * Who pays the Casper network fee of each settle of a gateway's payments, for
+ * the live fee-payer check (lib/status.ts). "account": the fee payer of the
+ * facilitator that settles them is known, and its balance is read directly.
+ * "facilitator": a hosted facilitator names its fee payers in GET <url>/supported.
+ */
+export type GatewayFeePayer =
+  | {
+      kind: "account";
+      /** The facilitator that settles the gateway's payments, as the site names it. */
+      facilitator: string;
+      /** Its fee payer's public key: lowercase hex, "01" + 64 (Ed25519) or "02" + 66 (secp256k1). */
+      publicKey: string;
+    }
+  | {
+      kind: "facilitator";
+      /** The facilitator that settles the gateway's payments, as the site names it. */
+      facilitator: string;
+      /** The facilitator's base URL. */
+      url: string;
+    };
+
 export interface Gateway {
   /** Stable id. Also the id of the gateway's card on /tools, so /tools#<id> scrolls to it. */
   id: string;
@@ -72,6 +95,8 @@ export interface Gateway {
   assets: readonly GatewayAsset[];
   /** Paid tools. */
   tools: readonly GatewayTool[];
+  /** Who pays the network fee of each settle. Taken from the gateway's settlements on chain, not from the gateway. */
+  feePayer: GatewayFeePayer;
 }
 
 /** CasCet's public gateway on Casper testnet, listed in the MCP Registry. Paid in test tokens with no value. */
@@ -104,6 +129,14 @@ export const PUBLIC_TEST_GATEWAY: Gateway = {
     { id: "get_rwa_price", description: "Price of tokenized gold (PAXG) or US treasuries (OUSG)" },
     { id: "get_defi_yields", description: "Yields on Casper: native staking, liquid staking and estimates for exchange liquidity pools" },
   ],
+  // The facilitator that settles both tokens for this gateway. The account is the
+  // initiator of its Wrapped CSPR settles on chain: 2c41d4b8… (2026-11-20) and
+  // 11ac5e9d… (2026-11-23); see docs/onchain.md.
+  feePayer: {
+    kind: "account",
+    facilitator: "CasCet's self-hosted facilitator",
+    publicKey: "0126065e53ea62cb513c3d8712d0ced9a65424bbc5b277569f86dc76e3b34ab08c",
+  },
 };
 
 /** Every listed gateway, in display order. */

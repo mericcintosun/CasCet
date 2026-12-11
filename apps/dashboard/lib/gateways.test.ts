@@ -63,6 +63,12 @@ test("every gateway entry is complete and well formed", () => {
       assert.match(t.id, /^[A-Za-z0-9_.-]{1,128}$/);
       assert.ok(t.description.trim() && !t.description.includes("\n") && t.description.length <= 120, t.id);
     }
+    assert.ok(g.feePayer.facilitator.trim());
+    if (g.feePayer.kind === "account") {
+      assert.match(g.feePayer.publicKey, /^(01[0-9a-f]{64}|02[0-9a-f]{66})$/, "the fee payer is a Casper public key");
+    } else {
+      assert.equal(new URL(g.feePayer.url).protocol, "https:");
+    }
   }
   assert.equal(getGateway("public-test-gateway"), PUBLIC_TEST_GATEWAY);
   assert.equal(getGateway("nope"), undefined);
@@ -124,6 +130,16 @@ test("the public test gateway matches its live discovery document of 2026-12-11"
       assert.equal(Number(accept.extra.decimals), asset.decimals);
     }
   }
+});
+
+test("the public test gateway's fee payer is the account that settled its payments on chain", () => {
+  // The initiator of tx 2c41d4b8… (2026-11-20) and 11ac5e9d… (2026-11-23), both Wrapped CSPR settles to
+  // its payTo: CasCet's self-hosted facilitator. The hosted CSPR.cloud facilitator never settled for it.
+  assert.deepEqual(PUBLIC_TEST_GATEWAY.feePayer, {
+    kind: "account",
+    facilitator: "CasCet's self-hosted facilitator",
+    publicKey: "0126065e53ea62cb513c3d8712d0ced9a65424bbc5b277569f86dc76e3b34ab08c",
+  });
 });
 
 test("the public-test preset is consistent with its gateway", () => {
