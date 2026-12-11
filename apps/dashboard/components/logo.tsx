@@ -1,19 +1,19 @@
 import { cn } from "@/lib/utils";
 
-/** CasCet mark: a cascading payment tree (one node branching into three). */
+/** CasCet mark: one node branching into three (vector of the brand mark in public/brand). */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" fill="none" className={cn("h-full w-full", className)} aria-hidden>
-      <g stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <path d="M16 8V13" />
-        <path d="M16 13C16 16 9 16 9 20" />
-        <path d="M16 13C16 16 23 16 23 20" />
+      <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M16 8.25V23.75" />
+        <path d="M16 12.2C16 14.6 15.1 15.6 13.3 15.6C9.1 15.6 6.92 17.4 6.92 20.6V23.75" />
+        <path d="M16 12.2C16 14.6 16.9 15.6 18.7 15.6C22.9 15.6 25.08 17.4 25.08 20.6V23.75" />
       </g>
       <g fill="currentColor">
-        <circle cx="16" cy="6" r="3" />
-        <circle cx="9" cy="24" r="3" />
-        <circle cx="16" cy="24" r="3" />
-        <circle cx="23" cy="24" r="3" />
+        <circle cx="16" cy="8.25" r="3.2" />
+        <circle cx="6.92" cy="23.75" r="3" />
+        <circle cx="16" cy="23.75" r="3" />
+        <circle cx="25.08" cy="23.75" r="3" />
       </g>
     </svg>
   );
