@@ -158,12 +158,14 @@ jobs:
       - name: cargo fmt --check
         run: cargo fmt --check
 
-      # Fails on clippy errors; warnings are reported but do not fail the job yet.
-      - name: cargo clippy --all-targets
-        run: cargo clippy --all-targets
+      # Any clippy warning fails the job. --locked (here and for the tests) fails
+      # the job when Cargo.lock does not match Cargo.toml, so CI checks and tests
+      # the dependency tree that is committed.
+      - name: cargo clippy --all-targets --locked -- -D warnings
+        run: cargo clippy --all-targets --locked -- -D warnings
 
-      - name: cargo test (Odra mock VM)
-        run: cargo test
+      - name: cargo test --locked (Odra mock VM)
+        run: cargo test --locked
 
   audit-cargo:
     name: Dependency audit (cargo, contracts)
