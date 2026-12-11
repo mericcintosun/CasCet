@@ -1,4 +1,7 @@
 import type { Config } from "tailwindcss";
+// An ESM import: this package is "type": "module", so a CommonJS require() here
+// only worked through Tailwind's loader fallback and crashed `next dev` (FE-6).
+import animate from "tailwindcss-animate";
 
 const config: Config = {
   darkMode: ["class"],
@@ -67,7 +70,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [animate],
 };
 
 export default config;
