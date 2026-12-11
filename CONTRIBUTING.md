@@ -45,7 +45,7 @@ This is a pnpm workspace monorepo:
 | `servers/casper-defi-data` | The MCP server behind the public test gateway: CSPR market data, RWA prices, DeFi yields |
 | `servers/portfolio-analyst` | A paid MCP server that buys from `casper-defi-data` (a cascade) |
 | `apps/dashboard` | The website, [cascet.vercel.app](https://cascet.vercel.app) (Next.js) |
-| `contracts` | Odra 2.9.1 smart contracts (`ReceiptRegistry`, `RevenueSplit`, `CascadeController`, `PaymentChannel`, `DemoToken`) and their deploy CLI; `external/` holds the contract CasCet deploys as CX402 ([details](contracts/README.md)) |
+| `contracts` | Odra 2.11.0 smart contracts (`ReceiptRegistry`, `RevenueSplit`, `CascadeController`, `PaymentChannel`, `DemoToken`) and their deploy CLI; `external/` holds the contract CasCet deploys as CX402 ([details](contracts/README.md)) |
 | `tools/e2e` | CasCet's own x402 facilitator and the end-to-end demos |
 | `examples/wrap-third-party` | Wrapping the official `server-everything` MCP server, end to end on testnet |
 | `registry` | The MCP Registry entry for the public test gateway (`server.json`) |
