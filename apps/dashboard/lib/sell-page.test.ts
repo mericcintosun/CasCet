@@ -103,7 +103,7 @@ test("the page renders the anchors other pages and redirects link to", () => {
   const band = readFileSync(`${root}components/pages/sell/apply-band.tsx`, "utf8");
   assert.match(band, /id=\{APPLY_ID\}/);
   assert.match(band, /PARTNER_CONTACT\.href/);
-  assert.equal(PARTNER_CONTACT.href, "https://x.com/cascet_xyz");
+  assert.equal(PARTNER_CONTACT.href, "https://x.com/cascet_app");
 });
 
 test("the /sell strings keep the honesty rules", () => {

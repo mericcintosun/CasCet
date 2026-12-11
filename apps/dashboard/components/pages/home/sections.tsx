@@ -7,7 +7,7 @@ import { Details } from "@/components/site/faq";
 import { FinalCta } from "@/components/site/final-cta";
 import { IconTile, Section } from "@/components/site/section";
 import { TERM, TerminalCard } from "@/components/site/terminal-card";
-import { HOW_IT_WORKS_ID } from "@/components/site-nav";
+import { HOW_IT_WORKS_ID } from "@/lib/site-nav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { pricingUrlOf } from "@/lib/gateway-prices";

@@ -14,7 +14,7 @@ import { formatUtcDateTime } from "./format-date";
 import { EXAMPLE_LIMITS, EXAMPLE_TOOL, EXAMPLE_TOOL_PRICE_RAW, PRESET_LIMITS_RAW, PRESET_PER_CALL } from "./home-content";
 import { homePriceRows } from "./home-prices";
 
-/** The anchors of the homepage. HOW_IT_WORKS_ID (components/site-nav.ts) is "how-it-works". */
+/** The anchors of the homepage. HOW_IT_WORKS_ID (lib/site-nav.ts) is "how-it-works". */
 export const HOME_IDS = { limits: "limits", tryIt: "try-it", sellers: "for-sellers", faq: "faq" } as const;
 
 /** FAQ item ids, in order: docs and other pages link to them (/#faq-pay-with opens that answer). */
