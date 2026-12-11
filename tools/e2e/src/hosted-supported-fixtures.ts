@@ -7,6 +7,10 @@
  * say which signer pays on which network. A read-only `query_balance` on
  * 2026-12-11 told them apart: only 81d557c9… has a testnet main purse
  * (675.858 CSPR) and only d8af1dc2… has a mainnet one (9,976.862 CSPR).
+ *
+ * The order of the kinds and of the signers changes from one answer to the
+ * next (eight reads on 2026-12-11 gave three different orders), so nothing
+ * may depend on it.
  */
 
 /** The testnet fee payer: the only listed signer with a testnet main purse (read-only `query_balance`, 2026-12-11). */

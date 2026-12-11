@@ -293,6 +293,18 @@ describe("demo-real: hosted facilitator preflight", () => {
       assert.equal(exactly.balanceMotes, HOSTED_MIN_FEE_PAYER_MOTES);
     });
 
+    test("the order of the kinds and signers, which changes between answers, does not change the fee payer", async () => {
+      const reordered = {
+        kinds: [...hostedSupported.kinds].reverse(),
+        extensions: [],
+        signers: { "casper:*": [...hostedSupported.signers["casper:*"]].reverse() },
+      };
+      const read: string[] = [];
+      const check = await hostedPreflight({ rpc: node({ [HOSTED_TESTNET_SIGNER]: funded("675858234596") }, read), fetchImpl: answer(reordered) });
+      assert.deepEqual(check, { feePayer: HOSTED_TESTNET_SIGNER, balanceMotes: 675_858_234_596n, source: "signers" });
+      assert.deepEqual(read, [HOSTED_TESTNET_SIGNER, HOSTED_MAINNET_SIGNER]);
+    });
+
     test("the answer of 2026-11-01 gives the same fee payer, from its signers", async () => {
       const check = await hostedPreflight({
         rpc: node({ [HOSTED_TESTNET_SIGNER]: funded("675858234596") }),
