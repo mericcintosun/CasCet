@@ -22,7 +22,9 @@ import {
   isHostedFacilitatorUrl,
   normalizeOrigin,
   normalizePackageHash,
+  resolveConfigEnv,
   type CascetConfig,
+  type EnvSource,
   type PaymentReceipt,
   type ReceiptStatus,
   type ResolvedAsset,
@@ -130,6 +132,12 @@ export interface GatewayOptions {
    * settles when a tool settles first, and the on-chain settlement check when it is on.
    */
   drainTimeoutMs?: number;
+  /**
+   * The environment `${NAME}` references in the config resolve from (each facilitator's
+   * apiKey, upstream.env and upstream.headers values), once, when the gateway starts.
+   * Default: process.env.
+   */
+  env?: EnvSource;
 }
 
 export interface GatewayHealth {
@@ -221,8 +229,15 @@ interface PaidCall {
   hold: PaymentHold;
 }
 
-/** Start a paid MCP gateway in front of the configured upstream server. */
-export async function startGateway(cfg: CascetConfig, options: GatewayOptions = {}): Promise<RunningGateway> {
+/**
+ * Start a paid MCP gateway in front of the configured upstream server. Rejects
+ * with an EnvReferenceError, naming the field and the variable, when a
+ * `${NAME}` reference in `config` names a variable that is unset or empty.
+ */
+export async function startGateway(config: CascetConfig, options: GatewayOptions = {}): Promise<RunningGateway> {
+  const env = options.env ?? process.env;
+  // From here on the config holds the secrets it references: no log line or error message may show them.
+  const cfg = resolveConfigEnv(config, env);
   const rail: PaymentRail = await createPaymentRail(cfg, { fetch: options.facilitatorFetch });
 
   const anchoringCfg = cfg.anchoring;

@@ -2,6 +2,7 @@ import {
   DEFAULT_FACILITATOR_NAME,
   DEFAULT_FACILITATOR_URL,
   DEFAULT_SELF_HOSTED_FACILITATOR_URL,
+  hasEnvReference,
   isHostedFacilitatorUrl,
   isKnownCep3009Asset,
   type CascetConfig,
@@ -70,4 +71,39 @@ export function facilitatorWarnings(
     warnings.push(`WARNING: the hosted facilitator needs a CSPR.cloud access token in ${field}.apiKey.`);
   }
   return warnings;
+}
+
+/**
+ * Startup warning when group or others can read the config file and it holds
+ * values written out where a secret goes: a facilitator `apiKey`, or an
+ * `upstream.headers` value, without a `${NAME}` reference. It names the
+ * fields, never their values. POSIX permissions only (Windows has no mode
+ * bits to check).
+ */
+export function literalSecretWarnings(
+  cfg: Pick<CascetConfig, "upstream" | "facilitator"> & Partial<Pick<CascetConfig, "facilitators">>,
+  file: { path: string; mode: number },
+  platform: NodeJS.Platform = process.platform,
+): string[] {
+  if (platform === "win32" || (file.mode & 0o044) === 0) return [];
+  const fields: string[] = [];
+  const facilitators = cfg.facilitators ?? { [DEFAULT_FACILITATOR_NAME]: cfg.facilitator };
+  // The top-level facilitator first, then the named ones in config order.
+  const entries = Object.entries(facilitators).sort(([a], [b]) => Number(b === DEFAULT_FACILITATOR_NAME) - Number(a === DEFAULT_FACILITATOR_NAME));
+  for (const [name, entry] of entries) {
+    if (entry.apiKey === undefined || hasEnvReference(entry.apiKey)) continue;
+    fields.push(name === DEFAULT_FACILITATOR_NAME ? "facilitator.apiKey" : `facilitators.${name}.apiKey`);
+  }
+  if (cfg.upstream.type === "http") {
+    for (const [name, value] of Object.entries(cfg.upstream.headers ?? {})) {
+      if (!hasEnvReference(value)) fields.push(`upstream.headers.${name}`);
+    }
+  }
+  if (fields.length === 0) return [];
+  const mode = (file.mode & 0o777).toString(8).padStart(3, "0");
+  return [
+    `WARNING: ${file.path} is readable by group or others (mode ${mode}) and holds ${fields.join(", ")} written out: ` +
+      'keep secrets in the gateway\'s environment and refer to them (for example "apiKey": "${CSPR_CLOUD_TOKEN}"), ' +
+      `or run chmod 600 ${file.path}.`,
+  ];
 }

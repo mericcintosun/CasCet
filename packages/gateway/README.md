@@ -31,22 +31,24 @@ Or from the command line: `npx @cascet/cli wrap cascet.config.json`.
 | `asset.authorization` | from `packageHash` | The token's `transfer_with_authorization` ABI: `"legacy-amount"` (CasCet's own x402 token, takes `amount`) or `"cep3009-value"` (CEP-3009 tokens such as Wrapped CSPR, take `value`). CasCet's tokens default to the first, every other token to the second. Buyers see it as `extra.authorizationStyle`. A legacy-amount asset settled by the hosted facilitator is a config error. |
 | `asset.id` | lower-cased `symbol`, or the package hash when `symbol` is blank | Handle used by `pricing.*.assets`. Two assets with the same symbol need explicit ids. |
 | `asset.name`, `asset.version` | | The token's EIP-712 domain. At most 100 and 20 UTF-16 units, and no lone surrogates: CasCet buyers refuse anything else. |
+| `asset.tokensPerUsd` | `50` off mainnet; required on `casper:casper` | How many whole tokens one US dollar buys: a fixed rate you keep by hand, which turns every USD price into a token amount. For WCSPR it is about 1 / (the CSPR price in USD); when the price moves, edit it and restart. `50` is a testnet demo rate, so a `casper:casper` config without the field is refused. `cascet wrap` prints what each price comes to at this rate. |
 | `asset.facilitator` | `"default"` | The facilitator that verifies and settles this asset: a key of `facilitators`, or `"default"` (the top-level `facilitator`). |
-| `facilitator` | the hosted facilitator | The `"default"` facilitator: `{ url, apiKey?, authScheme?, timeoutMs? }`. |
+| `facilitator` | the hosted facilitator | The `"default"` facilitator: `{ url, apiKey?, authScheme?, timeoutMs? }`. Write `apiKey` as a reference, `"${CSPR_CLOUD_TOKEN}"` (see *Secrets from the environment*). |
 | `facilitators.<name>` | `{}` | More facilitators, same fields, for assets that name them. |
 | `facilitator.authScheme` | `"raw"` | How `apiKey` is sent: `raw` (`Authorization: <key>`, what the hosted CSPR.cloud facilitator expects; `bearer` is refused for it) or `bearer` (`Authorization: Bearer <key>`). |
 | `facilitator.timeoutMs` | none | Per-request timeout of this facilitator; replaces `timeouts.facilitatorMs` and `timeouts.settleMs` for its calls. |
 | `timeouts.facilitatorMs` | `15000` | Facilitator `/verify` and `/supported`. |
 | `timeouts.settleMs` | `90000` | Facilitator `/settle` (a Casper facilitator answers after the transfer executed). x402's automatic second call for a settlement reported as pending shares it. |
 | `timeouts.upstreamMs` | `60000` | One upstream MCP request. |
-| `settlement.nodeUrl` | `anchoring.nodeUrl` | Casper node used for read-only checks: when a settlement fails, and before the hosted facilitator verifies a payment (see *The hosted facilitator*). Without it both are off. |
+| `settlement.nodeUrl` | `anchoring.nodeUrl` | Casper node used for read-only checks: when a settlement fails, and before the hosted facilitator verifies a payment (see *The hosted facilitator*). Without it both are off. On `casper:casper` a config whose assets the hosted facilitator settles is refused without it (or `anchoring.nodeUrl`): use a mainnet node such as `https://node.mainnet.casper.network/rpc`, or one you run. |
 | `settlement.eventScanWindow` | `64` | Recent token events a check scans. |
 | `settlement.acceptThirdPartySettlement` | `false` | See *Settlement preemption*. |
 | `anchoring.gasMotes` | `2500000000` | Gas limit per anchor. Casper charges the whole limit. |
 | `anchoring.chainName` | from `network` | `casper` for `casper:casper`, `casper-test` for `casper:casper-test`. |
 | `anchoring.confirmTimeoutMs` | `120000` | How long to wait for an anchor to execute. |
 | `anchoring.maxConsecutiveFailures` / `cooldownMs` | `3` / `600000` | Circuit breaker for anchoring. |
-| `upstream.env` / `upstream.cwd` | | Environment and working directory of a stdio upstream. |
+| `upstream.env` / `upstream.cwd` | | Environment and working directory of a stdio upstream. `upstream.env` values may hold `${NAME}` references. |
+| `upstream.headers` | none | Headers sent with every request to an http upstream, such as `{ "Authorization": "Bearer ${ALLIUM_API_KEY}" }`. Values may hold `${NAME}` references. Sent only over `https://`, or plain http to this machine (`localhost`, `127.0.0.1`, `[::1]`); headers the MCP transport sets itself (`Accept`, `Content-Type`, `Mcp-Session-Id`, `Mcp-Protocol-Version`, `Host`, …) are refused. |
 
 **An upstream tool that is neither priced nor listed in `pricing.freeTools` is
 hidden from `tools/list` and refused on `tools/call`.** Nothing is served for
@@ -54,7 +56,31 @@ free by accident.
 
 **A stdio upstream does not inherit the gateway's environment.** It gets the
 MCP SDK's minimal default set (HOME, LOGNAME, PATH, SHELL, TERM, USER on
-POSIX) plus exactly `upstream.env`. Pass any secret the upstream needs there.
+POSIX) plus exactly `upstream.env`. Pass any secret the upstream needs there,
+as a reference to the gateway's environment.
+
+### Secrets from the environment
+
+A facilitator's `apiKey` and the values of `upstream.env` and
+`upstream.headers` may hold `${NAME}` references to the gateway's own
+environment, so the config file holds no secret:
+
+```json
+{
+  "upstream": { "type": "http", "url": "https://mcp.example.com/mcp", "headers": { "Authorization": "Bearer ${ALLIUM_API_KEY}" } },
+  "facilitator": { "apiKey": "${CSPR_CLOUD_TOKEN}" }
+}
+```
+
+The gateway resolves them once, when it starts (a systemd `EnvironmentFile`
+or a secret manager can supply the variables), and refuses to start when a
+referenced variable is unset or empty: the error names the variable and the
+field, never a value. Resolved values are never logged. `NAME` is letters,
+digits and `_`, not starting with a digit; write `$${` for a literal `${`. A
+library caller passes the environment as `startGateway(cfg, { env })`
+(default `process.env`). `cascet wrap` warns at start-up when an `apiKey` or
+an `upstream.headers` value is written out in a config file that group or
+others can read.
 
 **Buyer timeouts must be longer than the longest paid call:
 `facilitatorMs + upstreamMs + settleMs`** (165 s with the defaults). In the

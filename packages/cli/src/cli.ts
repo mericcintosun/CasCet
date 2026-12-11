@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { cascetConfigSchema } from "@cascet/core";
@@ -13,7 +13,7 @@ import {
 import { checkArgs, CliError, CONNECT_FLAGS, parseArgs, type ParsedArgs } from "./args.js";
 import { resolveConnectConfig } from "./connect-config.js";
 import { initNextSteps, initTemplate } from "./init-template.js";
-import { formatConfigIssues, wrapWarnings } from "./wrap-check.js";
+import { formatConfigIssues, literalSecretWarnings, wrapWarnings } from "./wrap-check.js";
 
 try {
   await main(parseArgs(process.argv.slice(2)));
@@ -69,7 +69,8 @@ async function wrap(configArg?: string): Promise<void> {
     throw new CliError(`invalid config ${configPath}:\n${formatConfigIssues(parsed.error.issues)}`);
   }
   const cfg = parsed.data;
-  for (const warning of wrapWarnings(cfg)) console.error(`[cascet] ${warning}`);
+  const file = { path: configPath, mode: statSync(configPath).mode };
+  for (const warning of [...wrapWarnings(cfg), ...literalSecretWarnings(cfg, file)]) console.error(`[cascet] ${warning}`);
 
   // Loaded lazily so buyers (connect, account-hash) never load the gateway stack.
   const { startGateway } = await import("@cascet/gateway");

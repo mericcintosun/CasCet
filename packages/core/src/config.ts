@@ -17,7 +17,58 @@ import {
   NETWORK_CASPER_MAINNET,
   NETWORK_CASPER_TESTNET,
 } from "./constants.js";
+import {
+  ENV_REFERENCE_RULE,
+  EnvReferenceError,
+  envReferences,
+  isValidEnvTemplate,
+  resolveEnvTemplate,
+  type EnvSource,
+} from "./env-references.js";
 import { payToSchema } from "./payto.js";
+
+export {
+  ENV_REFERENCE_RULE,
+  EnvReferenceError,
+  envReferences,
+  hasEnvReference,
+  isValidEnvTemplate,
+  resolveEnvTemplate,
+  type EnvSource,
+} from "./env-references.js";
+
+/** A config value that may hold `${NAME}` environment references (see env-references.ts). */
+const envTemplateSchema = z.string().refine(isValidEnvTemplate, ENV_REFERENCE_RULE);
+
+/** Whether a URL hostname names this machine (localhost, 127.0.0.0/8, [::1]). */
+export function isLoopbackHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === "localhost" || host === "[::1]" || host === "::1" || /^127(?:\.\d{1,3}){3}$/.test(host);
+}
+
+/**
+ * Headers the MCP transport or HTTP itself sets on every upstream request:
+ * `upstream.headers` may not replace them.
+ */
+const RESERVED_UPSTREAM_HEADERS = new Set([
+  "accept",
+  "connection",
+  "content-length",
+  "content-type",
+  "expect",
+  "host",
+  "keep-alive",
+  "last-event-id",
+  "mcp-protocol-version",
+  "mcp-session-id",
+  "proxy-connection",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+]);
+/** An HTTP header name (an RFC 9110 token). */
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
 /** Upstream MCP server the gateway wraps: a local stdio process or a remote HTTP endpoint. */
 export const upstreamSchema = z.discriminatedUnion("type", [
@@ -29,16 +80,58 @@ export const upstreamSchema = z.discriminatedUnion("type", [
      * Environment of the upstream process. The gateway never forwards its own
      * environment (keys, tokens): the child sees only the MCP SDK's minimal
      * default set (HOME, LOGNAME, PATH, SHELL, TERM, USER on POSIX) plus exactly
-     * the variables listed here.
+     * the variables listed here. A value may take a variable of the gateway's
+     * own environment by reference ("${CHAINGPT_API_KEY}"), resolved when the
+     * gateway starts; "$${" writes a literal "${".
      */
-    env: z.record(z.string(), z.string()).optional(),
+    env: z.record(z.string(), envTemplateSchema).optional(),
     /** Working directory of the upstream process. Defaults to the gateway's. */
     cwd: z.string().optional(),
   }),
-  z.object({
-    type: z.literal("http"),
-    url: z.string().url(),
-  }),
+  z
+    .object({
+      type: z.literal("http"),
+      url: z.string().url(),
+      /**
+       * Headers sent with every request to the upstream, such as
+       * `"Authorization": "Bearer ${ALLIUM_API_KEY}"`. Values may hold
+       * `${NAME}` references to the gateway's environment, resolved when it
+       * starts and never logged. Sent only over https, or plain http to this
+       * machine; the headers the MCP transport sets itself cannot be replaced.
+       */
+      headers: z.record(z.string(), envTemplateSchema).optional(),
+    })
+    .superRefine((upstream, ctx) => {
+      if (!upstream.headers) return;
+      const seen = new Set<string>();
+      for (const name of Object.keys(upstream.headers)) {
+        const lower = name.toLowerCase();
+        const problem = !HEADER_NAME.test(name)
+          ? `"${name.slice(0, 80)}" is not an HTTP header name: use letters, digits and "-"`
+          : RESERVED_UPSTREAM_HEADERS.has(lower)
+            ? `header "${name}" is set by the MCP transport or by HTTP itself: remove it from upstream.headers`
+            : seen.has(lower)
+              ? `header "${name}" is listed twice (header names ignore case): keep one`
+              : undefined;
+        seen.add(lower);
+        if (problem) ctx.addIssue({ code: "custom", path: ["headers", name], message: problem });
+      }
+      let url: URL;
+      try {
+        url = new URL(upstream.url);
+      } catch {
+        return; // the url field reports it
+      }
+      if (Object.keys(upstream.headers).length > 0 && url.protocol !== "https:" && !isLoopbackHostname(url.hostname)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["headers"],
+          message:
+            `upstream.headers would cross the network unencrypted to ${url.hostname}: use an https:// upstream.url, ` +
+            "or plain http only to this machine (localhost, 127.0.0.1, [::1])",
+        });
+      }
+    }),
 ]);
 
 /** Price of a single tool. `price` is a USD money string ("$0.001") converted with each asset's `tokensPerUsd`. */
@@ -180,8 +273,12 @@ const configAssetSchema = assetSchema.extend({ tokensPerUsd: z.number().positive
  */
 export const facilitatorSchema = z.object({
   url: z.string().url(),
-  /** Credential sent in the Authorization header of every request. */
-  apiKey: z.string().optional(),
+  /**
+   * Credential sent in the Authorization header of every request. Write it as
+   * a reference to the gateway's environment ("${CSPR_CLOUD_TOKEN}"), resolved
+   * when the gateway starts, so the config file holds no secret.
+   */
+  apiKey: envTemplateSchema.optional(),
   /** "raw": `Authorization: <apiKey>`; "bearer": `Authorization: Bearer <apiKey>`. */
   authScheme: z.enum(["raw", "bearer"]).default("raw"),
   /**
@@ -649,6 +746,76 @@ export function facilitatorFor(cfg: Pick<CascetConfig, "facilitators">, asset: P
 export function facilitatorAuthorization(facilitator: Pick<FacilitatorConfig, "apiKey" | "authScheme">): string | undefined {
   if (!facilitator.apiKey) return undefined;
   return facilitator.authScheme === "bearer" ? `Bearer ${facilitator.apiKey}` : facilitator.apiKey;
+}
+
+/** Characters no HTTP header value can carry: controls other than tab, and anything above Latin-1. */
+const UNSENDABLE_IN_HEADER = /[\u0000-\u0008\u000a-\u001f\u007fĀ-￿]/;
+
+/** Where a resolved value came from, for error messages: its variables, or "the config". */
+function sourceOf(template: string): string {
+  const names = envReferences(template);
+  return names.length > 0 ? `the value of ${names.join(", ")}` : "its value in the config";
+}
+
+/** A header value (a facilitator apiKey, an upstream header) with its references resolved. */
+function resolveHeaderValue(template: string, field: string, env: EnvSource): string {
+  const value = resolveEnvTemplate(template, field, env);
+  if (UNSENDABLE_IN_HEADER.test(value)) {
+    throw new EnvReferenceError(
+      `${field} cannot be sent as an HTTP header: ${sourceOf(template)} holds a line break, another control character ` +
+        "or a character outside Latin-1; remove it",
+    );
+  }
+  return value;
+}
+
+/** An `upstream.env` value with its references resolved. */
+function resolveEnvValue(template: string, field: string, env: EnvSource): string {
+  const value = resolveEnvTemplate(template, field, env);
+  if (value.includes("\u0000")) {
+    throw new EnvReferenceError(`${field} cannot be passed to the upstream process: ${sourceOf(template)} holds a NUL character; remove it`);
+  }
+  return value;
+}
+
+/** Each value of `record` resolved by `resolve(value, field)`; a fresh object with own properties only. */
+function resolveRecord(record: Record<string, string>, field: string, resolve: (value: string, field: string) => string) {
+  return Object.fromEntries(Object.entries(record).map(([name, value]) => [name, resolve(value, `${field}.${name}`)]));
+}
+
+/** `upstream` with its `${NAME}` references resolved from `env` (see {@link resolveConfigEnv}). */
+export function resolveUpstreamEnv(upstream: Upstream, env: EnvSource): Upstream {
+  if (upstream.type === "stdio") {
+    if (!upstream.env) return upstream;
+    return { ...upstream, env: resolveRecord(upstream.env, "upstream.env", (value, field) => resolveEnvValue(value, field, env)) };
+  }
+  if (!upstream.headers) return upstream;
+  return { ...upstream, headers: resolveRecord(upstream.headers, "upstream.headers", (value, field) => resolveHeaderValue(value, field, env)) };
+}
+
+/**
+ * The config with every `${NAME}` reference resolved from `env`: each
+ * facilitator's `apiKey`, the `upstream.env` values and the `upstream.headers`
+ * values. The gateway does this when it starts. Throws
+ * {@link EnvReferenceError} when a variable is unset or empty, or when a value
+ * sent as an HTTP header holds a character a header cannot carry; its message
+ * names the field and the variable, never a value. The input is not changed.
+ * The resolved values are secrets: never log them.
+ */
+export function resolveConfigEnv<T extends Pick<CascetConfig, "upstream" | "facilitator" | "facilitators">>(cfg: T, env: EnvSource): T {
+  const resolveFacilitator = (entry: FacilitatorConfig, name: string): FacilitatorConfig => {
+    if (entry.apiKey === undefined) return entry;
+    const field = name === DEFAULT_FACILITATOR_NAME ? "facilitator.apiKey" : `facilitators.${name}.apiKey`;
+    return { ...entry, apiKey: resolveHeaderValue(entry.apiKey, field, env) };
+  };
+  const facilitators: Record<string, FacilitatorConfig> = Object.fromEntries(
+    Object.entries(cfg.facilitators).map(([name, entry]) => [name, resolveFacilitator(entry, name)]),
+  );
+  // The top-level facilitator is facilitators.default: keep them one object.
+  const facilitator = Object.hasOwn(facilitators, DEFAULT_FACILITATOR_NAME)
+    ? facilitators[DEFAULT_FACILITATOR_NAME]!
+    : resolveFacilitator(cfg.facilitator, DEFAULT_FACILITATOR_NAME);
+  return { ...cfg, upstream: resolveUpstreamEnv(cfg.upstream, env), facilitator, facilitators };
 }
 
 /** Effective request timeouts of `facilitator`: its own `timeoutMs`, else the gateway's `timeouts`. */

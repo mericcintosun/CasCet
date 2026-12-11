@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { CascetEvent, PaymentReceipt } from "@cascet/core";
+import { isLoopbackHostname, type CascetEvent, type PaymentReceipt } from "@cascet/core";
 import { log, logSafe } from "./log.js";
 
 /**
@@ -115,12 +115,8 @@ export class ReceiptStore {
   }
 }
 
-const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
-
-/** Whether a URL hostname names this machine. */
-export function isLoopbackHostname(hostname: string): boolean {
-  return LOOPBACK_HOSTNAMES.has(hostname.toLowerCase()) || /^127(?:\.\d{1,3}){3}$/.test(hostname);
-}
+/** Whether a URL hostname names this machine (now in @cascet/core, which the config schema shares). */
+export { isLoopbackHostname };
 
 /** Headers of an ingest push: the bearer token only over https or to this machine. */
 export function ingestHeaders(url: URL, token: string | undefined): Record<string, string> {
