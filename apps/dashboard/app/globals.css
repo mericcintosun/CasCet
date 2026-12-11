@@ -2,6 +2,38 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The stand-in for Geist Sans while it loads (app/fonts.ts): Arial, scaled per weight so a line is as wide as it
+   will be in Geist (measured on this site's own text: regular 101.9%, medium 103.9%, semibold and bolder against
+   Arial Bold 99.6%). The ascent and descent keep Geist's baseline. Text then breaks the same way before and after
+   the font arrives, so nothing jumps. */
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial"), local("ArialMT"), local("Helvetica Neue"), local("Helvetica"), local("Liberation Sans");
+  font-weight: 100 450;
+  size-adjust: 101.9%;
+  ascent-override: 98.6%;
+  descent-override: 28.95%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial"), local("ArialMT"), local("Helvetica Neue"), local("Helvetica"), local("Liberation Sans");
+  font-weight: 451 550;
+  size-adjust: 103.9%;
+  ascent-override: 96.7%;
+  descent-override: 28.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Helvetica Neue Bold"), local("Helvetica Bold"), local("Liberation Sans Bold");
+  font-weight: 551 900;
+  size-adjust: 99.6%;
+  ascent-override: 100.9%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+}
+
 @layer base {
   /* ── CasCet design tokens ──────────────────────────────────────────────
      Dark-first "machine money" system. Accent = electric acid-lime; a teal
@@ -13,6 +45,8 @@
      darker in light mode (>= 4.5:1 on background, card and secondary surfaces,
      WCAG AA), identical to the fill in dark mode. ─────────────────────────── */
   :root {
+    /* The site header's height (components/site/site-header.tsx: h-16 plus its 1px bottom border); the home hero pins under it. */
+    --site-header-h: 65px;
     --background: 48 30% 98%;
     --foreground: 228 24% 10%;
     --card: 0 0% 100%;
@@ -40,10 +74,22 @@
     --warning-text: 28 88% 34%; /* 5.4:1 */
     --warning-foreground: 0 0% 100%;
     --border: 228 16% 90%;
-    --input: 228 16% 88%;
+    /* field edges (Input, Textarea) and the current-choice ring: >= 3:1 against the card (WCAG 1.4.11) */
+    --input: 228 10% 58%;
     /* focus ring: a UI indicator needs >= 3:1 against the page; the lime fill was 1.65:1 */
     --ring: 76 80% 24%;
     --radius: 0.65rem;
+
+    /* v5: the always-dark stage (video, terminals, media frames, diagram canvases, closing band), identical in
+       both themes. Put `dark` on the stage element too, so every token inside resolves to its dark value. */
+    --stage: 228 16% 4%;
+    --stage-foreground: 60 9% 96%;
+    --stage-muted: 228 9% 66%; /* 8.1:1 on the stage */
+    --stage-border: 228 10% 17%;
+
+    /* v5 motion twins of lib/motion/tokens.ts, for CSS transitions */
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
   }
 
   .dark {
@@ -74,7 +120,7 @@
     --warning-text: 38 92% 58%;
     --warning-foreground: 228 45% 7%;
     --border: 228 9% 17%;
-    --input: 228 9% 20%;
+    --input: 228 8% 42%;
     --ring: 74 95% 60%;
   }
 }
@@ -85,6 +131,11 @@
   }
   html {
     scroll-behavior: smooth;
+  }
+  /* One focus ring for everything that has none of its own (links, accordion triggers, plain buttons). */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
   }
   body {
     @apply bg-background text-foreground antialiased;
@@ -159,6 +210,54 @@
     transform: translateY(-3px);
     border-color: hsl(var(--primary) / 0.4);
     box-shadow: 0 12px 40px -18px hsl(var(--primary) / 0.35);
+  }
+
+  /* ── v5 layout (design-v5.md §3) ───────────────────────────────────── */
+  /* The one container width of the site (header and footer use the same). */
+  .site-container {
+    @apply mx-auto w-full max-w-6xl px-6;
+  }
+  /* The editorial grid: 4 columns, 6 from md, 12 from lg. Place children with col-span-*. */
+  .site-grid {
+    @apply grid grid-cols-4 gap-x-4 md:grid-cols-6 md:gap-x-6 lg:grid-cols-12;
+  }
+  /* Vertical rhythm of a section. */
+  .section-y {
+    @apply py-20 sm:py-24 lg:py-28;
+  }
+  /* The always-dark stage surface. Use with `dark`: <div className="dark stage …">. */
+  .stage {
+    background-color: hsl(var(--stage));
+    color: hsl(var(--stage-foreground));
+  }
+  /* A quiet dotted grid for diagram canvases and instrument panels. */
+  .hairline-grid {
+    background-image: radial-gradient(hsl(var(--border)) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+}
+
+@layer utilities {
+  /* Edge masks that blend media into the page (MediaFrame `mask`). fade-l keeps the right side and fades toward the left. */
+  .edge-fade-b {
+    -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+    mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  }
+  .edge-fade-l {
+    -webkit-mask-image: linear-gradient(to left, #000 50%, transparent);
+    mask-image: linear-gradient(to left, #000 50%, transparent);
+  }
+  .edge-fade-r {
+    -webkit-mask-image: linear-gradient(to right, #000 50%, transparent);
+    mask-image: linear-gradient(to right, #000 50%, transparent);
+  }
+  .edge-fade-x {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+  }
+  .edge-fade-radial {
+    -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent);
+    mask-image: radial-gradient(closest-side, #000 55%, transparent);
   }
 }
 

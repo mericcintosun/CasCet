@@ -6,9 +6,9 @@ import { fileURLToPath } from "node:url";
 import { CLI_SPEC, cliCommand } from "./connect-config";
 
 /**
- * Finding M13: npm's `latest` @cascet/cli is 0.1.0, which ignores the network
- * pin, the allowlists and the caps. Every command this site shows must run the
- * pinned release through `cliCommand`, so none may be hard-coded.
+ * Finding M13: @cascet/cli 0.1.0, still on npm though deprecated, ignores the
+ * network pin, the allowlists and the caps. Every command this site shows must
+ * run the pinned release through `cliCommand`, so none may be hard-coded.
  */
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const DIRS = ["app", "components", "lib"];
