@@ -87,9 +87,8 @@ Not on npm yet: the latest release is 0.1.1.
 ### Mainnet status
 
 As of 2026-12-11 no official Wrapped CSPR payment has settled on mainnet
-through CasCet; the first run is planned for 2026-12-22. Start with your
-smallest price, and with small buyer caps: they are raw units, and at 673
-WCSPR per USD a $0.01 call is 6730000000.
+through CasCet. Start with your smallest price, and with small buyer caps:
+they are raw units, and at 673 WCSPR per USD a $0.01 call is 6730000000.
 
 ### Before this release is published
 

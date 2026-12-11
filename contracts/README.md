@@ -13,13 +13,14 @@ mock VM.
 | `RevenueSplit` | OpenZeppelin-style PaymentSplitter for CEP-18 — fixed weights, pull-based `release`, enforced on-chain. |
 | `CascadeController` | Budget-bounded cascades: one deposit caps a whole call tree (over-budget hops rejected on-chain) with recursive revenue attribution up the tree. |
 | `PaymentChannel` | Prepaid channels for high-frequency traffic — off-chain signed vouchers redeemed on-chain via Casper `verify_signature`. Signers: the voucher bytes are specified on `voucher_message` and the signature encoding on `redeem` in [`src/payment_channel.rs`](src/payment_channel.rs), whose tests hold golden Ed25519 and Secp256k1 vectors. |
-| `DemoToken` | A deployable CEP-18 (WCSPR-style) payment token for the demos, built on odra-modules' CEP-18 (2.9.0 or later, see `Cargo.toml`). |
+| `DemoToken` | A deployable CEP-18 token for the demos, built on odra-modules' CEP-18 (2.9.0 or later, see `Cargo.toml`). Its deployments are named "Wrapped CSPR (CasCet demo)" with the symbol `WCSPR` on-chain, but it is not Wrapped CSPR and has no value. |
 
 `Cep18X402` under [`external/`](external/) is **not** ours: it's the reference
 `transfer_with_authorization` (EIP-3009) token from
 [make-software/casper-x402](https://github.com/make-software/casper-x402), which
-CasCet deploys as its x402 payment token (see [`../NOTICE`](../NOTICE)).
-Deployed package hashes: [`../docs/buidl-page.md`](../docs/buidl-page.md) and
+CasCet deploys as CX402, its test token (see [`../NOTICE`](../NOTICE)). CX402 is
+not Wrapped CSPR either.
+Deployed package hashes: [`../docs/onchain.md`](../docs/onchain.md) and
 [`resources/`](resources/).
 
 ## Usage
@@ -31,7 +32,7 @@ Install [cargo-odra](https://github.com/odradev/cargo-odra) first
 cargo odra test            # run the 54 unit tests (mock VM) — or plain `cargo test`
 cargo odra test -b casper  # build the wasm, run the tests on the Casper execution engine
 cargo fmt --check          # formatting gate
-cargo clippy --all-targets # lint gate (clean)
+cargo clippy --all-targets --locked -- -D warnings # lint gate, as in CI
 cargo odra build           # build optimized wasm into ./wasm
 # deploy: fill .env from .env.sample, then
 cargo run --bin cascet_contracts_cli -- deploy
@@ -43,9 +44,14 @@ The CLI deploys to whatever network `.env` names. Check
 
 ## Deployments and upgrades
 
-All five contracts run on Casper Testnet and Mainnet. Installed packages keep
-the code they were installed with. Every mainnet package is locked (not
-upgradable). On testnet, every package listed in `resources/` is locked except
+All five contracts were installed on Casper testnet and mainnet in July 2026.
+`RevenueSplit`, `CascadeController` and `PaymentChannel` are frozen demo
+deployments from July 2026: not audited, not in the payment path, no plan to
+hold value. None of the contracts has had an external audit, and none is
+scheduled.
+
+Installed packages keep the code they were installed with. The mainnet packages
+of these five contracts are locked (not upgradable). On testnet, every package listed in `resources/` is locked except
 the demo upgradable ReceiptRegistry (`hash-764ed719…`), which was upgraded in
 place from v1.1.0 to v1.2.0. Changes listed in [`CHANGELOG.md`](CHANGELOG.md)
 under Unreleased reach a locked package only through a fresh install.

@@ -3,21 +3,28 @@
 Step-by-step instructions to verify CasCet works. No marketing. Each step lists
 the command, what it needs, and what you should observe.
 
-CasCet is live on Casper mainnet with real funds and has not been externally
-audited (internal multi-agent review on 2026-10-20; no external audit scheduled;
-see [`SECURITY.md`](../SECURITY.md)). Everything below runs on testnet or
-without a chain, except where it says mainnet.
+Live on Casper testnet, with a public test gateway listed in the official MCP
+Registry. Mainnet is not open yet and will start with invited design partners,
+paid in official Wrapped CSPR. CasCet's own mainnet contracts are July 2026
+demos: not in the payment path, not audited. CasCet has not been externally
+audited, and none is planned (internal review on 2026-10-20; see
+[`SECURITY.md`](../SECURITY.md)). Everything below runs on testnet or without a
+chain, except where it says mainnet.
 
 ## Option A — Try it without installing (2 minutes)
 
 1. Open the live app: <https://cascet.vercel.app>
-2. Open the interactive playground: <https://cascet.vercel.app/playground>
-   - Move the budget and price sliders. The cascade tree redraws and shows which
-     calls are affordable. Lower the deposit below the tree cost and the tree
-     enters a "budget exceeded" state (the rule the `CascadeController` contract
-     enforces).
-3. Watch the demo video (linked on the BUIDL page and in the README) for a full
-   run: the agent prices tools, buys, pays, and settles on Casper.
+2. List the public test gateway's paid tools:
+
+   ```bash
+   curl -s https://cascet.mericcintosun.com/.well-known/x402.json
+   ```
+
+   Expected: three paid tools on `casper:casper-test`, each priced in testnet
+   Wrapped CSPR (`3d80df21…`) and in CX402, CasCet's test token (`cb65a928…`),
+   all paid to the same `payTo`.
+3. Set up a buyer for that gateway, with spending limits:
+   <https://cascet.vercel.app/connect?preset=public-test>
 
 ## Option B — Build and test locally (no keys, no chain; 10 minutes)
 
@@ -65,8 +72,8 @@ PYTHONPATH=clients/python python3 -m unittest discover -s clients/python/tests
 ```bash
 cd contracts
 cargo fmt --check
-cargo clippy --all-targets
-cargo test        # or: cargo odra test
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked  # or: cargo odra test
 ```
 
 Expected: formatting and clippy are clean, and the Odra unit tests pass in the
@@ -78,25 +85,26 @@ mock VM against a real CEP-18.
 pnpm --filter @cascet/dashboard dev      # http://localhost:3939
 ```
 
-Expected: the landing page, `/playground` and `/build` work. The on-chain views
-need a CSPR.cloud access token in `CSPR_CLOUD_TOKEN`; without it they stay empty.
+Expected: the landing page and `/connect` load. The on-chain views need a
+CSPR.cloud access token in `CSPR_CLOUD_TOKEN`; without it they stay empty.
 
 ## Option C — A real paid call on testnet, with your own keys
 
 Follow [`examples/wrap-third-party`](../examples/wrap-third-party/README.md). It
-runs the CLI of your checkout (`node packages/cli/dist/cli.js`, after
-`pnpm build`), never the unsupported npm 0.1.0. In short:
+runs `@cascet/cli` 0.1.1 from npm (`npx -y @cascet/cli@0.1.1`) and the
+self-hosted facilitator from a clone of this repository. In short:
 
 1. Make three testnet keys (seller, facilitator fee payer, buyer), fund the fee
-   payer from the faucet, and ask for test tokens for the buyer in a GitHub
-   issue.
-2. `node packages/cli/dist/cli.js account-hash <seller public key>` gives the
+   payer from the faucet, and ask for test tokens for the buyer with the
+   [Request test tokens](https://github.com/mericcintosun/CasCet/issues/new?template=testnet_tokens.yml)
+   form.
+2. `npx -y @cascet/cli@0.1.1 account-hash <seller public key>` gives the
    `payTo`.
 3. Start the self-hosted facilitator
    (`CASCET_FACILITATOR_KEY=… CASCET_SELLER_ACCOUNT_HASH=… pnpm --filter @cascet/e2e facilitator`),
    then the gateway
-   (`node packages/cli/dist/cli.js wrap examples/wrap-third-party/cascet.config.json`).
-4. Connect an MCP host with `node packages/cli/dist/cli.js connect` and the
+   (`npx -y @cascet/cli@0.1.1 wrap examples/wrap-third-party/cascet.config.json`).
+4. Connect an MCP host with `npx -y @cascet/cli@0.1.1 connect` and the
    allowlist, network, budget and timeout variables shown in the example.
 
 Expected:
@@ -113,17 +121,16 @@ Expected:
 ## Option D — Maintainer demos (need the CasCet operator keys)
 
 These demos sign with the operator keys in `contracts/keys/` by default, which
-are not in the repository, so they run on a maintainer's machine. Two exceptions:
+are not in the repository, so they run on the maintainer's machine. Two exceptions:
 `demo-real-mainnet` reads its fee-payer and recorder keys from the environment
 instead, and `wrap-wcspr` and `fund-token` sign with your own testnet key when you
-pass `--key`. They produced the transactions linked in the README and in
-[`buidl-page.md`](buidl-page.md).
+pass `--key`. They produced the transactions listed in [`onchain.md`](onchain.md).
 
 ### Full cascade, real settlement on testnet
 
 ```bash
 pnpm --filter @cascet/e2e gen-keys
-# fund the analyst wallet once with 300 CasCet X402 Token (a dry run without --send)
+# fund the analyst wallet once with 300 CX402, CasCet's test token (a dry run without --send)
 pnpm --filter @cascet/e2e fund-token cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3 <analyst-account-hash> 300 --send
 pnpm --filter @cascet/e2e demo
 ```
@@ -172,7 +179,7 @@ put `CSPR_CLOUD_TOKEN` there for you when it is set in their environment.
 
 ```bash
 pnpm --filter @cascet/e2e demo-real            # testnet
-pnpm --filter @cascet/e2e demo-real-mainnet    # MAINNET, real funds
+pnpm --filter @cascet/e2e demo-real-mainnet    # MAINNET: signs and sends real transactions
 ```
 
 `demo-real-mainnet` pays from `tools/e2e/keys/agent.pem`, the path `gen-keys`
@@ -182,7 +189,8 @@ only. Read [`mainnet-readiness.md`](mainnet-readiness.md) for the facilitator's
 keys, limits and state file (`CASCET_FACILITATOR_STATE_FILE`, required on
 mainnet) before the mainnet run.
 
-Expected: the agent pays from its on-chain balance of the x402 token; the
+Expected: the agent pays from its on-chain balance of CX402, CasCet's test
+token (on mainnet too: `demo-real-mainnet` pays in CX402, not Wrapped CSPR); the
 self-hosted facilitator verifies and settles; the receipt is anchored on-chain.
 The script prints the transaction link (e.g. testnet `0218ff4c…`, mainnet
 `2c66141c…`). Both demos then wait for the anchor (up to 150 s) and print its hash,
@@ -199,7 +207,7 @@ to the token's `transfer_with_authorization` entry point differs:
 
 | Style | Settle argument | Testnet token | Settled by |
 | --- | --- | --- | --- |
-| `legacy-amount` | `amount` | CasCet X402 Token, `hash-cb65a928…` | the self-hosted facilitator |
+| `legacy-amount` | `amount` | CX402, CasCet's test token (on-chain name "CasCet X402 Token"), `hash-cb65a928…` | the self-hosted facilitator |
 | `cep3009-value` | `value` | official Wrapped CSPR (WCSPR), `hash-3d80df21…`, 9 decimals, version `1` | the self-hosted facilitator, or the hosted CSPR.cloud facilitator |
 
 A facilitator that sends the wrong argument makes the settle revert with
@@ -251,10 +259,9 @@ with `contracts/keys/deployer_secret_key.pem` unless you pass
    reverts the transfer and burns its gas limit); for a token without an Odra
    `balances` dictionary, `--skip-balance-check` sends without that check.
 
-3. Pay in WCSPR:
+3. Pay in WCSPR, settled by CasCet's own facilitator:
 
    ```bash
-   CASCET_FACILITATOR=hosted CSPR_CLOUD_TOKEN=<CSPR.cloud access key> \
    pnpm --filter @cascet/e2e demo-real-wcspr
    ```
 
@@ -267,19 +274,25 @@ with `contracts/keys/deployer_secret_key.pem` unless you pass
    | | `self` (default) | `hosted` |
    | --- | --- | --- |
    | `legacy` (default) | the original demo | refused: the hosted facilitator sends `value` |
-   | `wcspr` | settles through the self-hosted facilitator, which sends `value` | needs `CSPR_CLOUD_TOKEN` |
+   | `wcspr` | settles through the self-hosted facilitator, which sends `value` | needs `CSPR_CLOUD_TOKEN`; no hosted settle recorded yet (see below) |
 
    The gateway sends `CSPR_CLOUD_TOKEN` to the hosted facilitator raw in the
    `Authorization` header (`facilitator.authScheme: "raw"`, never `Bearer`).
 
-   **Known blocker:** the hosted facilitator's TESTNET fee payer
-   (`account-hash-81d557c9…`) held 2.145 CSPR on 2026-11-01, less than the 2.5
-   CSPR a settle needs (Casper's minimum initiator balance, and the hosted
-   facilitator's gas limit per settle), so every hosted testnet settle fails
-   until MAKE refills it. `demo-real` reads the fee payer from the hosted
-   facilitator's `/supported` and its balance (read-only) before anyone signs,
-   and stops when the balance is short or when either cannot be read. The
-   mainnet fee payer is funded.
+   **Hosted fee payer (checked 2026-12-11):** the hosted facilitator's
+   `/supported` answer names two fee payers under `signers`. Read-only
+   `query_balance` calls that day found 675.86 CSPR on testnet for
+   `account-hash-81d557c9…` and 9,976.86 CSPR on mainnet for
+   `account-hash-d8af1dc2…` (each account exists on one network only), well
+   above the 2.5 CSPR a settle needs (Casper's minimum initiator balance, and
+   the hosted facilitator's gas limit per settle). `demo-real` reads the fee
+   payers from `signers` (the network's own list, then `casper:*`, where x402
+   v2 lists the signers of every network together), tells them apart on-chain,
+   and falls back to `kinds[].extra.feePayer`, which `/supported` no longer
+   has. No hosted settle on testnet has been recorded yet. Two read-only
+   checks watch this path: `pnpm --filter @cascet/e2e facilitator-watch`
+   (also run every Monday by the Facilitator watch workflow) and
+   `pnpm --filter @cascet/e2e probe-mainnet-wcspr`.
 
 4. Measure the settle gas. `demo-real` prints the measured gas of every run.
    The `cep3009-value` limit (`DEFAULT_SETTLE_PAYMENT_MOTES_BY_STYLE`) is
@@ -307,7 +320,7 @@ with `contracts/keys/deployer_secret_key.pem` unless you pass
 ### Python client
 
 ```bash
-pnpm --filter @cascet/e2e facilitator     # in one terminal (variables: see the README)
+pnpm --filter @cascet/e2e facilitator     # in one terminal (variables: docs/sellers.md)
 clients/python/venv/bin/python clients/python/example_settle.py
 ```
 
@@ -318,24 +331,25 @@ mainnet switch.
 ## Verify the on-chain artifacts directly
 
 Every contract and sample transaction is listed in
-[`buidl-page.md`](buidl-page.md) and [`onchain.md`](onchain.md), on mainnet
+[`onchain.md`](onchain.md), on mainnet
 (`cspr.live`) and testnet (`testnet.cspr.live`). Open any of them to confirm the
 deploys and settlements are real.
 
 ## Monetize your own MCP server (the product surface)
 
 ```bash
-npx "@cascet/cli@^0.1.1" init                                 # writes cascet.config.json
-npx "@cascet/cli@^0.1.1" account-hash <your-public-key-hex>   # your payTo ("00" + account hash)
+npx -y @cascet/cli@0.1.1 init                                 # writes cascet.config.json
+npx -y @cascet/cli@0.1.1 account-hash <your-public-key-hex>   # your payTo ("00" + account hash)
 # edit cascet.config.json: upstream, payTo, asset, facilitator.url, prices,
 # pricing.freeTools and settleBeforeExecute where needed
-# (with the hosted facilitator, also settlement.nodeUrl: see the README)
-npx "@cascet/cli@^0.1.1" wrap                                 # your MCP server is now paid
+# (with the hosted facilitator, also settlement.nodeUrl: see the gateway README)
+npx -y @cascet/cli@0.1.1 wrap                                 # your MCP server is now paid
 ```
 
-The quoted range never resolves to the unsupported, deprecated 0.1.0. In a
-clone, `node packages/cli/dist/cli.js` runs the same commands from your
-checkout.
+Always pin the exact version. 0.1.0 is deprecated and unsupported (see
+[`SECURITY.md`](../SECURITY.md#supported-versions)), and a pinned version
+changes only when you change it. In a clone, `node packages/cli/dist/cli.js`
+runs the same commands from your checkout.
 
 Point an agent at it (all of these limits are required by `connect`):
 
@@ -346,10 +360,12 @@ CASCET_ALLOWED_PAYTO=00<seller account hash> \
 CASCET_ALLOWED_ASSETS=hash-cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3 \
 CASCET_MAX_PER_CALL=1000000000 \
 CASCET_MAX_SESSION=5000000000 \
-npx "@cascet/cli@^0.1.1" connect http://127.0.0.1:4402/mcp
+npx -y @cascet/cli@0.1.1 connect http://127.0.0.1:4402/mcp
 ```
 
-The README sections
-[Monetize your own MCP server](../README.md#monetize-your-own-mcp-server) and
-[Point an agent at it](../README.md#point-an-agent-at-it) explain every field and
-variable, and which facilitator can settle which token.
+The [seller guide](sellers.md) and the [buyer guide](buyers.md) walk through
+both sides step by step.
+[`packages/gateway/README.md`](../packages/gateway/README.md) explains every
+gateway config field and which facilitator can settle which token, and
+[`packages/cli/README.md`](../packages/cli/README.md) explains every `connect`
+variable.

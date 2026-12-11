@@ -1,3 +1,5 @@
+> Historical (July 2026). Kept for the record; it does not describe CasCet today.
+
 # CasCet — launch & social kit
 
 Everything Meriç needs to put CasCet's socials "in place" (a scored Buildathon
@@ -25,7 +27,7 @@ README badges.
 
 ## Brand basics (already in `apps/dashboard/public/`)
 
-- **Logo / avatar:** `logo.png` (1024×1024) — use as the profile picture on all platforms.
+- **Logo / avatar:** `apps/dashboard/public/logo.png` (1024×1024) — use as the profile picture on all platforms.
 - **Banner / OG:** `og.png` (1200×630) — use as the X header and link-preview image.
 - **Accent:** acid-lime `#C6F94E` · **Secondary:** teal `#2DE0C0` · **BG:** near-black `#0B0D12`.
 - **Voice:** technical, precise, a little irreverent. Lowercase-friendly. Mono for code/numbers.
@@ -92,7 +94,7 @@ anywhere; questions and support go to GitHub issues. The layout below is kept fo
 reference, for when the server reopens with a non-expiring invite.
 
 The whole server (roles, channels, welcome, onboarding, pinned content, a Demo Day
-event) is built by a one-command script — [`tools/discord`](../tools/discord).
+event) is built by a one-command script — [`tools/discord`](../../../tools/discord).
 Create a bot, run `pnpm --filter @cascet/discord-setup setup`. Structure:
 
 - **INFORMATION** (read-only): `#welcome` · `#announcements` · `#roadmap`

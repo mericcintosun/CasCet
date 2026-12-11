@@ -1,0 +1,49 @@
+name: Integration request
+description: Ask CasCet to work with a server, API, MCP host, token or payment service
+title: "Integration: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is public. To talk privately about the design-partner program
+        for mainnet, use **Become a design partner** on the New issue page
+        instead.
+
+        Never post a private key, an access token or a seed phrase.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What should CasCet work with?
+      options:
+        - An MCP server or API I want to sell per call
+        - An MCP host or agent framework that should pay through CasCet
+        - A token or a network
+        - A facilitator or another payment service
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: The project, its documentation or its repository.
+    validations:
+      required: false
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need?
+      description: What should work, and what stops it today. For a server or API, say how it is reached (stdio, Streamable HTTP or REST) and how it checks callers (none, an API key in a header, OAuth).
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network
+      options:
+        - Casper testnet
+        - Casper mainnet (planned)
+        - Not sure yet
+    validations:
+      required: false

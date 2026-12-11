@@ -1,3 +1,5 @@
+> Historical (July 2026). Kept for the record; it does not describe CasCet today.
+
 # BUIDL page — paste-ready block
 
 Copy the sections below onto the DoraHacks BUIDL page. CasCet is live on both
@@ -95,5 +97,5 @@ CasCet has not been externally audited. An internal multi-agent review took plac
 - Code: <https://github.com/mericcintosun/CasCet>
 - npm: <https://www.npmjs.com/package/@cascet/cli> (`npx @cascet/cli`)
 - Socials: X [`@cascet_xyz`](https://x.com/cascet_xyz) · questions and support: [GitHub issues](https://github.com/mericcintosun/CasCet/issues)
-- Testing playbook: [`docs/testing-playbook.md`](testing-playbook.md)
-- x402-MCP spec: [`docs/x402-mcp-spec.md`](x402-mcp-spec.md)
+- Testing playbook: [`docs/testing-playbook.md`](../../testing-playbook.md)
+- x402-MCP spec: [`docs/x402-mcp-spec.md`](../../x402-mcp-spec.md)

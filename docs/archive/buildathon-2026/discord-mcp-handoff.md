@@ -1,3 +1,7 @@
+> Historical (July 2026). Kept for the record; it does not describe CasCet today.
+> The `tools/discord` script it mentions was deleted on 2026-12-11: CasCet has no
+> Discord community.
+
 # Discord — server setup (automated) + MCP handoff reference
 
 **Purpose:** configure the CasCet Discord server (channels, roles, welcome,
@@ -5,7 +9,7 @@ onboarding, announcements) so it looks professional and populated — socials ar
 scored Buildathon criterion, so a real server matters, not just an invite link.
 
 > **Status — automated.** The full configuration now ships as a one-command,
-> idempotent script in [`tools/discord`](../tools/discord). Create a bot, drop the
+> idempotent script in `tools/discord` (deleted since). Create a bot, drop the
 > token + server ID in `tools/discord/.env`, and run
 > `pnpm --filter @cascet/discord-setup setup`. It builds everything below and can
 > be re-run safely. The Discord-MCP path (bottom of this doc) is kept as an
@@ -29,7 +33,7 @@ scored Buildathon criterion, so a real server matters, not just an invite link.
 
 ## The finalized design (what the script builds)
 
-Run `tools/discord` (see its [README](../tools/discord/README.md)) — it applies
+Run `tools/discord` (deleted since) — it applies
 all of this idempotently. Kept here as the canonical spec so anyone can rebuild it
 by hand if needed.
 
