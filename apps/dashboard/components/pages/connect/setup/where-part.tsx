@@ -12,15 +12,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { CONNECT_NETWORKS, CONTRACT_SELLER_ERROR, knownToken } from "@/lib/connect-config";
+import { CONTRACT_SELLER_ERROR, knownToken } from "@/lib/connect-config";
 import { joinList, knownTokenLabel, prefillFieldNames, tokenLabel, type ConnectText } from "@/lib/connect-text";
 import type { TokenSuggestion } from "@/lib/connect-tokens";
 import { getGateway } from "@/lib/gateways";
 import { format } from "@/lib/i18n/format";
 import { localizedHref } from "@/lib/i18n/paths";
 import { DURATION, EASE } from "@/lib/motion/tokens";
-import { shortHex } from "@/lib/utils";
-import { Field, RADIO_CARD, RadioCardText } from "./field";
+import { cn, shortHex } from "@/lib/utils";
+import { Field, FIELD_EDGE, RADIO_CARD, RadioCardText } from "./field";
 import { ASSET_PLACEHOLDER, GATEWAY_URL_PLACEHOLDER, SELLER_PLACEHOLDER } from "./program-text";
 import { SellerList, sellerErrorText } from "./seller-list";
 import type { ConnectFormState } from "./use-connect-form";
@@ -125,7 +125,7 @@ function OtherGateway({ f, t, suggestions }: WherePartProps) {
             inputMode="url"
             spellCheck={false}
             autoComplete="off"
-            className="h-10 font-mono text-xs"
+            className={cn("h-10 font-mono text-xs", FIELD_EDGE)}
             {...a}
           />
         )}
@@ -148,7 +148,7 @@ function OtherGateway({ f, t, suggestions }: WherePartProps) {
               spellCheck={false}
               autoComplete="off"
               rows={2}
-              className="min-h-[64px] font-mono text-xs"
+              className={cn("min-h-[64px] font-mono text-xs", FIELD_EDGE)}
               {...a}
             />
           )}
@@ -167,7 +167,7 @@ function OtherGateway({ f, t, suggestions }: WherePartProps) {
               spellCheck={false}
               autoComplete="off"
               rows={2}
-              className="min-h-[64px] font-mono text-xs"
+              className={cn("min-h-[64px] font-mono text-xs", FIELD_EDGE)}
               {...a}
             />
           )}
@@ -176,7 +176,7 @@ function OtherGateway({ f, t, suggestions }: WherePartProps) {
           <ul className="space-y-1.5" aria-label={t.limits.tokens.label}>
             {form.allowedAssets.map((hash) => {
               const known = knownToken(hash);
-              const elsewhere = known !== null && known.network !== CONNECT_NETWORKS[f.network].id;
+              const elsewhere = form.otherNetworkAssets.includes(hash);
               return (
                 <li key={hash} className="flex flex-wrap items-center gap-2 text-xs">
                   <Badge variant={known?.issuer === "official" ? "success" : "secondary"}>{knownTokenLabel(known, t)}</Badge>

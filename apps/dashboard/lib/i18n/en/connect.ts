@@ -51,26 +51,26 @@ export const connect = {
 
   /** Names the page shows for registry values (lib/gateways.ts keeps the English originals). */
   names: {
-    testnet: "Casper testnet",
+    testnet: "Casper test network",
     mainnet: "Casper mainnet",
     wcsprTestnet: "Wrapped CSPR (test)",
     wcsprMainnet: "Wrapped CSPR",
     cx402: "CX402 (CasCet test token)",
-    publicTestName: "CasCet public test gateway",
-    publicTestTab: "Public test gateway",
+    publicTestName: "CasCet's test tools",
+    publicTestTab: "CasCet's test tools",
   },
 
   gateway: {
-    tabOther: "Another gateway",
-    listedLine: "Run by CasCet on the test network",
-    otherLine: "A seller gave you its details",
+    tabOther: "Another seller",
+    listedLine: "Ready to try on the test network",
+    otherLine: "A seller gave you their details",
     listed: {
       about: "Test tokens have no value, so nothing real is spent. Casper mainnet is not open yet.",
       seeTools: "See its tools",
     },
     url: {
-      label: "Gateway address",
-      hint: "The web address the seller gave you.",
+      label: "Seller's web address",
+      hint: "The seller gives you this address.",
     },
     prefill: {
       title: "A link filled in some fields",
@@ -78,7 +78,7 @@ export const connect = {
       mainnet: "It also asked for mainnet, which this page does not set up.",
       confirm: "I have checked them",
       fields: {
-        gatewayUrl: "gateway address",
+        gatewayUrl: "web address",
         seller: "seller",
         sellers: "sellers",
         token: "token",
@@ -126,6 +126,8 @@ export const connect = {
       none: "Every test tool costs more than this, so your agent's first call is blocked. That is your limit working.",
       some: "Your agent can use {pass} of the {total} test tools. Pricier calls are blocked.",
       all: "Your agent can use all {total} test tools at this limit.",
+      /** The button that sets the per-call limit to cover every test tool. {amount} = "12 WCSPR". */
+      raise: "Raise it to {amount}",
     },
     amountErrors: {
       decimalsRange: "token decimals must be 0-18",
@@ -139,7 +141,7 @@ export const connect = {
   /** The box that holds the setup to copy. */
   box: {
     appLabel: "Your AI app",
-    apps: { json: "Cursor and others", shell: "Command line" },
+    apps: { json: "Other apps", shell: "Command line" },
     summaryLabel: "Your limits",
     anyone: "Anyone",
     anyToken: "Any token",
@@ -149,13 +151,15 @@ export const connect = {
     copyLabels: { claude: "the Claude Code setup", json: "the app setup", shell: "the terminal setup" },
     then: {
       claude: "Paste it in a terminal, then start a new Claude Code session.",
-      json: "Add it to your app's tool settings, then restart the app.",
+      json: "For Cursor, Claude Desktop and similar apps: add it to the app's tool settings, then restart the app.",
       shell: "Paste it in a terminal to try your setup.",
     },
     tryIt: "Then ask your agent: “What is the CSPR price?”",
     needed: "Still needed",
+    /** Read out for a limit that is not set yet (the box shows a dash). */
+    missing: "not set yet",
     fields: {
-      gatewayUrl: "Gateway address",
+      gatewayUrl: "Seller's web address",
       sellers: "Who it can pay",
       sellersConverting: "Who it can pay (checking)",
       tokens: "Which token",
@@ -177,6 +181,7 @@ export const connect = {
     hide: "Hide setup details",
     lead: "The exact setup and every option, for developers.",
     textTitle: "Your setup as text",
+    copy: "Copy",
     claude: {
       run: "Run it in a terminal. It adds the bridge to Claude Code for the folder you run it in; add <code>{scopeFlag}</code> after <code>{addCmd}</code> for every project.",
       change: "To change a limit later, run <code>{removeCmd}</code>, run the new setup, then start a new session.",
@@ -189,17 +194,17 @@ export const connect = {
     empty: "Your setup appears here once nothing is missing.",
     keyCommand: {
       title: "Key command",
-      line: "Saves a new key as <code>{path}</code>, readable only by you. It never overwrites a key. Needs Node.js; on Windows, use WSL.",
+      line: "Saves a new key as <code>{path}</code>, readable only by you. It never overwrites a key. Needs Node.js {node} or newer; on Windows, use WSL.",
       fullPath: "Prints the full path of the key file:",
       fullPathLabel: "the command that prints the full path",
     },
     settingsTitle: "Options",
     network: {
       label: "Network",
-      testnet: "Testnet",
+      testnet: "Test network",
       mainnet: "Mainnet",
-      mainnetBody: "Tokens on Casper mainnet have value, so keep the limits small. Use a gateway listed on <link>Paid tools</link>, or one you trust.",
-      planned: "Casper mainnet is not open yet. Mainnet gateways will be listed on <link>Paid tools</link> when they go live.",
+      mainnetBody: "Tokens on Casper mainnet have value, so keep the limits small. Use a seller listed on <link>Paid tools</link>, or one you trust.",
+      planned: "Casper mainnet is not open yet. Mainnet tools will be listed on <link>Paid tools</link> when they go live.",
     },
     keyPath: {
       label: "Key file",
@@ -239,7 +244,7 @@ export const connect = {
     honest: {
       title: "What the limits are, and are not",
       items: {
-        bridge: "The bridge on your computer checks the limits, not a contract.",
+        bridge: "The bridge, a small CasCet program on your computer, checks the limits. No contract does.",
         session: "The session total starts again when the bridge restarts.",
         ceiling: "The real ceiling is what the key holds, so fund it with only what you are happy to spend.",
       },
@@ -253,7 +258,7 @@ export const connect = {
     noSellers: "Add who your agent can pay, or turn off that check in the setup details.",
     noSellersOptedOut: "Any seller: your agent pays whoever asks.",
     noTokens: "Add which token your agent pays in, or turn off that check in the setup details.",
-    noTokensOptedOut: "Any token: a gateway could ask for a more valuable token this key holds, and it would be paid.",
+    noTokensOptedOut: "Any token: a seller could ask for a more valuable token this key holds, and it would be paid.",
     noLimit: "Set the {which} limit, or turn off that check in the setup details.",
     noLimitOptedOut: "No {which} limit: your agent keeps paying until the key is empty.",
     which: { perCall: "per-call", session: "session" },
@@ -261,7 +266,7 @@ export const connect = {
     sessionPerToken: "The session limit counts each token on its own. Allow one token to keep one total.",
     sessionAnyToken: "With any token allowed, the session limit sets no overall total.",
     mainnet: "Mainnet tokens have real value. Start with small limits and a key that holds little.",
-    localHttp: "Local gateway: plain http works on this computer only.",
+    localHttp: "This address is on your own computer, so the setup works only here.",
     keyPathRelative: "Use the full path of the key file, starting with /.",
     pinPathRelative: "Use a full path for the tool pin file, or leave it empty for {default}.",
   },

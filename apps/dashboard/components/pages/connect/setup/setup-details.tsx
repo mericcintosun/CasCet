@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import { ChevronDown } from "lucide-react";
 import { rich } from "@/components/i18n/rich";
@@ -23,9 +23,9 @@ import { cn } from "@/lib/utils";
 import { CommandChip } from "../command-chip";
 import { CopyAction } from "../copy-action";
 import { CodeLines } from "./code-lines";
-import { Field, inlineCode, Note, Small } from "./field";
+import { Field, FIELD_EDGE, inlineCode, Note, SEGMENT_ON, Small } from "./field";
 import { OptOuts } from "./opt-outs";
-import { ACCEPT_FLAG, ADD_CMD, DEFAULT_TOOL_PINS, JSON_FILES, SCOPE_FLAG } from "./program-text";
+import { ADD_CMD, DEFAULT_TOOL_PINS, JSON_FILES, NODE_MIN, SCOPE_FLAG } from "./program-text";
 import { outputName } from "./setup-box";
 import type { ConnectFormState } from "./use-connect-form";
 
@@ -54,6 +54,7 @@ export interface SetupDetailsProps {
  * be turned off and what the limits are not. It opens with a short height reveal (instant with reduced motion).
  */
 export function SetupDetails({ f, t, open, onOpenChange }: SetupDetailsProps) {
+  const reduce = useReducedMotion();
   return (
     <div>
       <button
@@ -80,8 +81,8 @@ export function SetupDetails({ f, t, open, onOpenChange }: SetupDetailsProps) {
             id={DETAILS_ID}
             key="details"
             initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1, transition: { duration: DURATION.base, ease: EASE.out } }}
-            exit={{ height: 0, opacity: 0, transition: { duration: DURATION.short, ease: EASE.standard } }}
+            animate={{ height: "auto", opacity: 1, transition: { duration: reduce ? 0 : DURATION.base, ease: EASE.out } }}
+            exit={{ height: 0, opacity: 0, transition: { duration: reduce ? 0 : DURATION.short, ease: EASE.standard } }}
             className="overflow-hidden"
           >
             <DetailsBody f={f} t={t} />
@@ -118,10 +119,15 @@ function DetailsBody({ f, t }: { f: ConnectFormState; t: ConnectText }) {
             <div className="flex min-h-11 items-center justify-between gap-3 border-b border-stage-border py-1.5 pl-4 pr-1.5">
               <span className="truncate text-xs font-medium text-stage-muted">{outputName(f.output, t)}</span>
               {text !== null && (
-                <CopyAction key={f.output} text={text} label={t.box.copyLabels[f.output]} copyText={t.box.copy} copiedText={t.box.copied} />
+                <CopyAction key={f.output} text={text} label={t.box.copyLabels[f.output]} copyText={d.copy} copiedText={t.box.copied} />
               )}
             </div>
-            <div className="max-h-[28rem] overflow-y-auto overscroll-contain">
+            <div
+              tabIndex={text !== null ? 0 : undefined}
+              role="group"
+              aria-label={d.textTitle}
+              className="max-h-[28rem] overflow-auto overscroll-contain focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            >
               {text !== null ? (
                 <CodeLines key={f.output} text={text} />
               ) : (
@@ -150,12 +156,12 @@ function DetailsBody({ f, t }: { f: ConnectFormState; t: ConnectText }) {
           <h3 id="details-key-title" className="text-sm font-semibold tracking-tight">
             {d.keyCommand.title}
           </h3>
-          <Small>{richFormat(d.keyCommand.line, { path: DEFAULT_KEY_PATH }, { code: inlineCode })}</Small>
-          <CommandChip command={KEYGEN_COMMAND} copyLabel={t.preflight.key.copyLabel} copyText={t.box.copy} copiedText={t.box.copied} />
+          <Small>{richFormat(d.keyCommand.line, { path: DEFAULT_KEY_PATH, node: NODE_MIN }, { code: inlineCode })}</Small>
+          <CommandChip command={KEYGEN_COMMAND} copyLabel={t.preflight.key.copyLabel} copyText={d.copy} copiedText={t.box.copied} />
           {fullPath && (
             <>
               <Small>{d.keyCommand.fullPath}</Small>
-              <CommandChip command={fullPath} copyLabel={d.keyCommand.fullPathLabel} copyText={t.box.copy} copiedText={t.box.copied} />
+              <CommandChip command={fullPath} copyLabel={d.keyCommand.fullPathLabel} copyText={d.copy} copiedText={t.box.copied} />
             </>
           )}
         </section>
@@ -197,8 +203,12 @@ function DetailsBody({ f, t }: { f: ConnectFormState; t: ConnectText }) {
               onValueChange={(n) => n && f.setNetwork(n === "mainnet" ? "mainnet" : "testnet")}
               aria-labelledby="network-label"
             >
-              <ToggleGroupItem value="testnet">{d.network.testnet}</ToggleGroupItem>
-              <ToggleGroupItem value="mainnet">{d.network.mainnet}</ToggleGroupItem>
+              <ToggleGroupItem value="testnet" className={SEGMENT_ON}>
+                {d.network.testnet}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="mainnet" className={SEGMENT_ON}>
+                {d.network.mainnet}
+              </ToggleGroupItem>
             </ToggleGroup>
             {f.network === "mainnet" && <Small>{rich(d.network.mainnetBody, { link: toolsLink })}</Small>}
           </div>
@@ -215,7 +225,7 @@ function DetailsBody({ f, t }: { f: ConnectFormState; t: ConnectText }) {
               placeholder={DEFAULT_KEY_PATH}
               spellCheck={false}
               autoComplete="off"
-              className="h-10 font-mono text-xs"
+              className={cn("h-10 font-mono text-xs", FIELD_EDGE)}
               {...a}
             />
           )}
@@ -235,7 +245,7 @@ function DetailsBody({ f, t }: { f: ConnectFormState; t: ConnectText }) {
             aria-describedby="key-type-note"
           >
             {KEY_TYPES.map((k) => (
-              <ToggleGroupItem key={k} value={k} lang="en" className="font-mono text-xs">
+              <ToggleGroupItem key={k} value={k} lang="en" className={cn("font-mono text-xs", SEGMENT_ON)}>
                 {k}
               </ToggleGroupItem>
             ))}
@@ -253,7 +263,7 @@ function DetailsBody({ f, t }: { f: ConnectFormState; t: ConnectText }) {
               onChange={(e) => f.setValue("decimals", e.target.value)}
               inputMode="numeric"
               autoComplete="off"
-              className="h-10 max-w-[8rem] font-mono"
+              className={cn("h-10 max-w-[8rem] font-mono", FIELD_EDGE)}
               {...a}
             />
           )}
@@ -262,7 +272,7 @@ function DetailsBody({ f, t }: { f: ConnectFormState; t: ConnectText }) {
         <Field
           id="tool-pins"
           label={d.pins.label}
-          hint={richFormat(d.pins.hint, { default: DEFAULT_TOOL_PINS, flag: ACCEPT_FLAG }, { code: inlineCode })}
+          hint={richFormat(d.pins.hint, { default: DEFAULT_TOOL_PINS }, { code: inlineCode })}
           error={f.form.pinsError ? t.errors.oneLine : null}
         >
           {(a) => (
@@ -273,7 +283,7 @@ function DetailsBody({ f, t }: { f: ConnectFormState; t: ConnectText }) {
               placeholder={DEFAULT_TOOL_PINS}
               spellCheck={false}
               autoComplete="off"
-              className="h-10 font-mono text-xs"
+              className={cn("h-10 font-mono text-xs", FIELD_EDGE)}
               {...a}
             />
           )}
@@ -288,7 +298,7 @@ function DetailsBody({ f, t }: { f: ConnectFormState; t: ConnectText }) {
               onChange={(e) => f.setOption("serverName", e.target.value)}
               spellCheck={false}
               autoComplete="off"
-              className="h-10 max-w-xs font-mono text-xs"
+              className={cn("h-10 max-w-xs font-mono text-xs", FIELD_EDGE)}
               {...a}
             />
           )}

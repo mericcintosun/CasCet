@@ -40,13 +40,13 @@ export interface CodeLinesProps {
 
 /**
  * The setup as numbered lines on the stage. Lines that a change added or edited flash lime for 600ms (instant with
- * reduced motion). Long lines wrap with a hanging indent, so a hash
- * stays readable on a phone. The text is program text (lang="en"); the numbers are not selectable or announced.
+ * reduced motion). From sm a line stays on one row and the block scrolls sideways; on a phone a long line wraps
+ * with a hanging indent. The text is program text (lang="en"); the numbers are not selectable or announced.
  */
 export function CodeLines({ text }: CodeLinesProps) {
   const diff = useLineDiff(text);
   return (
-    <pre lang="en" className="py-3 font-mono text-[12px] leading-[1.7] text-white/80">
+    <pre lang="en" className="py-3 font-mono text-[12px] leading-[1.7] text-white/80 sm:w-max sm:min-w-full">
       <code className="block">
         {diff.lines.map((line, i) => {
           const flash = diff.changed[i] === true;
@@ -55,14 +55,14 @@ export function CodeLines({ text }: CodeLinesProps) {
             <span
               key={flash ? `${diff.version}:${i}:${line}` : `${i}:${line}`}
               className={cn(
-                "relative grid grid-cols-[2.5rem_minmax(0,1fr)] transition-colors duration-short",
+                "relative grid grid-cols-[2.5rem_minmax(0,1fr)] transition-colors duration-short sm:grid-cols-[2.5rem_max-content]",
                 flash && "animate-line-flash",
               )}
             >
               <span aria-hidden className="select-none pr-3 text-right tabular-nums text-white/50">
                 {i + 1}
               </span>
-              <span className="whitespace-pre-wrap break-all pr-4" style={{ paddingLeft: `${hang}ch`, textIndent: `-${hang}ch` }}>
+              <span className="whitespace-pre-wrap pr-4 [overflow-wrap:anywhere] sm:whitespace-pre" style={{ paddingLeft: `${hang}ch`, textIndent: `-${hang}ch` }}>
                 <LineText line={line} />
               </span>
             </span>

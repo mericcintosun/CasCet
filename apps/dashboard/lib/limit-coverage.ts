@@ -1,8 +1,8 @@
 /**
- * The per-call and session limits against a listed gateway's live prices: which tools one call may pay for, and
- * how many paid calls the session limit covers. It drives the line under the amounts of the /connect setup. Exact
+ * The per-call limit against a listed gateway's live prices: which tools one call may pay for, and the whole-token
+ * limit that would cover them all. It drives the line under the amounts of the /connect setup. Exact
  * integer math (BigInt), pure and unit-tested. It answers only when exactly one allowed token is priced for every
- * tool with the decimals of the form, the same rule as limitHints() in lib/connect-config.ts.
+ * tool with the decimals of the form, so a claim is never made about a token the gateway does not price.
  */
 import { rawToTokens, type GatewayQuote } from "./connect-config";
 import type { GatewayPrices } from "./gateway-prices";
@@ -37,13 +37,8 @@ export interface LimitCoverage {
   /** Every listed tool, cheapest first (ties keep registry order). */
   tools: CoveredTool[];
   passCount: number;
-  /** The highest price, in raw units: the far end of the ruler is drawn from it. */
-  maxRaw: string;
-  /**
-   * How many paid calls the session limit covers, at the highest and at the lowest price a call may pay. Null
-   * without a session limit or when the per-call limit refuses every tool.
-   */
-  sessionCalls: { atHighest: number; atLowest: number } | null;
+  /** The smallest whole-token limit that lets a call to every tool through ("12" for a highest price of 11.7). */
+  enough: string;
 }
 
 export function limitCoverage(
@@ -52,7 +47,6 @@ export function limitCoverage(
   allowedAssets: readonly string[],
   decimals: number,
   perCallRaw: string | null,
-  sessionRaw: string | null,
 ): LimitCoverage | null {
   if (!quote || !tools || tools.gatewayId !== quote.gatewayId) return null;
   const quoted = quote.tokens.filter((t) => allowedAssets.includes(t.asset));
@@ -63,19 +57,14 @@ export function limitCoverage(
   const rows = token.pricesRaw
     .map((raw, i) => ({ toolId: tools.toolIds[i]!, raw, tokens: rawToTokens(raw, token.decimals), pass: cap === null || BigInt(raw) <= cap }))
     .sort((a, b) => (BigInt(a.raw) < BigInt(b.raw) ? -1 : BigInt(a.raw) > BigInt(b.raw) ? 1 : 0));
-  const passing = rows.filter((r) => r.pass).map((r) => BigInt(r.raw));
-  const session = sessionRaw && /^\d{1,40}$/.test(sessionRaw) ? BigInt(sessionRaw) : null;
-  const sessionCalls =
-    session !== null && passing.length > 0
-      ? { atHighest: Number(session / passing[passing.length - 1]!), atLowest: Number(session / passing[0]!) }
-      : null;
+  const unit = 10n ** BigInt(token.decimals);
+  const max = BigInt(rows[rows.length - 1]!.raw);
   return {
     asset: token.asset,
     symbol: token.symbol,
     decimals: token.decimals,
     tools: rows,
-    passCount: passing.length,
-    maxRaw: rows[rows.length - 1]!.raw,
-    sessionCalls,
+    passCount: rows.filter((r) => r.pass).length,
+    enough: ((max + unit - 1n) / unit).toString(),
   };
 }

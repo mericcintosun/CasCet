@@ -21,8 +21,6 @@ import {
   type ConnectNetwork,
   type ConnectSettings,
   type ConnectWarning,
-  type ConnectWarningCode,
-  type GatewayQuote,
   type LimitValues,
   type SellerRow,
 } from "./connect-config";
@@ -123,8 +121,6 @@ export interface ConnectForm {
   warnings: ConnectWarning[];
   sellerOverrideNeeded: boolean;
   budgetOverrideNeeded: boolean;
-  /** The opt-outs that are on and in effect. */
-  optOuts: number;
 }
 
 /** The whole form from its inputs. The rules are the ones `cascet connect` applies when it starts. */
@@ -167,12 +163,12 @@ export function deriveConnectForm({ values: v, shared, network, conversions }: C
       (
         [
           gatewayError !== null && "gatewayUrl",
-          keyError !== null && "keyFile",
           (sellersError !== null || missingSellers) && "sellers",
           sellersPending && "sellersConverting",
+          (assetsError !== null || missingAssets) && "tokens",
           amountBlocks(perCall) && "perCall",
           amountBlocks(session) && "perSession",
-          (assetsError !== null || missingAssets) && "tokens",
+          keyError !== null && "keyFile",
           !decimalsOk && "decimals",
           pinsError !== null && "pins",
         ] as const
@@ -200,7 +196,6 @@ export function deriveConnectForm({ values: v, shared, network, conversions }: C
   const warnings = settings ? connectWarnings(settings, gateway?.ok ? gateway.local : false) : [];
   const sellerOverrideNeeded = needsSellerOverride({ allowedPayTo, allowedAssets });
   const budgetOverrideNeeded = needsBudgetOverride({ maxPerCallRaw: perCallRaw, maxSessionRaw: sessionRaw });
-  const optOuts = [shared.allowAnySeller && sellerOverrideNeeded, shared.allowUnlimitedBudget && budgetOverrideNeeded].filter(Boolean).length;
 
   return {
     gateway,
@@ -229,13 +224,8 @@ export function deriveConnectForm({ values: v, shared, network, conversions }: C
     warnings,
     sellerOverrideNeeded,
     budgetOverrideNeeded,
-    optOuts,
   };
 }
-
-/** The warnings the page lists for an output: those of the page, plus those of that output alone. */
-export const warningsFor = (form: ConnectForm, output: SetupOutput): ConnectWarning[] =>
-  form.warnings.filter((w) => !w.output || w.output === output);
 
 /** The input id of each field, for "go to" links that put the cursor in it. */
 export const FIELD_INPUT_ID: Readonly<Record<MissingField, string>> = {
@@ -248,27 +238,6 @@ export const FIELD_INPUT_ID: Readonly<Record<MissingField, string>> = {
   tokens: "assets",
   decimals: "decimals",
   pins: "tool-pins",
-};
-
-/**
- * The control a warning points to: the field to fill in, or the opt-out switch that caused it. Null: no single
- * control (mainnet is a choice, not a field).
- */
-export const WARNING_INPUT_ID: Readonly<Record<ConnectWarningCode, string | null>> = {
-  noSellers: "sellers",
-  noSellersOptedOut: "opt-any-seller",
-  noTokens: "assets",
-  noTokensOptedOut: "assets",
-  noLimit: "per-call",
-  noLimitOptedOut: "opt-unlimited",
-  perCallOverSession: "per-call",
-  sessionPerToken: "assets",
-  sessionAnyToken: "assets",
-  mainnet: null,
-  localHttp: "gateway-url",
-  jsonKeyPath: "key-path",
-  keyPathRelative: "key-path",
-  pinPathRelative: "tool-pins",
 };
 
 /** The inputs that live behind the "Show setup details" disclosure: a link to one of them opens it first. */

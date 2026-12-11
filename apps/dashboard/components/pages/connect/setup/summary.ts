@@ -20,6 +20,8 @@ export interface SummaryRow {
   note: string | null;
   /** The value holds program text (an account, a token package): lang="en". */
   program: boolean;
+  /** An amount: short, kept on one line. */
+  amount: boolean;
 }
 
 /** The four limits as the setup box lists them, in the names of the home page's playground. */
@@ -50,6 +52,7 @@ export function summaryRows(f: ConnectFormState, t: ConnectText, lang: Lang): Su
       value: sellers.length ? sellers.map((s) => s.text).join(", ") : shared.allowAnySeller ? t.box.anyone : null,
       note: null,
       program: sellers.some((s) => s.program),
+      amount: false,
     },
     {
       key: "tokens",
@@ -57,6 +60,7 @@ export function summaryRows(f: ConnectFormState, t: ConnectText, lang: Lang): Su
       value: tokens.length ? tokens.map((s) => s.text).join(", ") : shared.allowAnySeller ? t.box.anyToken : null,
       note: null,
       program: tokens.some((s) => s.program),
+      amount: false,
     },
     {
       key: "perCall",
@@ -64,6 +68,7 @@ export function summaryRows(f: ConnectFormState, t: ConnectText, lang: Lang): Su
       value: amount(values.perCall, form.perCallRaw),
       note: usdText(f.quote, form.allowedAssets, form.perCallRaw, t, lang),
       program: false,
+      amount: true,
     },
     {
       key: "session",
@@ -71,6 +76,7 @@ export function summaryRows(f: ConnectFormState, t: ConnectText, lang: Lang): Su
       value: amount(values.session, form.sessionRaw),
       note: usdText(f.quote, form.allowedAssets, form.sessionRaw, t, lang),
       program: false,
+      amount: true,
     },
   ];
 }

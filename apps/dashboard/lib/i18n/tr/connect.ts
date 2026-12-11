@@ -50,21 +50,21 @@ export const connect: ConnectDictionary = {
     wcsprTestnet: "Wrapped CSPR (test ağı)",
     wcsprMainnet: "Wrapped CSPR (resmî)",
     cx402: "CX402 (CasCet test token'ı)",
-    publicTestName: "CasCet'in herkese açık test gateway'i",
-    publicTestTab: "Herkese açık test gateway'i",
+    publicTestName: "CasCet'in test araçları",
+    publicTestTab: "CasCet'in test araçları",
   },
 
   gateway: {
-    tabOther: "Başka bir gateway",
-    listedLine: "Test ağında CasCet işletiyor",
+    tabOther: "Başka bir satıcı",
+    listedLine: "Test ağında denemeye hazır",
     otherLine: "Bir satıcı sana bilgilerini verdi",
     listed: {
       about: "Test token'larının değeri yoktur; gerçek bir şey harcanmaz. Casper ana ağı henüz açılmadı.",
       seeTools: "Araçlarını gör",
     },
     url: {
-      label: "Gateway adresi",
-      hint: "Satıcının sana verdiği web adresi.",
+      label: "Satıcının web adresi",
+      hint: "Bu adresi sana satıcı verir.",
     },
     prefill: {
       title: "Bir bağlantı bazı alanları doldurdu",
@@ -72,7 +72,7 @@ export const connect: ConnectDictionary = {
       mainnet: "Ana ağı da istedi; bu sayfa ana ağ kurulumu yapmaz.",
       confirm: "Kontrol ettim",
       fields: {
-        gatewayUrl: "gateway adresi",
+        gatewayUrl: "web adresi",
         seller: "satıcı",
         sellers: "satıcılar",
         token: "ödeme token'ı",
@@ -119,6 +119,7 @@ export const connect: ConnectDictionary = {
       none: "Her test aracı bundan pahalı, bu yüzden ajanının ilk çağrısı engellenir. Limitin tam da böyle çalışır.",
       some: "Ajanın {total} test aracından {pass} tanesini kullanabilir. Daha pahalı çağrılar engellenir.",
       all: "Bu limitle ajanın {total} test aracının hepsini kullanabilir.",
+      raise: "Limiti {amount} yap",
     },
     amountErrors: {
       decimalsRange: "token ondalık basamağı 0-18 olmalı",
@@ -131,7 +132,7 @@ export const connect: ConnectDictionary = {
 
   box: {
     appLabel: "Yapay zekâ uygulaman",
-    apps: { json: "Cursor ve diğerleri", shell: "Komut satırı" },
+    apps: { json: "Diğerleri", shell: "Komut satırı" },
     summaryLabel: "Limitlerin",
     anyone: "Herkes",
     anyToken: "Her token",
@@ -141,13 +142,14 @@ export const connect: ConnectDictionary = {
     copyLabels: { claude: "Claude Code kurulumu", json: "uygulama kurulumu", shell: "terminal kurulumu" },
     then: {
       claude: "Bir terminale yapıştır, sonra yeni bir Claude Code oturumu başlat.",
-      json: "Uygulamanın araç ayarlarına ekle, sonra uygulamayı yeniden başlat.",
+      json: "Cursor, Claude Desktop ve benzeri uygulamalar için: uygulamanın araç ayarlarına ekle, sonra uygulamayı yeniden başlat.",
       shell: "Kurulumunu denemek için bir terminale yapıştır.",
     },
     tryIt: "Sonra ajanına sor: “CSPR'ın fiyatı ne?”",
     needed: "Eksik olanlar",
+    missing: "henüz belirlenmedi",
     fields: {
-      gatewayUrl: "Gateway adresi",
+      gatewayUrl: "Satıcının web adresi",
       sellers: "Kime ödeyebilir",
       sellersConverting: "Kime ödeyebilir (kontrol ediliyor)",
       tokens: "Hangi token",
@@ -168,6 +170,7 @@ export const connect: ConnectDictionary = {
     hide: "Kurulum ayrıntılarını gizle",
     lead: "Geliştiriciler için: kurulumun tam hâli ve tüm seçenekler.",
     textTitle: "Metin olarak kurulumun",
+    copy: "Kopyala",
     claude: {
       run: "Bir terminalde çalıştır. Köprüyü, çalıştırdığın klasör için Claude Code'a ekler; tüm projelerde kullanmak için <code>{addCmd}</code> komutunun ardına <code>{scopeFlag}</code> ekle.",
       change: "Bir limiti sonradan değiştirmek için <code>{removeCmd}</code> komutunu çalıştır, yeni kurulumu çalıştır, sonra yeni bir oturum başlat.",
@@ -180,7 +183,7 @@ export const connect: ConnectDictionary = {
     empty: "Eksik bir şey kalmadığında kurulumun burada görünür.",
     keyCommand: {
       title: "Anahtar komutu",
-      line: "Yeni bir anahtarı, yalnızca senin okuyabileceğin <code>{path}</code> dosyasına kaydeder. Var olan bir anahtarın üzerine asla yazmaz. Node.js gerekir; Windows'ta WSL kullan.",
+      line: "Yeni bir anahtarı, yalnızca senin okuyabileceğin <code>{path}</code> dosyasına kaydeder. Var olan bir anahtarın üzerine asla yazmaz. Node.js {node} veya üstü gerekir; Windows'ta WSL kullan.",
       fullPath: "Anahtar dosyasının tam yolunu yazdırır:",
       fullPathLabel: "tam yolu yazdıran komut",
     },
@@ -189,8 +192,8 @@ export const connect: ConnectDictionary = {
       label: "Ağ",
       testnet: "Test ağı",
       mainnet: "Ana ağ",
-      mainnetBody: "Casper ana ağındaki token'ların değeri var; limitleri küçük tut. <link>Ücretli araçlar</link> sayfasında listelenen ya da güvendiğin bir gateway kullan.",
-      planned: "Casper ana ağı henüz açılmadı. Ana ağ gateway'leri açıldığında <link>Ücretli araçlar</link> sayfasında listelenecek.",
+      mainnetBody: "Casper ana ağındaki token'ların değeri var; limitleri küçük tut. <link>Ücretli araçlar</link> sayfasında listelenen ya da güvendiğin bir satıcıyı kullan.",
+      planned: "Casper ana ağı henüz açılmadı. Ana ağ araçları açıldığında <link>Ücretli araçlar</link> sayfasında listelenecek.",
     },
     keyPath: {
       label: "Anahtar dosyası",
@@ -230,7 +233,7 @@ export const connect: ConnectDictionary = {
     honest: {
       title: "Limitler ne yapar, ne yapmaz",
       items: {
-        bridge: "Limitleri bir sözleşme değil, bilgisayarındaki köprü kontrol eder.",
+        bridge: "Limitleri köprü, yani bilgisayarında çalışan küçük CasCet programı kontrol eder; bir sözleşme değil.",
         session: "Köprü yeniden başlayınca oturum toplamı sıfırlanır.",
         ceiling: "Asıl tavan anahtardaki bakiyedir; ona yalnızca harcamayı göze aldığın kadarını yükle.",
       },
@@ -243,7 +246,7 @@ export const connect: ConnectDictionary = {
     noSellers: "Ajanının kime ödeyebileceğini ekle ya da kurulum ayrıntılarında bu kontrolü kapat.",
     noSellersOptedOut: "Her satıcı: ajanın isteyen herkese öder.",
     noTokens: "Ajanının hangi token'la ödeyeceğini ekle ya da kurulum ayrıntılarında bu kontrolü kapat.",
-    noTokensOptedOut: "Her token: bir gateway, bu anahtardaki daha değerli bir token'ı isteyebilir ve o ödenir.",
+    noTokensOptedOut: "Her token: bir satıcı, bu anahtardaki daha değerli bir token'ı isteyebilir ve o ödenir.",
     noLimit: "Eksik limit: {which}. Onu belirle ya da kurulum ayrıntılarında bu kontrolü kapat.",
     noLimitOptedOut: "Limit yok ({which}): ajanın anahtar boşalana kadar ödemeye devam eder.",
     which: { perCall: "çağrı başına", session: "oturum" },
@@ -251,7 +254,7 @@ export const connect: ConnectDictionary = {
     sessionPerToken: "Oturum limiti her token'ı ayrı sayar. Tek bir toplam için tek bir token'a izin ver.",
     sessionAnyToken: "Her token'a izin verilince oturum limiti genel bir toplam belirlemez.",
     mainnet: "Ana ağdaki token'ların gerçek değeri var. Küçük limitlerle ve az bakiyeli bir anahtarla başla.",
-    localHttp: "Yerel gateway: düz http yalnızca bu bilgisayarda çalışır.",
+    localHttp: "Bu adres kendi bilgisayarında; kurulum yalnızca burada çalışır.",
     keyPathRelative: "Anahtar dosyasının / ile başlayan tam yolunu kullan.",
     pinPathRelative: "Araç sabitleme dosyası için tam bir yol kullan ya da varsayılan {default} için boş bırak.",
   },

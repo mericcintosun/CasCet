@@ -25,8 +25,8 @@ test("the tool ids line up with the quote's prices, in registry order", () => {
   assert.equal(quoteToolsOf(null), null);
 });
 
-test("the preset's 1 WCSPR refuses every tool; 12 WCSPR lets all through and 60 covers 5 to 10 calls", () => {
-  const refused = limitCoverage(QUOTE, TOOLS, [WCSPR], 9, tokens(1), tokens(60))!;
+test("the preset's 1 WCSPR refuses every tool; 12 WCSPR is the whole-token limit that lets all through", () => {
+  const refused = limitCoverage(QUOTE, TOOLS, [WCSPR], 9, tokens(1))!;
   assert.equal(refused.symbol, "WCSPR");
   assert.equal(refused.passCount, 0);
   assert.deepEqual(
@@ -37,32 +37,29 @@ test("the preset's 1 WCSPR refuses every tool; 12 WCSPR lets all through and 60 
       ["get_defi_yields", "11.7", false],
     ],
   );
-  assert.equal(refused.maxRaw, tokens(11.7));
-  assert.equal(refused.sessionCalls, null);
+  assert.equal(refused.enough, "12");
 
-  const all = limitCoverage(QUOTE, TOOLS, [WCSPR], 9, tokens(12), tokens(60))!;
+  const all = limitCoverage(QUOTE, TOOLS, [WCSPR], 9, tokens(12))!;
   assert.equal(all.passCount, 3);
-  assert.deepEqual(all.sessionCalls, { atHighest: 5, atLowest: 10 });
 
-  const some = limitCoverage(QUOTE, TOOLS, [WCSPR], 9, tokens(6), tokens(60))!;
+  const some = limitCoverage(QUOTE, TOOLS, [WCSPR], 9, tokens(6))!;
   assert.deepEqual(some.tools.map((t) => t.pass), [true, false, false]);
-  assert.deepEqual(some.sessionCalls, { atHighest: 10, atLowest: 10 });
 
-  // No per-call limit (opted out): every tool passes. No session limit: no count.
-  const open = limitCoverage(QUOTE, TOOLS, [WCSPR], 9, null, null)!;
+  // No per-call limit (opted out): every tool passes.
+  const open = limitCoverage(QUOTE, TOOLS, [WCSPR], 9, null)!;
   assert.equal(open.passCount, 3);
-  assert.equal(open.sessionCalls, null);
 });
 
 test("no answer without exactly one priced token with the form's decimals, or for another gateway", () => {
-  assert.equal(limitCoverage(null, TOOLS, [WCSPR], 9, tokens(1), tokens(60)), null);
-  assert.equal(limitCoverage(QUOTE, null, [WCSPR], 9, tokens(1), tokens(60)), null);
-  assert.equal(limitCoverage(QUOTE, { ...TOOLS, gatewayId: "other" }, [WCSPR], 9, tokens(1), tokens(60)), null);
-  assert.equal(limitCoverage(QUOTE, TOOLS, [WCSPR, CX402], 9, tokens(1), tokens(60)), null);
-  assert.equal(limitCoverage(QUOTE, TOOLS, ["ab".repeat(32)], 9, tokens(1), tokens(60)), null);
-  assert.equal(limitCoverage(QUOTE, TOOLS, [WCSPR], 6, tokens(1), tokens(60)), null);
-  const cx = limitCoverage(QUOTE, TOOLS, [CX402], 9, tokens(1), tokens(60))!;
+  assert.equal(limitCoverage(null, TOOLS, [WCSPR], 9, tokens(1)), null);
+  assert.equal(limitCoverage(QUOTE, null, [WCSPR], 9, tokens(1)), null);
+  assert.equal(limitCoverage(QUOTE, { ...TOOLS, gatewayId: "other" }, [WCSPR], 9, tokens(1)), null);
+  assert.equal(limitCoverage(QUOTE, TOOLS, [WCSPR, CX402], 9, tokens(1)), null);
+  assert.equal(limitCoverage(QUOTE, TOOLS, ["ab".repeat(32)], 9, tokens(1)), null);
+  assert.equal(limitCoverage(QUOTE, TOOLS, [WCSPR], 6, tokens(1)), null);
+  const cx = limitCoverage(QUOTE, TOOLS, [CX402], 9, tokens(1))!;
   assert.equal(cx.symbol, "CX402");
   assert.deepEqual(cx.tools.map((t) => t.tokens), ["0.5", "1", "1"]);
   assert.equal(cx.passCount, 3);
+  assert.equal(cx.enough, "1");
 });

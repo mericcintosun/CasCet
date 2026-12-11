@@ -17,6 +17,12 @@ export const inlineCode = (s: string) => (
   </code>
 );
 
+/** The edge of a text field: 3:1 against the page in both themes (the shared input border is fainter). */
+export const FIELD_EDGE = "border-muted-foreground/70 dark:border-muted-foreground/60";
+
+/** The chosen item of a segmented choice: an inset ring, so the choice does not rest on the lime fill alone (light theme). */
+export const SEGMENT_ON = "data-[state=on]:shadow-[inset_0_0_0_1px_hsl(var(--ring))]";
+
 /** Props a Field hands to its control: the hint or error it describes, and whether it is invalid. */
 export interface FieldA11y {
   "aria-describedby"?: string;
@@ -91,7 +97,7 @@ export function AmountField({ id, label, unit, value, onChange, result, usd, pla
             inputMode="decimal"
             autoComplete="off"
             placeholder={placeholder}
-            className="h-11 pr-24 font-mono text-base tabular-nums"
+            className={cn("h-11 pr-24 font-mono text-base tabular-nums", FIELD_EDGE)}
             {...a}
           />
           <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-muted-foreground">
@@ -142,7 +148,7 @@ export function Note({
 /** A radio card (a ToggleGroup item, role="radio"): a bordered choice with a radio dot, lime-edged when chosen. */
 export const RADIO_CARD = cn(
   "h-auto w-full flex-col items-start justify-start gap-1 whitespace-normal rounded-xl px-4 py-3.5 text-left",
-  "data-[state=on]:border-primary/70 data-[state=on]:bg-primary/[0.06] data-[state=on]:shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.35)]",
+  "data-[state=on]:border-ring data-[state=on]:bg-primary/[0.06] data-[state=on]:shadow-[inset_0_0_0_1px_hsl(var(--ring)/0.45)]",
 );
 
 /** The inside of a RADIO_CARD: the title and the dot, then an optional line. */
@@ -153,9 +159,9 @@ export function RadioCardText({ title, line }: { title: string; line?: string })
         <span className="text-sm font-semibold leading-5 text-foreground">{title}</span>
         <span
           aria-hidden
-          className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border border-muted-foreground/60 transition-colors duration-short [[data-state=on]_&]:border-primary"
+          className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border border-muted-foreground/70 transition-colors duration-short [[data-state=on]_&]:border-ring"
         >
-          <span className="h-2 w-2 scale-0 rounded-full bg-primary transition-transform duration-short ease-out-expo [[data-state=on]_&]:scale-100" />
+          <span className="h-2 w-2 scale-0 rounded-full bg-ring transition-transform duration-short ease-out-expo [[data-state=on]_&]:scale-100" />
         </span>
       </span>
       {line && <span className="text-xs font-normal leading-snug text-muted-foreground">{line}</span>}

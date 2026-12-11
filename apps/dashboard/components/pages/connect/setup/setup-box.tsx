@@ -12,7 +12,7 @@ import { warningText, type ConnectText } from "@/lib/connect-text";
 import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways";
 import { cn } from "@/lib/utils";
 import { CopyButton } from "../copy-button";
-import { Note, type NoteVariant } from "./field";
+import { Note, SEGMENT_ON, type NoteVariant } from "./field";
 import { PartHeading } from "./part-heading";
 import { CLAUDE_CODE, DEFAULT_TOOL_PINS } from "./program-text";
 import { summaryRows } from "./summary";
@@ -118,10 +118,10 @@ export function SetupBox({ f, t, onFocusField }: SetupBoxProps) {
         value={f.output}
         onValueChange={(v) => isSetupOutput(v) && f.setOutput(v)}
         aria-label={t.box.appLabel}
-        className="mt-5 grid w-full grid-cols-3"
+        className="mt-5 flex w-full flex-nowrap"
       >
         {SETUP_OUTPUTS.map((o) => (
-          <ToggleGroupItem key={o} value={o} className="h-auto min-h-9 whitespace-normal px-2 py-1.5 text-center text-xs leading-tight sm:text-sm">
+          <ToggleGroupItem key={o} value={o} className={cn("h-9 flex-1 basis-auto px-2 text-xs sm:text-[13px]", SEGMENT_ON)}>
             {outputName(o, t)}
           </ToggleGroupItem>
         ))}
@@ -130,13 +130,18 @@ export function SetupBox({ f, t, onFocusField }: SetupBoxProps) {
       <dl aria-label={t.box.summaryLabel} className="mt-5 divide-y divide-border/70 rounded-xl border border-border">
         {rows.map((row) => (
           <div key={row.key} className="flex items-baseline justify-between gap-4 px-4 py-3">
-            <dt className="shrink-0 text-sm text-muted-foreground">{row.label}</dt>
-            <dd className="min-w-0 text-right">
+            <dt className="min-w-0 text-pretty text-sm text-muted-foreground">{row.label}</dt>
+            <dd className={cn("text-right", row.amount ? "shrink-0 whitespace-nowrap" : "min-w-0 max-w-[60%]")}>
               <span
                 lang={row.program ? "en" : undefined}
                 className={cn("block text-sm font-medium [overflow-wrap:anywhere]", row.program && "font-mono text-xs", row.value === null && "text-warning")}
               >
-                {row.value ?? "—"}
+                {row.value ?? (
+                  <>
+                    <span aria-hidden>—</span>
+                    <span className="sr-only">{t.box.missing}</span>
+                  </>
+                )}
               </span>
               {row.note && <span className="block text-xs tabular-nums text-muted-foreground">{row.note}</span>}
             </dd>

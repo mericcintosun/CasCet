@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { KeyConversion } from "./casper/keys";
-import { CONTRACT_SELLER_ERROR, EMPTY_LIMITS, readConnectStart, type ConnectWarningCode, type LimitValues } from "./connect-config";
+import { CONTRACT_SELLER_ERROR, EMPTY_LIMITS, readConnectStart, type LimitValues } from "./connect-config";
 import {
   deriveConnectForm,
   DETAILS_INPUT_IDS,
@@ -12,8 +12,6 @@ import {
   sellerEntries,
   sellerPublicKeys,
   splitList,
-  WARNING_INPUT_ID,
-  warningsFor,
   type ConnectFormInput,
   type MissingField,
 } from "./connect-form";
@@ -43,14 +41,13 @@ test("the public test preset is ready: one seller, one token, both limits, nothi
   assert.equal(form.settings.maxSessionRaw, "60000000000");
   // The default key path starts with ~/: only the JSON output cannot use it.
   assert.deepEqual(form.warnings.map((w) => w.code), ["jsonKeyPath"]);
-  assert.deepEqual(warningsFor(form, "claude"), []);
-  assert.deepEqual(warningsFor(form, "json").map((w) => w.code), ["jsonKeyPath"]);
+  assert.equal(form.warnings[0]!.output, "json");
 });
 
 test("an empty form names what is missing, in page order", () => {
   const form = deriveConnectForm(input({}));
   assert.equal(form.gatewayError, "required");
-  assert.deepEqual(form.blocking, ["gatewayUrl", "sellers", "perCall", "perSession", "tokens"]);
+  assert.deepEqual(form.blocking, ["gatewayUrl", "sellers", "tokens", "perCall", "perSession"]);
   assert.equal(form.settings, null);
   assert.deepEqual(form.warnings, []);
   assert.ok(form.missingSellers && form.missingAssets && form.missingLimits);
@@ -62,7 +59,7 @@ test("opt-outs let the setup start, with their warnings", () => {
   );
   assert.deepEqual(form.blocking, []);
   assert.ok(form.settings);
-  assert.equal(form.optOuts, 2);
+  assert.ok(form.sellerOverrideNeeded && form.budgetOverrideNeeded);
   assert.deepEqual(form.warnings.map((w) => w.code).sort(), ["noLimitOptedOut", "noSellersOptedOut", "noTokensOptedOut"]);
 });
 
@@ -114,28 +111,6 @@ test("every field has an input id; the key file, decimals and pin file wait behi
   assert.deepEqual([...FIELD_IN_DETAILS].sort(), ["decimals", "keyFile", "pins"]);
   for (const id of ["key-path", "decimals", "tool-pins", "opt-any-seller", "opt-unlimited"]) assert.ok(DETAILS_INPUT_IDS.has(id), id);
   for (const id of ["gateway-url", "sellers", "assets", "per-call", "session"]) assert.ok(!DETAILS_INPUT_IDS.has(id), id);
-  const codes: ConnectWarningCode[] = [
-    "noSellers",
-    "noSellersOptedOut",
-    "noTokens",
-    "noTokensOptedOut",
-    "noLimit",
-    "noLimitOptedOut",
-    "perCallOverSession",
-    "sessionPerToken",
-    "sessionAnyToken",
-    "mainnet",
-    "localHttp",
-    "jsonKeyPath",
-    "keyPathRelative",
-    "pinPathRelative",
-  ];
-  const known = new Set([...fields.map((f) => FIELD_INPUT_ID[f]), ...DETAILS_INPUT_IDS]);
-  for (const code of codes) {
-    const id = WARNING_INPUT_ID[code];
-    if (id !== null) assert.ok(known.has(id), code);
-  }
-  assert.equal(WARNING_INPUT_ID.mainnet, null);
   assert.ok(isSetupOutput("json") && !isSetupOutput("yaml"));
   assert.deepEqual(splitList(" a, b\nb  c "), ["a", "b", "c"]);
 });

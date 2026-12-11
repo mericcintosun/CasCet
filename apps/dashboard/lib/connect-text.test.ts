@@ -136,11 +136,11 @@ test("every warning code has plain words in both languages", () => {
 });
 
 test("the line under the amounts says how many test tools a call may pay for", () => {
-  const coverage = (perCall: number) => coverageText(limitCoverage(QUOTE, TOOLS, [WCSPR], 9, tokens(perCall), tokens(60))!, en);
+  const coverage = (perCall: number) => coverageText(limitCoverage(QUOTE, TOOLS, [WCSPR], 9, tokens(perCall))!, en);
   assert.deepEqual(coverage(1), { kind: "none", text: en.limits.coverage.none });
   assert.deepEqual(coverage(6), { kind: "some", text: "Your agent can use 1 of the 3 test tools. Pricier calls are blocked." });
   assert.deepEqual(coverage(12), { kind: "all", text: "Your agent can use all 3 test tools at this limit." });
-  assert.equal(coverageText(limitCoverage(QUOTE, TOOLS, [WCSPR], 9, tokens(6), null)!, tr).text, "Ajanın 3 test aracından 1 tanesini kullanabilir. Daha pahalı çağrılar engellenir.");
+  assert.equal(coverageText(limitCoverage(QUOTE, TOOLS, [WCSPR], 9, tokens(6))!, tr).text, "Ajanın 3 test aracından 1 tanesini kullanabilir. Daha pahalı çağrılar engellenir.");
 });
 
 test("an amount of the official token has a dollar value, with a decimal comma in Turkish", () => {
@@ -168,7 +168,7 @@ test("amount errors, lists, prefilled fields and token names are in the page lan
   const start = readConnectStart(new URLSearchParams({ gateway: "https://x.example/mcp", seller: `${SELLER},${SELLER.replace("ab", "cd")}`, perCall: "1" }));
   assert.deepEqual(
     prefillFieldNames(start.prefill.appliedFields, { sellers: start.prefill.sellers.length, assets: start.prefill.assets.length }, tr),
-    ["gateway adresi", "satıcılar", "çağrı başına limit"],
+    ["web adresi", "satıcılar", "çağrı başına limit"],
   );
   assert.equal(tokenLabel(TOKEN_LABELS.cx402, tr), "CX402 (CasCet test token'ı)");
   assert.equal(tokenLabel(TOKEN_LABELS.cx402, en), "CX402 (CasCet test token)");
