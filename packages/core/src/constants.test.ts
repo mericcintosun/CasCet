@@ -1,12 +1,16 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { AUTHORIZATION_STYLES, DEFAULT_SETTLE_PAYMENT_MOTES_BY_STYLE } from "./assets.js";
 import {
   DEFAULT_FACILITATOR_URL,
   DEFAULT_SELF_HOSTED_FACILITATOR_URL,
+  EXPECTED_SETTLE_FEE_MOTES_BY_STYLE,
   KNOWN_CEP3009_ASSETS,
   NETWORK_CASPER_MAINNET,
   NETWORK_CASPER_TESTNET,
+  OFFICIAL_WCSPR_PACKAGES,
   isKnownCep3009Asset,
+  isOfficialWcspr,
 } from "./constants.js";
 
 const WCSPR_MAINNET = "8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6";
@@ -49,5 +53,48 @@ describe("facilitator defaults", () => {
   it("keeps the hosted URL and offers a loopback self-hosted URL", () => {
     assert.equal(DEFAULT_FACILITATOR_URL, "https://x402-facilitator.cspr.cloud");
     assert.equal(new URL(DEFAULT_SELF_HOSTED_FACILITATOR_URL).hostname, "127.0.0.1");
+  });
+});
+
+describe("isOfficialWcspr", () => {
+  it("knows the official Wrapped CSPR of each network, with or without hash-, in any case", () => {
+    assert.equal(OFFICIAL_WCSPR_PACKAGES[NETWORK_CASPER_MAINNET], WCSPR_MAINNET);
+    assert.equal(OFFICIAL_WCSPR_PACKAGES[NETWORK_CASPER_TESTNET], WCSPR_TESTNET);
+    assert.equal(isOfficialWcspr(NETWORK_CASPER_MAINNET, WCSPR_MAINNET), true);
+    assert.equal(isOfficialWcspr(NETWORK_CASPER_MAINNET, ` hash-${WCSPR_MAINNET.toUpperCase()} `), true);
+    assert.equal(isOfficialWcspr(NETWORK_CASPER_TESTNET, `hash-${WCSPR_TESTNET}`), true);
+  });
+
+  it("does not mix networks, and is not CX402", () => {
+    assert.equal(isOfficialWcspr(NETWORK_CASPER_TESTNET, WCSPR_MAINNET), false);
+    assert.equal(isOfficialWcspr(NETWORK_CASPER_MAINNET, WCSPR_TESTNET), false);
+    assert.equal(isOfficialWcspr(NETWORK_CASPER_TESTNET, CASCET_X402_TESTNET), false);
+    for (const network of ["constructor", "__proto__", "toString", "casper:unknown"]) {
+      assert.equal(isOfficialWcspr(network, WCSPR_MAINNET), false, network);
+    }
+  });
+
+  it("is the token list the hosted facilitator is known to settle", () => {
+    assert.ok(Object.isFrozen(OFFICIAL_WCSPR_PACKAGES));
+    assert.deepEqual(KNOWN_CEP3009_ASSETS[NETWORK_CASPER_MAINNET], [WCSPR_MAINNET]);
+    assert.deepEqual(KNOWN_CEP3009_ASSETS[NETWORK_CASPER_TESTNET], [WCSPR_TESTNET]);
+  });
+});
+
+describe("EXPECTED_SETTLE_FEE_MOTES_BY_STYLE", () => {
+  it("is the measured gas of one settle: about 1.46 CSPR for Wrapped CSPR, about 3.02 CSPR for CX402", () => {
+    assert.deepEqual(EXPECTED_SETTLE_FEE_MOTES_BY_STYLE, { "legacy-amount": 3_020_000_000, "cep3009-value": 1_460_000_000 });
+    assert.ok(Object.isFrozen(EXPECTED_SETTLE_FEE_MOTES_BY_STYLE));
+  });
+
+  it("stays between the consumption and the default limit of each style", () => {
+    // Casper keeps a quarter of the unused limit on success, so a settle costs more than it consumes and less than its limit.
+    const consumed = { "legacy-amount": 2_700_000_000, "cep3009-value": 1_118_000_000 };
+    for (const style of AUTHORIZATION_STYLES) {
+      const limit = DEFAULT_SETTLE_PAYMENT_MOTES_BY_STYLE[style];
+      const expected = consumed[style] + (limit - consumed[style]) / 4;
+      assert.ok(Math.abs(EXPECTED_SETTLE_FEE_MOTES_BY_STYLE[style] - expected) < 10_000_000, style);
+      assert.ok(EXPECTED_SETTLE_FEE_MOTES_BY_STYLE[style] < limit, style);
+    }
   });
 });

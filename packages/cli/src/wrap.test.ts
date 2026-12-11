@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const CLI = fileURLToPath(new URL("./cli.ts", import.meta.url));
+// Absolute, so a child started in a temporary directory still finds the TypeScript loader.
+const TSX = import.meta.resolve("tsx");
+const WAIT_UPSTREAM = fileURLToPath(new URL("./testing/wait-upstream.mjs", import.meta.url));
 const SECRET = "literal-secret-5d1f";
+const WCSPR_TESTNET = "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e";
 
 /** Run `cascet <args>` in a child process (through tsx) with only PATH and HOME plus `env`. */
 function run(args: string[], env: Record<string, string> = {}) {
@@ -71,5 +77,188 @@ describe("cascet wrap: secrets", () => {
     assert.equal(result.status, 1);
     assert.doesNotMatch(result.stderr, /readable by group or others/);
     assert.match(result.stderr, /environment variable UPSTREAM_TOKEN is not set/);
+  });
+});
+
+describe("cascet wrap: prices (PRODUCT-3, CHAIN-5)", () => {
+  let dir: string;
+  before(() => {
+    dir = mkdtempSync(join(tmpdir(), "cascet-wrap-prices-"));
+  });
+  after(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("prints each tool's price in tokens and warns about a price below the settle gas, before it starts", () => {
+    const path = join(dir, "prices.json");
+    writeFileSync(
+      path,
+      JSON.stringify({
+        name: "wrap-prices",
+        // The start stops at this unset reference, after the price lines.
+        upstream: { type: "http", url: "https://mcp.example/mcp", headers: { Authorization: "Bearer ${UPSTREAM_TOKEN}" } },
+        payTo: `00${"11".repeat(32)}`,
+        asset: { packageHash: WCSPR_TESTNET, name: "Wrapped CSPR", symbol: "WCSPR", tokensPerUsd: 585 },
+        facilitator: { url: "http://127.0.0.1:9" },
+        pricing: { tools: { echo: { price: "$0.001" }, "get-sum": { price: "$0.01" } } },
+        port: 0,
+      }),
+    );
+    chmodSync(path, 0o600);
+    const result = run(["wrap", path]);
+    assert.equal(result.status, 1);
+    assert.ok(
+      result.stdout.includes(
+        "[cascet] tool prices, converted at each asset's tokensPerUsd (a fixed rate you keep by hand):\n" +
+          "[cascet]   echo: $0.001 = 0.585 WCSPR (585000000 raw) at 585 tokens/USD\n" +
+          "[cascet]   get-sum: $0.01 = 5.85 WCSPR (5850000000 raw) at 585 tokens/USD\n",
+      ),
+      result.stdout,
+    );
+    assert.ok(
+      result.stderr.includes(
+        '[cascet] WARNING: echo ($0.001) costs less than settling a payment in asset "wcspr" costs in gas: about 1.46 CSPR ($0.0025 at 585 WCSPR per USD)',
+      ),
+      result.stderr,
+    );
+    assert.doesNotMatch(result.stderr, /get-sum \(/, "$0.01 is 5.85 CSPR, more than the gas");
+    assert.match(result.stderr, /environment variable UPSTREAM_TOKEN is not set/);
+  });
+});
+
+/** A facilitator stand-in that only answers GET /supported, which is all a gateway asks at start-up. */
+async function startSupportedOnly(network: string): Promise<{ url: string; close(): Promise<void> }> {
+  const server = http.createServer((req, res) => {
+    if (req.method === "GET" && req.url === "/supported") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ kinds: [{ x402Version: 2, scheme: "exact", network }], extensions: [], signers: {} }));
+      return;
+    }
+    res.writeHead(404).end();
+  });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", () => resolve()));
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    close: () =>
+      new Promise<void>(resolve => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  };
+}
+
+/** `cascet wrap <config>` running in a child process in `cwd`, with its output so far. */
+function startWrap(configPath: string, cwd: string) {
+  const child = spawn(process.execPath, ["--import", TSX, CLI, "wrap", configPath], {
+    cwd,
+    env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let stdout = "";
+  let stderr = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk: string) => (stdout += chunk));
+  child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr += chunk));
+  const exit = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(resolve =>
+    child.once("exit", (code, signal) => resolve({ code, signal })),
+  );
+  const running = () => child.exitCode === null && child.signalCode === null;
+  const until = async (check: () => boolean, what: string, timeoutMs = 30_000): Promise<void> => {
+    const deadline = Date.now() + timeoutMs;
+    while (!check()) {
+      if (!running()) throw new Error(`cascet wrap exited before ${what}:\n${stdout}\n${stderr}`);
+      if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}:\n${stdout}\n${stderr}`);
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+  };
+  const LISTENING = /listening on (http:\/\/127\.0\.0\.1:\d+)\/mcp/;
+  return {
+    child,
+    stdout: () => stdout,
+    stderr: () => stderr,
+    until,
+    /** The gateway's base URL, once it listens. */
+    listening: async (): Promise<string> => {
+      await until(() => LISTENING.test(stdout), "the gateway to listen");
+      return LISTENING.exec(stdout)?.[1] ?? "";
+    },
+    exited: (timeoutMs: number) =>
+      Promise.race([
+        exit,
+        new Promise<never>((_, reject) => {
+          setTimeout(() => reject(new Error(`cascet wrap did not exit within ${timeoutMs} ms:\n${stdout}\n${stderr}`)), timeoutMs).unref();
+        }),
+      ]),
+    /** Kill it if it still runs (a failed test). */
+    kill: () => {
+      if (running()) child.kill("SIGKILL");
+    },
+  };
+}
+
+describe("cascet wrap: stopping (ENG-5)", { skip: process.platform === "win32" }, () => {
+  let dir: string;
+  let facilitator: { url: string; close(): Promise<void> };
+  before(async () => {
+    dir = mkdtempSync(join(tmpdir(), "cascet-wrap-stop-"));
+    facilitator = await startSupportedOnly("casper:casper-test");
+  });
+  after(async () => {
+    await facilitator.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** A free-only gateway in front of the wait upstream. */
+  function writeConfig(name: string): string {
+    const path = join(dir, `${name}.json`);
+    writeFileSync(
+      path,
+      JSON.stringify({
+        name,
+        upstream: { type: "stdio", command: process.execPath, args: [WAIT_UPSTREAM] },
+        payTo: `00${"11".repeat(32)}`,
+        asset: { packageHash: "22".repeat(32), name: "Token", symbol: "TKN", tokensPerUsd: 50 },
+        facilitator: { url: facilitator.url },
+        pricing: { tools: {}, freeTools: ["wait"] },
+        port: 0,
+      }),
+    );
+    chmodSync(path, 0o600);
+    return path;
+  }
+
+  it("logs the drain bound, drains on the first signal and exits at once on the second", async () => {
+    const wrap = startWrap(writeConfig("stop-twice"), dir);
+    try {
+      const base = await wrap.listening();
+      assert.match(wrap.stdout(), /on shutdown, calls in flight get up to \d+ s to finish: give the process supervisor a stop timeout at least that long/);
+      const call = fetch(`${base}/mcp`, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "wait", arguments: {} } }),
+      }).catch(() => undefined);
+      await wrap.until(() => wrap.stderr().includes("wait-upstream: call started"), "the call to reach the upstream");
+      wrap.child.kill("SIGTERM");
+      await wrap.until(
+        () => /\[gateway\] SIGTERM: letting calls in flight finish \(at most \d+ s\), then exiting/.test(wrap.stdout()),
+        "the drain to start",
+      );
+      wrap.child.kill("SIGTERM");
+      assert.deepEqual(await wrap.exited(10_000), { code: 1, signal: null });
+      assert.match(wrap.stderr(), /\[gateway\] SIGTERM while stopping: exiting now, without waiting for calls in flight/);
+      await call;
+    } finally {
+      wrap.kill();
+    }
+  });
+
+  it("exits 0 on one signal when no call is in flight", async () => {
+    const wrap = startWrap(writeConfig("stop-once"), dir);
+    try {
+      await wrap.listening();
+      wrap.child.kill("SIGINT");
+      assert.deepEqual(await wrap.exited(10_000), { code: 0, signal: null });
+      assert.match(wrap.stdout(), /\[gateway\] SIGINT: letting calls in flight finish/);
+    } finally {
+      wrap.kill();
+    }
   });
 });

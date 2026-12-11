@@ -1,11 +1,19 @@
 import {
+  assetsForPrice,
   DEFAULT_FACILITATOR_NAME,
   DEFAULT_FACILITATOR_URL,
   DEFAULT_SELF_HOSTED_FACILITATOR_URL,
+  EXPECTED_SETTLE_FEE_MOTES_BY_STYLE,
+  facilitatorFor,
   hasEnvReference,
   isHostedFacilitatorUrl,
   isKnownCep3009Asset,
+  isOfficialWcspr,
+  NETWORK_CASPER_MAINNET,
+  usdPriceToTokenUnits,
   type CascetConfig,
+  type ResolvedAsset,
+  type ToolPrice,
 } from "@cascet/core";
 
 /** Config issues reported by zod, one per line with its path. */
@@ -106,4 +114,119 @@ export function literalSecretWarnings(
       'keep secrets in the gateway\'s environment and refer to them (for example "apiKey": "${CSPR_CLOUD_TOKEN}"), ' +
       `or run chmod 600 ${file.path}.`,
   ];
+}
+
+/** CSPR has 9 decimals: one CSPR is 10^9 motes. */
+const CSPR_DECIMALS = 9;
+
+/** `raw` units of a token with `decimals` decimals as a plain decimal number: 5850000000 at 9 decimals is "5.85". */
+export function formatTokenUnits(raw: bigint, decimals: number): string {
+  const digits = raw.toString().padStart(decimals + 1, "0");
+  if (decimals === 0) return digits;
+  const fraction = digits.slice(-decimals).replace(/0+$/, "");
+  return fraction ? `${digits.slice(0, -decimals)}.${fraction}` : digits.slice(0, -decimals);
+}
+
+/** A configured price and what it prices: a tool of pricing.tools, or every other tool (pricing.default). */
+interface ConfiguredPrice {
+  tool: string;
+  price: ToolPrice;
+}
+
+/** Every configured price: the tools of pricing.tools in config order, then pricing.default. */
+function configuredPrices(cfg: Pick<CascetConfig, "pricing">): ConfiguredPrice[] {
+  const prices = Object.entries(cfg.pricing.tools).map(([tool, price]) => ({ tool, price }));
+  if (cfg.pricing.default) prices.push({ tool: "any other tool (pricing.default)", price: cfg.pricing.default });
+  return prices;
+}
+
+/** `price` in raw units of `asset`, or undefined when it does not convert (the gateway refuses it at start-up). */
+function tokenUnits(price: ToolPrice, asset: ResolvedAsset): bigint | undefined {
+  try {
+    return usdPriceToTokenUnits(price.price, asset);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What each priced tool costs in each token it accepts, one line per tool and
+ * token, such as `get_price: $0.01 = 5.85 WCSPR (5850000000 raw) at 585 tokens/USD`.
+ * A price that does not convert is left out: the gateway refuses to start
+ * with it, and says why.
+ */
+export function priceLines(cfg: Pick<CascetConfig, "assets" | "pricing">): string[] {
+  const lines: string[] = [];
+  for (const { tool, price } of configuredPrices(cfg)) {
+    for (const asset of assetsForPrice(cfg, price)) {
+      const raw = tokenUnits(price, asset);
+      if (raw === undefined) continue;
+      lines.push(
+        `${tool}: ${price.price} = ${formatTokenUnits(raw, asset.decimals)} ${asset.symbol} (${raw} raw) at ${asset.tokensPerUsd} tokens/USD`,
+      );
+    }
+  }
+  return lines;
+}
+
+/**
+ * Startup warnings for tools priced below the gas one settlement costs
+ * (EXPECTED_SETTLE_FEE_MOTES_BY_STYLE), for every asset that a facilitator
+ * other than the hosted one settles: that facilitator's fee payer, on the
+ * seller's side, pays the gas (the hosted facilitator pays its own). A price
+ * is valued in CSPR at the tokensPerUsd of the official Wrapped CSPR (one
+ * WCSPR is one CSPR): the asset itself, or else a Wrapped CSPR asset of the
+ * same config. Without one there is no CSPR price to compare with, and on
+ * casper:casper a note gives the gas instead.
+ */
+export function settleFeeWarnings(cfg: Pick<CascetConfig, "network" | "assets" | "facilitators" | "pricing">): string[] {
+  const warnings: string[] = [];
+  const wcsprAsset = cfg.assets.find(asset => isOfficialWcspr(cfg.network, asset.packageHash));
+  for (const asset of cfg.assets) {
+    if (isHostedFacilitatorUrl(facilitatorFor(cfg, asset).url)) continue;
+    const prices = configuredPrices(cfg).filter(({ price }) => assetsForPrice(cfg, price).some(accepted => accepted.id === asset.id));
+    if (prices.length === 0) continue;
+    const feeMotes = BigInt(EXPECTED_SETTLE_FEE_MOTES_BY_STYLE[asset.authorization]);
+    const fee = `about ${formatTokenUnits(feeMotes, CSPR_DECIMALS)} CSPR`;
+    const payer = `the fee payer of facilitator "${asset.facilitator}" (not the hosted one)`;
+    const rate = isOfficialWcspr(cfg.network, asset.packageHash) ? asset : wcsprAsset;
+    if (rate === undefined) {
+      if (cfg.network === NETWORK_CASPER_MAINNET) {
+        warnings.push(
+          `NOTE: settling a payment in asset "${asset.id}" costs ${payer} ${fee} of gas; no Wrapped CSPR asset in this config ` +
+            "gives a CSPR price to compare the tool prices with, so check them by hand.",
+        );
+      }
+      continue;
+    }
+    const cheap = prices.filter(({ price }) => motesAt(price, rate) < feeMotes);
+    if (cheap.length === 0) continue;
+    const feeUsd = formatUsd(Number(feeMotes) / 10 ** CSPR_DECIMALS / rate.tokensPerUsd);
+    warnings.push(
+      `WARNING: ${listPrices(cheap)} ${cheap.length === 1 ? "costs" : "cost"} less than settling a payment in asset "${asset.id}" ` +
+        `costs in gas: ${fee} (${feeUsd} at ${rate.tokensPerUsd} WCSPR per USD), paid by ${payer}; ` +
+        `raise ${cheap.length === 1 ? "that price" : "those prices"}, or each paid call costs more than it earns.`,
+    );
+  }
+  return warnings;
+}
+
+/** `price` in motes at the rate of `wcspr` (one WCSPR is one CSPR); 0 when it rounds to nothing. */
+function motesAt(price: ToolPrice, wcspr: ResolvedAsset): bigint {
+  const raw = tokenUnits(price, wcspr) ?? 0n;
+  const shift = CSPR_DECIMALS - wcspr.decimals;
+  return shift >= 0 ? raw * 10n ** BigInt(shift) : raw / 10n ** BigInt(-shift);
+}
+
+/** A US dollar amount to two significant digits, without an exponent: 0.0024957 is "$0.0025". */
+function formatUsd(amount: number): string {
+  return `$${amount.toLocaleString("en-US", { maximumSignificantDigits: 2, useGrouping: false })}`;
+}
+
+/** "a ($0.001)", "a ($0.001) and b ($0.002)", "a ($0.001), b ($0.002) and 3 more". */
+function listPrices(prices: ConfiguredPrice[], max = 5): string {
+  const named = prices.slice(0, max).map(({ tool, price }) => `${tool} (${price.price})`);
+  const more = prices.length - named.length;
+  if (more > 0) return `${named.join(", ")} and ${more} more`;
+  return named.length > 1 ? `${named.slice(0, -1).join(", ")} and ${named.at(-1)}` : (named[0] ?? "");
 }

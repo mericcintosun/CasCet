@@ -311,13 +311,26 @@ Wrapped CSPR).
 - Shutdown (`close()`, SIGINT/SIGTERM): new calls get 503 and calls in flight
   may finish settling and writing their receipts, for at most the longest
   paid call (see the buyer timeouts above: 165 s with the defaults, up to
-  190 s with a node configured and a tool that settles before it runs). Give
-  the process supervisor a stop timeout at least that long. A second signal
-  exits at once.
+  190 s with a node configured and a tool that settles before it runs). The
+  gateway logs this bound at start-up (`on shutdown, calls in flight get up
+  to 165 s to finish`) and exposes it as `drainTimeoutMs`. Give the process
+  supervisor a stop timeout at least that long (systemd `TimeoutStopSec`,
+  Docker `stop_grace_period`). Under `cascet wrap` or the gateway's own bin,
+  a second signal exits at once (code 1), and an upstream lost for good
+  closes the gateway and exits 1 so the supervisor restarts it.
+  `gatewayProcessHooks()` gives an embedding process the same handling.
+- `cascet wrap` prints at start-up what each tool costs in each token it
+  accepts, such as `get_price: $0.01 = 5.85 WCSPR (5850000000 raw) at 585
+  tokens/USD`. For a token settled by a facilitator other than the hosted
+  one, whose fee payer (on your side) pays the gas of every settle, it warns
+  about each tool priced below that gas (see `EXPECTED_SETTLE_FEE_MOTES_BY_STYLE`
+  in `@cascet/core`), valuing prices in CSPR at the `tokensPerUsd` of an
+  official Wrapped CSPR asset of the config.
 - Browser requests carrying an `Origin` that is not allowlisted get HTTP 403.
 - `GET /receipts`: off unless `receipts.expose` is `"token"` (see *Receipts
   and privacy* below).
-- `GET /pricing` (`assets`, and per tool its `accepts`:
+- `GET /pricing` (`assets`, each with the `tokensPerUsd` its USD prices
+  convert at, and per tool its `accepts`:
   token id, symbol, package hash, raw amount, authorization style). As on
   single-token gateways, the top-level `asset` is the preferred (first) token
   and each tool's `amountRaw` is in that token; a tool that does not accept

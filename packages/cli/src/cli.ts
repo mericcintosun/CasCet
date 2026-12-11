@@ -13,7 +13,7 @@ import {
 import { checkArgs, CliError, CONNECT_FLAGS, parseArgs, type ParsedArgs } from "./args.js";
 import { resolveConnectConfig } from "./connect-config.js";
 import { initNextSteps, initTemplate } from "./init-template.js";
-import { formatConfigIssues, literalSecretWarnings, wrapWarnings } from "./wrap-check.js";
+import { formatConfigIssues, literalSecretWarnings, priceLines, settleFeeWarnings, wrapWarnings } from "./wrap-check.js";
 
 try {
   await main(parseArgs(process.argv.slice(2)));
@@ -69,15 +69,21 @@ async function wrap(configArg?: string): Promise<void> {
     throw new CliError(`invalid config ${configPath}:\n${formatConfigIssues(parsed.error.issues)}`);
   }
   const cfg = parsed.data;
+  const prices = priceLines(cfg);
+  if (prices.length > 0) {
+    console.log("[cascet] tool prices, converted at each asset's tokensPerUsd (a fixed rate you keep by hand):");
+    for (const line of prices) console.log(`[cascet]   ${line}`);
+  }
   const file = { path: configPath, mode: statSync(configPath).mode };
-  for (const warning of [...wrapWarnings(cfg), ...literalSecretWarnings(cfg, file)]) console.error(`[cascet] ${warning}`);
+  for (const warning of [...wrapWarnings(cfg), ...literalSecretWarnings(cfg, file), ...settleFeeWarnings(cfg)]) {
+    console.error(`[cascet] ${warning}`);
+  }
 
   // Loaded lazily so buyers (connect, account-hash) never load the gateway stack.
-  const { startGateway } = await import("@cascet/gateway");
-  const gateway = await startGateway(cfg);
-  for (const signal of ["SIGINT", "SIGTERM"] as const) {
-    process.on(signal, () => void gateway.close().finally(() => process.exit(0)));
-  }
+  const { gatewayProcessHooks, startGateway } = await import("@cascet/gateway");
+  // SIGINT/SIGTERM let calls in flight finish (a second one exits at once); a lost upstream exits 1, for a supervisor to restart.
+  const hooks = gatewayProcessHooks();
+  hooks.attach(await startGateway(cfg, { onFatal: hooks.onFatal }));
 }
 
 /** `cascet connect <gateway mcp url>`: stdio bridge that pays x402 challenges within mandatory limits. */

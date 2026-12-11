@@ -1,4 +1,5 @@
 export { startGateway, type GatewayHealth, type GatewayOptions, type RunningGateway } from "./server.js";
+export { gatewayProcessHooks, STOP_SIGNALS, type GatewayProcess, type GatewayProcessHooks, type StopSignal } from "./process-hooks.js";
 export { buildDiscovery, type DiscoveryDocument, type DiscoveryResource } from "./discovery.js";
 export {
   assetAmountFor,

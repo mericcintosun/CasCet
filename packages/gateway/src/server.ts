@@ -162,7 +162,13 @@ export interface RunningGateway {
   /** MCP endpoint URL. */
   url: string;
   health: () => GatewayHealth;
+  /** Stop: lets calls in flight finish for at most `drainTimeoutMs`, then cuts them. */
   close: () => Promise<void>;
+  /**
+   * The longest close() waits for calls in flight (GatewayOptions.drainTimeoutMs). A process
+   * supervisor's stop timeout must be at least this long, or it kills calls that may be settling.
+   */
+  drainTimeoutMs: number;
 }
 
 interface JsonRpcRequest {
@@ -1167,6 +1173,8 @@ export async function startGateway(config: CascetConfig, options: GatewayOptions
         packageHash: asset.packageHash,
         decimals: asset.decimals,
         authorizationStyle: asset.authorization,
+        // The fixed rate (tokens one US dollar buys) every USD price converts at, kept by hand in the config.
+        tokensPerUsd: asset.tokensPerUsd,
       })),
       tools: [...snapshot.pricedToolNames, ...snapshot.freeToolNames].map(name => {
         const policy = snapshot.policyOf(name);
@@ -1312,6 +1320,10 @@ export async function startGateway(config: CascetConfig, options: GatewayOptions
   }
   log.info(`    on-chain settlement check: ${preemption ? "on" : "off (set settlement.nodeUrl to enable)"}`);
   log.info(
+    `    on shutdown, calls in flight get up to ${Math.ceil(drainTimeoutMs / 1_000)} s to finish: ` +
+      "give the process supervisor a stop timeout at least that long",
+  );
+  log.info(
     `    GET /receipts: ${receiptsToken === undefined ? 'off (receipts.expose "off")' : `only with the bearer token in ${RECEIPTS_TOKEN_ENV}`}`,
   );
   const hosted = rail.assets.filter(asset => isHostedFacilitatorUrl(facilitatorFor(cfg, asset).url)).map(asset => asset.id);
@@ -1355,7 +1367,7 @@ export async function startGateway(config: CascetConfig, options: GatewayOptions
     return closing;
   }
 
-  return { port: address.port, host: address.address, url, health, close };
+  return { port: address.port, host: address.address, url, health, close, drainTimeoutMs };
 }
 
 /** Whether `promise` settled within `ms`. */

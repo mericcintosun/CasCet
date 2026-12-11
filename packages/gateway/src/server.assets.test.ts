@@ -793,16 +793,17 @@ describe("pricing and discovery documents list every token", () => {
     await withTwoAssets({ config, tools: [{ name: "paid_tool" }, { name: "wcspr_tool" }, { name: "free_tool" }] }, async h => {
       const pricing = (await (await fetch(`${h.base}/pricing`)).json()) as {
         asset: { symbol: string; packageHash: string };
-        assets: Array<{ id: string; packageHash: string; authorizationStyle: string }>;
+        assets: Array<{ id: string; packageHash: string; authorizationStyle: string; tokensPerUsd: number }>;
         tools: Array<{ name: string; amountRaw?: string; asset?: string; accepts?: Array<{ asset: string; amountRaw: string; authorizationStyle: string }> }>;
       };
       assert.deepEqual(pricing.asset, { symbol: "CASCET", packageHash: LEGACY_TOKEN }, "the preferred token, as before");
       assert.deepEqual(
-        pricing.assets.map(asset => [asset.id, asset.packageHash, asset.authorizationStyle]),
+        pricing.assets.map(asset => [asset.id, asset.packageHash, asset.authorizationStyle, asset.tokensPerUsd]),
         [
-          ["cascet", LEGACY_TOKEN, "legacy-amount"],
-          ["wcspr", WCSPR_TOKEN, "cep3009-value"],
+          ["cascet", LEGACY_TOKEN, "legacy-amount", 50],
+          ["wcspr", WCSPR_TOKEN, "cep3009-value", 20],
         ],
+        "each token with the rate its USD prices convert at",
       );
       const byName = new Map(pricing.tools.map(tool => [tool.name, tool]));
       assert.deepEqual(
