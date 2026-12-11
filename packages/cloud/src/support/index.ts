@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Request } from "express";
+import { rateLimit } from "express-rate-limit";
 import { normalizePublicKey } from "../auth.js";
 import { CATALOG, isSku, type Product } from "../catalog.js";
 import { CloudHttpError, type CloudContext, type CloudModule } from "../context.js";
 import { nanoToUsd } from "../money.js";
+import { byAccount, byIp, limitOptions } from "../rate-limit.js";
 import { IntakeError, parseIntake, refuseSecrets } from "./intake.js";
 
 /**
@@ -97,17 +99,21 @@ export function supportRoutes(ctx: CloudContext): Router {
   const sql = ctx.db.sql;
   const session = ctx.auth.requireSession();
   const admin = ctx.auth.requireAdmin();
+  // Per client IP before the session lookup, as in the other modules; customer
+  // routes also per account after it (an attacker rotating IPs still has one account).
+  const apiLimit = rateLimit(limitOptions({ perMinute: 120, key: byIp }));
+  const accountLimit = rateLimit(limitOptions({ perMinute: 60, key: byAccount }));
   const actor = (req: Request) => `key:${req.cloud!.publicKey}`;
   const orderById = (id: string) => sql.prepare("SELECT * FROM orders WHERE id = ?").get(id) as OrderRow | undefined;
 
   // --- customer ---
 
-  router.get("/v1/orders", session, (req, res) => {
+  router.get("/v1/orders", apiLimit, session, accountLimit, (req, res) => {
     const rows = sql.prepare("SELECT * FROM orders WHERE account_id = ? ORDER BY created_at DESC LIMIT 200").all(req.cloud!.accountId) as unknown as OrderRow[];
     res.json({ orders: rows.map(customerOrder) });
   });
 
-  router.post("/v1/orders/:id/intake", session, (req, res) => {
+  router.post("/v1/orders/:id/intake", apiLimit, session, accountLimit, (req, res) => {
     const order = orderById(String(req.params.id));
     // Another account's order looks the same as a missing one.
     if (!order || order.account_id !== req.cloud!.accountId) throw new CloudHttpError(404, "not_found", "no such order on this account");
@@ -131,7 +137,7 @@ export function supportRoutes(ctx: CloudContext): Router {
 
   // --- admin ---
 
-  router.get("/v1/admin/orders", admin, (req, res) => {
+  router.get("/v1/admin/orders", apiLimit, admin, (req, res) => {
     const status = typeof req.query.status === "string" && req.query.status !== "" ? req.query.status : undefined;
     if (status !== undefined && !(ORDER_STATUSES as readonly string[]).includes(status)) {
       throw new CloudHttpError(400, "bad_request", `status must be one of ${ORDER_STATUSES.join(", ")}`);
@@ -144,7 +150,7 @@ export function supportRoutes(ctx: CloudContext): Router {
     res.json({ orders: rows.map(adminOrder) });
   });
 
-  router.post("/v1/admin/orders/:id", admin, (req, res) => {
+  router.post("/v1/admin/orders/:id", apiLimit, admin, (req, res) => {
     const order = orderById(String(req.params.id));
     if (!order) throw new CloudHttpError(404, "not_found", "no such order");
     const body = bodyOf(req);
@@ -174,7 +180,7 @@ export function supportRoutes(ctx: CloudContext): Router {
     res.json({ order: adminOrder(orderById(order.id)!) });
   });
 
-  router.post("/v1/admin/grants", admin, (req, res) => {
+  router.post("/v1/admin/grants", apiLimit, admin, (req, res) => {
     const body = bodyOf(req);
     const product = body.product;
     if (typeof product !== "string" || !PRODUCTS.has(product)) throw new CloudHttpError(400, "bad_request", "product must be hosted_gateway, team or support");
@@ -209,7 +215,7 @@ export function supportRoutes(ctx: CloudContext): Router {
     res.json({ accountId, product, source, until: untilIso, ref, entitlement: ctx.ledger.entitlementState(accountId, product as Product, ctx.now()) });
   });
 
-  router.post("/v1/admin/refunds", admin, (req, res) => {
+  router.post("/v1/admin/refunds", apiLimit, admin, (req, res) => {
     const body = bodyOf(req);
     const paymentId = text("paymentId", body.paymentId, 100, true)!;
     const txHash = typeof body.txHash === "string" ? body.txHash.trim().toLowerCase() : "";
@@ -240,7 +246,7 @@ export function supportRoutes(ctx: CloudContext): Router {
     });
   });
 
-  router.get("/v1/admin/accounts", admin, (_req, res) => {
+  router.get("/v1/admin/accounts", apiLimit, admin, (_req, res) => {
     const accounts = sql.prepare("SELECT id, created_at, label FROM accounts ORDER BY created_at DESC LIMIT 500").all() as Array<{
       id: string;
       created_at: string;
@@ -260,7 +266,7 @@ export function supportRoutes(ctx: CloudContext): Router {
     });
   });
 
-  router.get("/v1/admin/payments", admin, (req, res) => {
+  router.get("/v1/admin/payments", apiLimit, admin, (req, res) => {
     const limit = Math.min(Math.max(Number.parseInt(String(req.query.limit ?? "100"), 10) || 100, 1), 1000);
     const rows = sql
       .prepare(
@@ -288,7 +294,7 @@ export function supportRoutes(ctx: CloudContext): Router {
     });
   });
 
-  router.post("/v1/admin/ledger/verify", admin, (req, res) => {
+  router.post("/v1/admin/ledger/verify", apiLimit, admin, (req, res) => {
     const result = ctx.ledger.verifyChain();
     ctx.audit(actor(req), "admin.ledger.verify", undefined, result);
     res.json(result);

@@ -180,3 +180,30 @@ describe("admin routes", () => {
     assert.equal(auditCount("admin.ledger.verify"), 1);
   });
 });
+
+describe("rate limits", () => {
+  /** A request through the local proxy, which names the client in X-Forwarded-For. */
+  async function from(client: string, method: string, path: string, token: string) {
+    const res = await fetch(`${cloud.url}${path}`, { method, headers: { authorization: `Bearer ${token}`, "x-forwarded-for": client } });
+    return { status: res.status, body: (await res.json()) as Record<string, any> };
+  }
+
+  it("limit the routes per client IP, 120 a minute (the ledger check walks the whole chain)", async () => {
+    for (let i = 0; i < 120; i++) assert.equal((await from("203.0.113.70", "POST", "/v1/admin/ledger/verify", adminToken)).status, 200);
+    const refused = await from("203.0.113.70", "POST", "/v1/admin/ledger/verify", adminToken);
+    assert.equal(refused.status, 429);
+    assert.equal(refused.body.error.code, "rate_limited");
+    // The bucket is the client's, not the route's or the proxy's.
+    assert.equal((await from("203.0.113.70", "GET", "/v1/orders", customerToken)).status, 429);
+    assert.equal((await from("203.0.113.71", "POST", "/v1/admin/ledger/verify", adminToken)).status, 200);
+  });
+
+  it("limit customer routes per account as well, 60 a minute, whatever IP each request comes from", async () => {
+    const token = await signIn(cloud, throwawayKey());
+    for (let i = 0; i < 60; i++) assert.equal((await from(`198.51.100.${i + 1}`, "GET", "/v1/orders", token)).status, 200);
+    const refused = await from("198.51.100.200", "GET", "/v1/orders", token);
+    assert.equal(refused.status, 429);
+    assert.equal(refused.body.error.code, "rate_limited");
+    assert.equal((await from("198.51.100.200", "GET", "/v1/orders", customerToken)).status, 200);
+  });
+});
