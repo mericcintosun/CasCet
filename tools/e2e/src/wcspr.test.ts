@@ -35,8 +35,9 @@ describe("WCSPR wrap: facts", () => {
 
   test("the consumption estimate starts from the recorded deposit and adds the cargo purse on first use", () => {
     assert.equal(RECORDED_DEPOSIT_CONSUMED_MOTES, BigInt(wcsprDepositResult.execution_info.execution_result.Version2.consumed));
-    assert.equal(estimateWrapConsumedMotes(true), 1_487_646_582n);
-    assert.equal(estimateWrapConsumedMotes(false), 1_487_646_582n + CARGO_PURSE_SETUP_MOTES);
+    // No allowance for the proxy: the pinned 41 KB proxy consumed 0.9836 CSPR on testnet (445a2861…), below the recording.
+    assert.equal(estimateWrapConsumedMotes(true), 987_646_582n);
+    assert.equal(estimateWrapConsumedMotes(false), 987_646_582n + CARGO_PURSE_SETUP_MOTES);
     assert.ok(DEFAULT_WRAP_GAS_MOTES >= 2n * estimateWrapConsumedMotes(false), "the default limit has 2x headroom over the worst estimate");
   });
 });
@@ -44,7 +45,7 @@ describe("WCSPR wrap: facts", () => {
 describe("WCSPR wrap: expected cost", () => {
   test("first wrap of an account (no cargo purse yet) with the default limit", () => {
     const plan = planWrap(5n * CSPR, DEFAULT_WRAP_GAS_MOTES, false);
-    const consumed = 4_187_646_582n;
+    const consumed = 3_687_646_582n;
     assert.equal(plan.estimatedConsumedMotes, consumed);
     assert.equal(plan.estimatedRefundMotes, ((10n * CSPR - consumed) * 75n) / 100n);
     assert.equal(plan.estimatedNetGasMotes, 10n * CSPR - plan.estimatedRefundMotes);
@@ -61,26 +62,26 @@ describe("WCSPR wrap: expected cost", () => {
     assert.throws(() => planWrap(0n, DEFAULT_WRAP_GAS_MOTES, true), /more than 0 CSPR/);
     assert.throws(
       () => planWrap(CSPR, 4n * CSPR, false),
-      /a gas limit of 4\.00 CSPR is below 5\.45 CSPR, 1\.3 × the estimated consumption of 4\.19 CSPR/,
+      /a gas limit of 4\.00 CSPR is below 4\.80 CSPR, 1\.3 × the estimated consumption of 3\.69 CSPR/,
     );
-    // Above the estimate (4.19 CSPR) but within the headroom: an out-of-gas revert would burn all of it.
-    assert.throws(() => planWrap(CSPR, 5n * CSPR, false), /below 5\.45 CSPR/);
-    assert.throws(() => planWrap(CSPR, 5_440_000_000n, undefined), /below 5\.45 CSPR/, "an unknown cargo purse counts as missing");
-    assert.doesNotThrow(() => planWrap(CSPR, 5_450_000_000n, false));
+    // Above the estimate (3.69 CSPR) but within the headroom: an out-of-gas revert would burn all of it.
+    assert.throws(() => planWrap(CSPR, 4_500_000_000n, false), /below 4\.80 CSPR/);
+    assert.throws(() => planWrap(CSPR, 4_790_000_000n, undefined), /below 4\.80 CSPR/, "an unknown cargo purse counts as missing");
+    assert.doesNotThrow(() => planWrap(CSPR, 4_800_000_000n, false));
     assert.doesNotThrow(() => planWrap(CSPR, 4n * CSPR, true));
   });
 
   test("a refused limit just below the minimum is named exactly, never rounded up to it", () => {
-    // --gas-cspr takes 9 decimals: 5.445 to 5.449999999 CSPR all rounded to "5.45" at two digits.
-    assert.throws(() => planWrap(CSPR, 5_449_000_000n, false), /^Error: a gas limit of 5\.449 CSPR is below 5\.45 CSPR,/);
-    assert.throws(() => planWrap(CSPR, 5_445_000_000n, false), /a gas limit of 5\.445 CSPR is below 5\.45 CSPR/);
-    assert.throws(() => planWrap(CSPR, 5_449_999_999n, undefined), /a gas limit of 5\.449999999 CSPR is below 5\.45 CSPR/);
+    // --gas-cspr takes 9 decimals: 4.795 to 4.799999999 CSPR all rounded to "4.80" at two digits.
+    assert.throws(() => planWrap(CSPR, 4_799_000_000n, false), /^Error: a gas limit of 4\.799 CSPR is below 4\.80 CSPR,/);
+    assert.throws(() => planWrap(CSPR, 4_795_000_000n, false), /a gas limit of 4\.795 CSPR is below 4\.80 CSPR/);
+    assert.throws(() => planWrap(CSPR, 4_799_999_999n, undefined), /a gas limit of 4\.799999999 CSPR is below 4\.80 CSPR/);
   });
 
   test("the smallest limit is ceil(1.3 × estimate) to 0.01 CSPR; afterwards the 2.5 CSPR floor of --gas-cspr governs", () => {
-    assert.equal(minWrapGasMotes(false), 5_450_000_000n);
-    assert.equal(minWrapGasMotes(undefined), 5_450_000_000n);
-    assert.equal(minWrapGasMotes(true), 1_940_000_000n);
+    assert.equal(minWrapGasMotes(false), 4_800_000_000n);
+    assert.equal(minWrapGasMotes(undefined), 4_800_000_000n);
+    assert.equal(minWrapGasMotes(true), 1_290_000_000n);
     assert.ok(minWrapGasMotes(true) < MIN_WRAP_GAS_MOTES);
     assert.ok(DEFAULT_WRAP_GAS_MOTES > minWrapGasMotes(false), "the default limit passes for a first wrap");
   });
@@ -90,10 +91,10 @@ describe("WCSPR wrap: expected cost", () => {
     const text = lines.join("\n");
     assert.match(text, /deposit \(attached value\):\s+5 CSPR → \+5 WCSPR/);
     assert.match(text, /gas limit \(charged up front\):\s+10 CSPR/);
-    assert.match(text, /estimated gas consumed:\s+~4\.19 CSPR \(first proxy call with attached CSPR: \+2\.7 CSPR to create the cargo purse\)/);
-    assert.match(text, /refund on success \(75% unused\):\s+~4\.36 CSPR/);
-    assert.match(text, /expected gas cost:\s+~5\.64 CSPR/);
-    assert.match(text, /expected total debit:\s+~10\.64 CSPR/);
+    assert.match(text, /estimated gas consumed:\s+~3\.69 CSPR \(first proxy call with attached CSPR: \+2\.7 CSPR to create the cargo purse\)/);
+    assert.match(text, /refund on success \(75% unused\):\s+~4\.73 CSPR/);
+    assert.match(text, /expected gas cost:\s+~5\.27 CSPR/);
+    assert.match(text, /expected total debit:\s+~10\.27 CSPR/);
     assert.match(text, /if it reverts:\s+10 CSPR of gas is burned, nothing is wrapped/);
     assert.match(text, /balance needed to submit:\s+15 CSPR/);
     assert.match(formatWrapPlan(planWrap(CSPR, 5n * CSPR, true)).join("\n"), /the account has a cargo purse/);

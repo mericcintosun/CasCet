@@ -9,7 +9,7 @@ const { Args, CLValue, CLTypeUInt8, PublicKey, SessionBuilder, Timestamp } = cas
 /**
  * Odra's proxy session, the way Odra's own livenet client calls a payable
  * entry point (one that takes attached CSPR, such as Wrapped CSPR's
- * `deposit`) from an account (odra-casper-rpc-client 2.9.1,
+ * `deposit`) from an account (odra-casper-rpc-client 2.11.0,
  * `deploy_entrypoint_call_with_proxy`).
  *
  * A contract cannot pull CSPR from an account's purse, so the session wasm
@@ -21,7 +21,7 @@ const { Args, CLValue, CLTypeUInt8, PublicKey, SessionBuilder, Timestamp } = cas
  * the return value under `__result`. The contract then sweeps the cargo purse.
  *
  * Session args (names and types as Odra builds them; byte-identical to testnet
- * WCSPR deposit 77fb850a…, see wcspr-fixtures.ts):
+ * WCSPR deposit 77fb850a…, see gas-fixtures.ts):
  *   package_hash    ByteArray(32)  contract package to call
  *   entry_point     String         entry point name
  *   args            List<U8>       the entry point's serialized RuntimeArgs ("00000000" = none)
@@ -30,13 +30,21 @@ const { Args, CLValue, CLTypeUInt8, PublicKey, SessionBuilder, Timestamp } = cas
  *                                  move at most this much out of the account's main purse
  *
  * Session code acts with the account's full authority, so the wasm is pinned
- * by size and SHA-256 and never loaded from anywhere else.
+ * by size and SHA-256. It is read only from the pinned crate in the local
+ * cargo registry or from an explicit `--proxy-wasm` path, and either copy must
+ * match the pin. The 2.11.0 file is the 41 KB build of Odra's proxy caller
+ * (odra #648, #714). Up to 2.10.x the crate still carried the 184 KB build
+ * from before #648 (184,758 bytes, sha256 16f0c0b8…). #648 changed how the
+ * proxy is built (dependencies, release profile), not what it does. The new
+ * file imports 13 host functions, all of them among the 26 the old one
+ * imported. None of them changes associated keys or thresholds, and none
+ * transfers to another account.
  */
 export const ODRA_PROXY_WASM = Object.freeze({
-  crate: "odra-casper-rpc-client-2.9.1",
+  crate: "odra-casper-rpc-client-2.11.0",
   file: "resources/proxy_caller_with_return.wasm",
-  bytes: 184_758,
-  sha256: "16f0c0b87706fe46a44c0cd12f7b5a7a1be9c4f7c6276e64b64df9c3a3c9de8a",
+  bytes: 41_012,
+  sha256: "d7de3cc9d8097dd8ac210d24cff21f402cf0c64f920d50c505338674d511dfdb",
 });
 
 /** Serialized empty RuntimeArgs: a u32 count of zero. */
@@ -77,8 +85,9 @@ export interface LocateOptions {
 
 /**
  * Path of the proxy wasm: the explicit one, or the first copy in the local cargo
- * registry. `cargo fetch` in `contracts/` downloads the crate (odra-cli 2.9.1
- * depends on it, checksum in contracts/Cargo.lock). Throws with that hint.
+ * registry. `cargo fetch --locked` in `contracts/` downloads the crate (odra-cli
+ * 2.11.0 depends on it through odra-casper-livenet-env, checksum in
+ * contracts/Cargo.lock). Throws with that hint.
  */
 export function locateOdraProxyWasm(opts: LocateOptions = {}): string {
   const exists = opts.exists ?? existsSync;
@@ -91,13 +100,13 @@ export function locateOdraProxyWasm(opts: LocateOptions = {}): string {
   if (!found) {
     throw new Error(
       `${ODRA_PROXY_WASM.file} of ${ODRA_PROXY_WASM.crate} is not in ${join(cargoHome, "registry", "src")}: ` +
-        "run `cargo fetch` in contracts/ (odra-cli 2.9.1 depends on it), or pass --proxy-wasm <path>",
+        "run `cargo fetch --locked` in contracts/ (odra-cli 2.11.0 depends on it), or pass --proxy-wasm <path>",
     );
   }
   return found;
 }
 
-/** Throws unless `bytes` is exactly the pinned Odra 2.9.1 proxy (size and SHA-256). */
+/** Throws unless `bytes` is exactly the pinned Odra 2.11.0 proxy (size and SHA-256). */
 export function verifyOdraProxyWasm(bytes: Uint8Array): void {
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   if (bytes.length !== ODRA_PROXY_WASM.bytes || sha256 !== ODRA_PROXY_WASM.sha256) {
@@ -150,9 +159,11 @@ export interface ProxySessionOptions {
 
 /**
  * Build the (unsigned) proxy session: a VmCasperV1 session marked
- * install/upgrade, as Odra submits every proxy call, which also puts the
- * 185 KB transaction in the install/upgrade lane (wasm lanes 4 and 5 take at
- * most 128 KB and 64 KB). Standard payment, gas price tolerance 1.
+ * install/upgrade, as Odra's livenet client still submits every proxy call
+ * (2.11.0), so it goes to the install/upgrade lane. By size alone the 41 KB
+ * transaction would now fit wasm lane 4 or 5 too (at most 128 KB and 64 KB);
+ * the 185 KB transaction of Odra up to 2.10.x did not. Standard payment, gas
+ * price tolerance 1.
  */
 export function buildProxySession(wasm: Uint8Array, call: ProxyCall, opts: ProxySessionOptions) {
   if (opts.paymentMotes <= 0n || opts.paymentMotes > BigInt(Number.MAX_SAFE_INTEGER)) {
