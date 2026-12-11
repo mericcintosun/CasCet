@@ -28,7 +28,6 @@ export const common: CommonDictionary = {
 
   facts: {
     tagline: "Ajan ödemeleri kontrolünde",
-    statusLine: "Casper test ağında canlı · Ana ağa geçiş Ocak 2027'de planlanıyor",
     feeLine: "Pilot süresince ücret yok: ödemeler doğrudan alıcıdan satıcıya gider.",
     securityLine: "İç güvenlik incelemeleri yapıldı; bağımsız bir denetim yapılmadı",
     testToken: "CX402 (CasCet'in test token'ı)",

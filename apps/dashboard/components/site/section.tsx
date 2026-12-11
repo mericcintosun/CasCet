@@ -54,21 +54,6 @@ export function IconTile({ icon: Icon, size = "md", className }: { icon: React.E
   );
 }
 
-/** The lime-outlined mono tag with a pulsing dot: use it for common.facts.statusLine. Renders a div (not inside <p>). */
-export function StatusTag({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <div
-      className={cn(
-        "inline-flex items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-1 font-mono text-[11px] text-foreground",
-        className,
-      )}
-    >
-      <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
-      {children}
-    </div>
-  );
-}
-
 /** The hero's fine-print line (icon + small muted text), e.g. common.facts.securityLine with ShieldCheck. */
 export function FinePrint({ icon: Icon, children, className }: { icon: React.ElementType; children: React.ReactNode; className?: string }) {
   return (

@@ -36,14 +36,12 @@ test("the Turkish page renders the Turkish strings, and the English page the Eng
   assert.equal(tr.lang, "tr");
   assert.equal(tr.hero.title, trHome.heading);
   assert.equal(tr.hero.lead, trHome.hero.lead);
-  assert.equal(tr.hero.status, trCommon.facts.statusLine);
   assert.equal(tr.hero.setLimits, trCommon.cta.setLimits);
   assert.equal(tr.how.steps[0]!.title, trHome.how.steps.limits.title);
   assert.equal(tr.limits.items[2]!.title, trHome.limits.items.perCall.title);
   assert.equal(tr.faq.items[0]!.q, trHome.faq.items.mcpX402.q);
   assert.equal(tr.closing.title, trHome.closing.title);
   assert.equal(en.hero.title, enHome.heading);
-  assert.equal(en.hero.status, enCommon.facts.statusLine);
 
   // No English sentence leaks into the Turkish view: every English dictionary sentence of the home page and of
   // the shared facts is absent from it (product names and program output are not sentences of the dictionary).
@@ -54,8 +52,15 @@ test("the Turkish page renders the Turkish strings, and the English page the Eng
   }
 });
 
-test("the first screen says what CasCet is, the status line and the main button, in both languages", () => {
-  assert.equal(homeView("en", null).hero.status, "Live on Casper testnet · Mainnet planned for January 2027");
+test("the first screen says what CasCet is and the main button, in both languages, with no status tag or note", () => {
+  // Owner decision of 2026-12-11: the hero has no "Live on Casper testnet · Mainnet planned…" tag and no note
+  // under its buttons ("Try it on Casper testnet first…"), in either language.
+  for (const lang of ["en", "tr"] as const) {
+    const hero = homeView(lang, null).hero as Record<string, unknown>;
+    assert.ok(!("status" in hero) && !("note" in hero) && !("statusSr" in hero), `${lang} hero`);
+  }
+  assert.ok(!("note" in enHome.hero) && !("note" in trHome.hero));
+  assert.ok(!("statusLine" in enCommon.facts) && !("statusLine" in trCommon.facts));
   assert.equal(plain(homeView("en", null).hero.title), "Let your AI agent pay, without losing control.");
   assert.match(homeView("en", null).hero.lead, /^CasCet is a spending limit for your AI agent/);
   assert.match(homeView("tr", null).hero.lead, /^CasCet, yapay zekâ ajanın için bir harcama limiti/);

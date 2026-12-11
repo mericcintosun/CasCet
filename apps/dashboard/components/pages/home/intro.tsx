@@ -3,10 +3,8 @@ import { ArrowRight, Store } from "lucide-react";
 import { rich } from "@/components/i18n/rich";
 import { ExternalLink } from "@/components/links";
 import { LogoMark } from "@/components/logo";
-import { StatusTag } from "@/components/site/section";
 import { Button } from "@/components/ui/button";
 import type { HomeView } from "@/lib/home-view";
-import { PUBLIC_TEST_GATEWAY_HREF } from "@/lib/home-view";
 import { localizedHref } from "@/lib/i18n/paths";
 import { BUILDATHON, COHORT, SET_LIMITS_HREF } from "@/lib/site";
 import { ScrollVideo } from "./scroll-video";
@@ -15,9 +13,10 @@ const BEAT = "text-balance text-4xl font-semibold leading-[1.05] tracking-tight 
 const gradient = (s: string) => <span className="text-gradient">{s}</span>;
 
 /**
- * The homepage opener: the old cinematic scroll video, shortened to 300vh. Beat 1 is the hero (status tag,
- * the page's h1, one sentence, the two buttons, the credentials), so the first screen says what CasCet is
- * and what to do next. Beat 2 is the old question, beat 3 the lockup without its small sub-line.
+ * The homepage opener: the old cinematic scroll video, shortened to 300vh. Beat 1 is the hero (the page's h1,
+ * one sentence, the two buttons, the credentials), so the first screen says what CasCet is and what to do
+ * next (the owner removed the status tag and the note under the buttons on 2026-12-11). Beat 2 is the old
+ * question, beat 3 the lockup without its small sub-line.
  */
 export function HomeIntro({ view }: { view: HomeView }) {
   const { lang, hero, intro } = view;
@@ -35,13 +34,6 @@ export function HomeIntro({ view }: { view: HomeView }) {
             aria-hidden
             className="absolute -inset-x-8 -inset-y-16 -z-10 bg-[radial-gradient(closest-side,hsl(228_16%_5%/0.7),transparent)]"
           />
-          <Link
-            href={localizedHref(lang, PUBLIC_TEST_GATEWAY_HREF)}
-            className="mb-6 rounded-md transition-opacity hover:opacity-80"
-          >
-            <span className="sr-only">{hero.statusSr} </span>
-            <StatusTag>{hero.status}</StatusTag>
-          </Link>
           <h1 className={BEAT}>{rich(hero.title, { em: gradient })}</h1>
           <p className="mx-auto mt-6 max-w-xl text-pretty text-base leading-relaxed text-foreground/85 sm:text-lg">{hero.lead}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -58,7 +50,6 @@ export function HomeIntro({ view }: { view: HomeView }) {
               </Link>
             </Button>
           </div>
-          <p className="mt-4 text-sm text-muted-foreground">{hero.note}</p>
           {(COHORT || BUILDATHON) && (
             <p className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 font-mono text-[11px] text-muted-foreground">
               <span className="sr-only">{hero.credentialsSr} </span>

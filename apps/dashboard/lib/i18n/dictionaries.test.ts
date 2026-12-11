@@ -91,7 +91,6 @@ test("no dictionary uses a banned phrase", () => {
 
 test("the owner-approved English lines are word for word", () => {
   const { facts } = getDictionary("en").common;
-  assert.equal(facts.statusLine, "Live on Casper testnet · Mainnet planned for January 2027");
   assert.equal(facts.feeLine, "No fees during the pilot: payments go straight from the buyer to the seller.");
   assert.equal(facts.securityLine, "Internal security reviews, not externally audited");
   assert.equal(facts.testToken, "CX402 (CasCet test token)");

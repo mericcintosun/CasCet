@@ -65,7 +65,6 @@ export function sellPageView(lang: Lang) {
     lang,
     applyId: APPLY_ID,
     diyId: DIY_ID,
-    statusLine: facts.statusLine,
     header: sell.header,
     steps: { ...sell.steps, items: steps },
     apply: sell.apply,

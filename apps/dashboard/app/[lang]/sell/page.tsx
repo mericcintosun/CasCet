@@ -3,7 +3,7 @@ import { ArrowRight, Info, Wrench } from "lucide-react";
 import { ApplyBand } from "@/components/pages/sell/apply-band";
 import { DoItYourself } from "@/components/pages/sell/do-it-yourself";
 import { SellSteps } from "@/components/pages/sell/sell-steps";
-import { Section, StatusTag, FinePrint } from "@/components/site/section";
+import { Section, FinePrint } from "@/components/site/section";
 import { rich } from "@/components/i18n/rich";
 import { ExternalLink } from "@/components/links";
 import { Reveal } from "@/components/landing/reveal";
@@ -51,11 +51,10 @@ export default async function SellPage({ params }: PageParams) {
 
   return (
     <>
-      {/* Title block: the old hero atmosphere (aurora, grain), the status tag, h1, one lead and two buttons. */}
+      {/* Title block: the old hero atmosphere (aurora, grain), h1, one lead and two buttons (no status tag since 2026-12-11). */}
       <section className="grain relative overflow-hidden border-b border-border">
         <div aria-hidden className="aurora absolute inset-0" />
         <div className="relative mx-auto max-w-6xl px-6 pb-20 pt-16 sm:pb-24 sm:pt-24">
-          <StatusTag className="mb-6">{v.statusLine}</StatusTag>
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">{v.header.eyebrow}</p>
           <h1 className="mt-3 max-w-3xl text-balance text-3xl font-semibold tracking-tight sm:text-4xl">{v.header.title}</h1>
           <p className="mt-5 max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground">{v.header.lead}</p>

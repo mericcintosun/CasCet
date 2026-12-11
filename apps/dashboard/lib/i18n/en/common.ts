@@ -35,7 +35,6 @@ export const common = {
   /** Lines several pages repeat word for word. Owner-approved wording (2026-12-11): do not paraphrase. */
   facts: {
     tagline: "Agent payments, under control",
-    statusLine: "Live on Casper testnet · Mainnet planned for January 2027",
     feeLine: "No fees during the pilot: payments go straight from the buyer to the seller.",
     securityLine: "Internal security reviews, not externally audited",
     testToken: "CX402 (CasCet test token)",

@@ -16,8 +16,6 @@ export const home = {
   hero: {
     lead: "CasCet is a spending limit for your AI agent: it pays for the tools it needs, one call at a time, and never more than you allow.",
     sell: "Sell your tools",
-    note: "Try it on Casper testnet first. You need no tokens to see a limit at work.",
-    statusSr: "Status:",
     credentialsSr: "Recognition:",
   },
 

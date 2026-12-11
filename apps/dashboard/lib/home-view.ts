@@ -103,13 +103,10 @@ export function homeView(lang: Lang, prices: GatewayPrices | null) {
   return {
     lang,
     hero: {
-      status: facts.statusLine,
       title: t.heading,
       lead: t.hero.lead,
       setLimits: d.common.cta.setLimits,
       sell: t.hero.sell,
-      note: t.hero.note,
-      statusSr: t.hero.statusSr,
       credentialsSr: t.hero.credentialsSr,
       cohort: facts.cohort,
       buildathon: facts.buildathon,

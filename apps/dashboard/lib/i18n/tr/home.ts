@@ -12,8 +12,6 @@ export const home: HomeDictionary = {
   hero: {
     lead: "CasCet, yapay zekâ ajanın için bir harcama limiti: ajanın ihtiyaç duyduğu araçlar için çağrı başına öder ve asla izin verdiğinden fazlasını harcamaz.",
     sell: "Araçlarını sat",
-    note: "Önce Casper test ağında dene. Limitin çalıştığını görmek için hiç token gerekmez.",
-    statusSr: "Durum:",
     credentialsSr: "Başarılar:",
   },
 

@@ -43,8 +43,8 @@ test("the Turkish page uses the Turkish strings, and the English page the Englis
   assert.equal(tr.header.title, trSell.header.title);
   assert.equal(tr.header.title, "Araçlarını yapay zekâ ajanlarına sat");
   assert.equal(en.header.title, enSell.header.title);
-  assert.equal(tr.statusLine, trCommon.facts.statusLine);
-  assert.equal(en.statusLine, enCommon.facts.statusLine);
+  // Owner decision of 2026-12-11: no status tag on /sell.
+  assert.ok(!("statusLine" in tr) && !("statusLine" in en));
   assert.deepEqual(
     tr.steps.items.map((s) => s.title),
     [trSell.steps.wrap.title, trSell.steps.price.title, trSell.steps.paid.title],

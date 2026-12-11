@@ -41,8 +41,8 @@ function FooterCol({ title, children }: { title: string; children: React.ReactNo
 }
 
 /**
- * The footer of every page (app/[lang]/layout.tsx), in the old look: logo with the tagline, a one-line blurb,
- * the status line and the X and GitHub squares; then Product, Developers and Contact; then a mono bottom row
+ * The footer of every page (app/[lang]/layout.tsx), in the old look: logo with the tagline, a one-line blurb
+ * and the X and GitHub squares; then Product, Developers and Contact; then a mono bottom row
  * with the license and the two credentials. Text from common (footer, facts, cta, ui); links from lib/site.ts.
  */
 export function SiteFooter({ lang, t }: { lang: Lang; t: CommonDictionary }) {
@@ -61,7 +61,6 @@ export function SiteFooter({ lang, t }: { lang: Lang; t: CommonDictionary }) {
           <div className="max-w-xs">
             <Logo subtitle={t.facts.tagline} />
             <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{f.blurb}</p>
-            <p className="mt-3 font-mono text-[11px] leading-relaxed text-muted-foreground">{t.facts.statusLine}</p>
             <ul aria-label={f.socialLabel} className="mt-5 flex items-center gap-2">
               <li>
                 <a href={X_URL} target="_blank" rel="noopener noreferrer" aria-label={`${xLabel} ${t.ui.newTab}`} className={SOCIAL}>
