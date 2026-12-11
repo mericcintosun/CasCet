@@ -1,0 +1,14 @@
+# GitHub requests a review from the code owners of every path a pull request
+# changes. When several lines match a path, the last one wins.
+
+* @mericcintosun
+
+# The payment path: the contracts, the buyer client that enforces the spending
+# limits, the paid gateway, and the end-to-end settlement tools.
+/contracts/ @mericcintosun
+/packages/client/ @mericcintosun
+/packages/gateway/ @mericcintosun
+/tools/e2e/ @mericcintosun
+
+# CI, release and dependency-update configuration.
+/.github/ @mericcintosun
