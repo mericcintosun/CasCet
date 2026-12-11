@@ -7,6 +7,9 @@ import {
   facilitatorAuthorization,
   facilitatorFor,
   isKnownCep3009Asset,
+  isLegacyAmountToken,
+  isOfficialWcspr,
+  NETWORK_CASPER_TESTNET,
   usdPriceToTokenUnits,
 } from "@cascet/core";
 import { hostedPreflightAssets } from "@cascet/gateway";
@@ -14,6 +17,8 @@ import { TESTNET_WCSPR } from "./wcspr.js";
 
 const example = (file: string) =>
   JSON.parse(readFileSync(new URL(`../../../examples/wrap-third-party/${file}`, import.meta.url), "utf8")) as Record<string, unknown>;
+const registryConfig = () =>
+  JSON.parse(readFileSync(new URL("../../../registry/casper-defi-data.config.json", import.meta.url), "utf8")) as Record<string, unknown>;
 
 describe("example configs", () => {
   const wcspr = example("cascet.wcspr.config.json");
@@ -52,5 +57,19 @@ describe("example configs", () => {
     const cfg = cascetConfigSchema.parse(filled(wcspr));
     assert.equal(usdPriceToTokenUnits(cfg.pricing.tools["echo"]!.price, cfg.asset), 50_000_000n);
     assert.equal(usdPriceToTokenUnits(cfg.pricing.tools["trigger-long-running-operation"]!.price, cfg.asset), 2_500_000_000n);
+  });
+
+  test("call CasCet's own token CX402, and only the official Wrapped CSPR WCSPR (CHAIN-3, PRODUCT-13)", () => {
+    for (const [file, raw] of [
+      ["cascet.config.json", legacy],
+      ["registry/casper-defi-data.config.json", registryConfig()],
+    ] as const) {
+      const asset = raw["asset"] as { packageHash: string; name: string; symbol: string };
+      assert.ok(isLegacyAmountToken(asset.packageHash), file);
+      assert.deepEqual([asset.name, asset.symbol], ["CasCet X402 Token", "CX402"], file);
+    }
+    const official = wcspr["asset"] as { packageHash: string; symbol: string };
+    assert.ok(isOfficialWcspr(NETWORK_CASPER_TESTNET, official.packageHash));
+    assert.equal(official.symbol, "WCSPR");
   });
 });

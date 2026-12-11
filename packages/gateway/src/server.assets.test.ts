@@ -31,6 +31,7 @@ import {
   PAYER,
   paymentHeader,
   payInAsset,
+  RECEIPTS_ENV,
   receipts,
   rpcCall,
   startTwoAssetHarness,
@@ -792,16 +793,17 @@ describe("pricing and discovery documents list every token", () => {
     await withTwoAssets({ config, tools: [{ name: "paid_tool" }, { name: "wcspr_tool" }, { name: "free_tool" }] }, async h => {
       const pricing = (await (await fetch(`${h.base}/pricing`)).json()) as {
         asset: { symbol: string; packageHash: string };
-        assets: Array<{ id: string; packageHash: string; authorizationStyle: string }>;
+        assets: Array<{ id: string; packageHash: string; authorizationStyle: string; tokensPerUsd: number }>;
         tools: Array<{ name: string; amountRaw?: string; asset?: string; accepts?: Array<{ asset: string; amountRaw: string; authorizationStyle: string }> }>;
       };
       assert.deepEqual(pricing.asset, { symbol: "CASCET", packageHash: LEGACY_TOKEN }, "the preferred token, as before");
       assert.deepEqual(
-        pricing.assets.map(asset => [asset.id, asset.packageHash, asset.authorizationStyle]),
+        pricing.assets.map(asset => [asset.id, asset.packageHash, asset.authorizationStyle, asset.tokensPerUsd]),
         [
-          ["cascet", LEGACY_TOKEN, "legacy-amount"],
-          ["wcspr", WCSPR_TOKEN, "cep3009-value"],
+          ["cascet", LEGACY_TOKEN, "legacy-amount", 50],
+          ["wcspr", WCSPR_TOKEN, "cep3009-value", 20],
         ],
+        "each token with the rate its USD prices convert at",
       );
       const byName = new Map(pricing.tools.map(tool => [tool.name, tool]));
       assert.deepEqual(
@@ -887,6 +889,7 @@ describe("the hosted facilitator", () => {
     const dir = mkdtempSync(join(tmpdir(), "cascet-gateway-test-"));
     const cfg = twoAssetConfig(legacy.url, DEFAULT_FACILITATOR_URL, {
       facilitator: { url: DEFAULT_FACILITATOR_URL, apiKey: "cspr-cloud-key" },
+      receipts: { expose: "token" },
       ...input,
     });
     let gateway;
@@ -896,6 +899,7 @@ describe("the hosted facilitator", () => {
         receiptsPath: join(dir, "receipts.jsonl"),
         preemptionChecker: null,
         facilitatorFetch,
+        env: RECEIPTS_ENV,
         ...gatewayOptions,
       });
     } catch (err) {
@@ -1013,6 +1017,35 @@ describe("the hosted facilitator", () => {
       /asset "cascet" is a legacy-amount token, but its facilitator "self" is the hosted one/,
     );
     assert.deepEqual(contacted, []);
+    assert.equal(upstream.connections, 0, "the upstream is not started either");
+  });
+
+  it("is refused at startup when plain http would carry a facilitator's key to another host, before anyone is contacted", async () => {
+    const valid = twoAssetConfig("http://127.0.0.1:4501", "http://127.0.0.1:4502");
+    // Built in code, so the schema's own refusal never ran.
+    const cfg = {
+      ...valid,
+      facilitators: { ...valid.facilitators, self: { url: "http://203.0.113.7:4501", apiKey: "k".repeat(32), authScheme: "bearer" as const } },
+    } as CascetConfig;
+    const contacted: string[] = [];
+    const upstream = createFakeUpstream({ tools: [{ name: "paid_tool" }] });
+    await assert.rejects(
+      startGateway(cfg, {
+        createUpstreamTransport: () => upstream.createTransport(),
+        preemptionChecker: null,
+        facilitatorFetch: (async (input: string | URL | Request) => {
+          contacted.push(String(input));
+          throw new Error("unexpected");
+        }) as typeof fetch,
+      }),
+      (err: unknown) =>
+        err instanceof Error &&
+        err.message ===
+          'the apiKey of facilitator "self" would cross the network unencrypted to 203.0.113.7: ' +
+            "use an https:// facilitator url, or plain http only to this machine" &&
+        !err.message.includes("k".repeat(32)),
+    );
+    assert.deepEqual(contacted, [], "the key was never sent");
     assert.equal(upstream.connections, 0, "the upstream is not started either");
   });
 

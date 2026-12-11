@@ -3,8 +3,8 @@ import { cascetConfigSchema, type CascetConfig } from "@cascet/core";
 import { createCasperRpc, startGateway } from "@cascet/gateway";
 import { createPayingFetch, PaidMcpHttpClient } from "@cascet/client";
 import { accountsSignableBy } from "./account-keys.js";
-import { runMainnetDemoCall, type DemoReceipt } from "./demo-paid-call.js";
-import { facilitatorOptionsFromEnv, NETWORKS, readFacilitatorEnv } from "./facilitator-env.js";
+import { demoReceiptsAccess, fetchReceipts, runMainnetDemoCall } from "./demo-paid-call.js";
+import { facilitatorOptionsFromEnv, NETWORKS, OFFICIAL_WCSPR, readFacilitatorEnv } from "./facilitator-env.js";
 import { checkRecorderSeparation } from "./facilitator-roles.js";
 import { accountHashOfKeyFile } from "./key-file.js";
 import { startRealFacilitator } from "./real-facilitator.js";
@@ -13,12 +13,13 @@ import { startRealFacilitator } from "./real-facilitator.js";
  * REAL x402 settlement on Casper MAINNET.
  *
  * Everything is live on mainnet:
- *  - Cep18X402 payment token (transfer_with_authorization), package below,
+ *  - the official Wrapped CSPR (WCSPR, hash-8df5d267…, cep3009-value) as the payment token,
  *  - the 5 CasCet Odra contracts (ReceiptRegistry anchors this settle),
  *  - a self-hosted facilitator fee-sponsored by a DEDICATED fee-payer key.
  *
- * The agent (payer) holds the token on mainnet; it pays the seller (payTo) and
- * the facilitator settles the transfer on mainnet. Proof: a cspr.live (mainnet)
+ * The agent (payer) holds WCSPR on mainnet; it pays the seller (payTo) and
+ * the facilitator settles the transfer on mainnet. The call is priced $0.01 at
+ * a demo rate of 50 tokens/USD, so it moves 0.5 WCSPR. Proof: a cspr.live (mainnet)
  * transaction. The buyer waits longer than the gateway's longest paid call, the
  * run prints its settlement transaction even when the call fails, and with a
  * recorder it waits for the receipt's anchor and prints it (demo-paid-call.ts).
@@ -30,7 +31,9 @@ import { startRealFacilitator } from "./real-facilitator.js";
  *   CASCET_FACILITATOR_STATE_FILE
  *                               the facilitator's state file (required; "none" runs without one, with a
  *                               warning): every settlement is saved there before it is broadcast
- *   CASCET_SELLER_ACCOUNT_HASH  payTo (default: the deployer account, as before)
+ *   CASCET_SELLER_ACCOUNT_HASH  payTo (required)
+ *   CASCET_ALLOWED_ASSETS       tokens the facilitator settles (required): must include the official Wrapped
+ *                               CSPR, hash-8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6
  *   CASCET_OWNER_ACCOUNT_HASH   further owner accounts (the deployer account always counts as one)
  *   CASCET_RECORDER_KEY         authorized ReceiptRegistry recorder PEM (optional; no anchoring without it;
  *                               refused if it is the fee payer, an owner or the seller, or an associated
@@ -50,8 +53,14 @@ async function main(): Promise<number> {
   const fac = readFacilitatorEnv(process.env, ROOT, "casper:casper");
   for (const warning of fac.warnings) console.warn(`[demo] warning: ${warning}`);
 
-  // Mainnet Cep18X402 payment token.
-  const X402_TOKEN = `hash-${MAINNET.token}`;
+  // The payment token: the official Wrapped CSPR, which the facilitator must settle.
+  const wcspr = fac.assets.find(asset => asset.packageHash === OFFICIAL_WCSPR["casper:casper"]);
+  if (!wcspr) {
+    throw new Error(
+      `CASCET_ALLOWED_ASSETS must include the official Wrapped CSPR (hash-${OFFICIAL_WCSPR["casper:casper"]}), the token this demo pays in`,
+    );
+  }
+  const PAYMENT_TOKEN = `hash-${wcspr.packageHash}`;
   // payTo (seller): a serialized account-hash Key ("00" + hash).
   const SELLER = fac.allowedPayTo[0]!;
   // Mainnet ReceiptRegistry (anchors the settled receipt).
@@ -95,7 +104,15 @@ async function main(): Promise<number> {
       upstream: { type: "stdio", command: "node", args: [resolve(ROOT, "servers/casper-defi-data/dist/index.js")] },
       network: "casper:casper",
       payTo: SELLER,
-      asset: { packageHash: X402_TOKEN, name: "CasCet X402 Token", symbol: "WCSPR", decimals: 9, version: "1", tokensPerUsd: 50 },
+      // A demo rate, set explicitly as mainnet requires: $0.01 is 0.5 WCSPR here, not a market price.
+      asset: {
+        packageHash: PAYMENT_TOKEN,
+        name: wcspr.name ?? "Wrapped CSPR",
+        symbol: "WCSPR",
+        decimals: 9,
+        version: wcspr.version ?? "1",
+        tokensPerUsd: 50,
+      },
       facilitator: { url: facilitator.url, ...(fac.authToken ? { apiKey: fac.authToken } : {}) },
       ...(RECORDER_KEY
         ? {
@@ -109,6 +126,7 @@ async function main(): Promise<number> {
           }
         : {}),
       pricing: { tools: { get_cspr_market_data: { price: "$0.01" } } },
+      receipts: { expose: "token" },
       port: 4402,
     });
   } catch (err) {
@@ -116,25 +134,23 @@ async function main(): Promise<number> {
     throw err;
   }
 
+  // The gateway exposes its receipts to this run only.
+  const receiptsAccess = demoReceiptsAccess();
   // From here on the gateway and the facilitator are closed whatever happens.
   return runMainnetDemoCall(
     {
       config: dataConfig,
       buyerKeyPath: resolve(KEYS, "agent.pem"),
       seller: SELLER,
-      asset: X402_TOKEN,
+      asset: PAYMENT_TOKEN,
       tool: "get_cspr_market_data",
       explorer: MAINNET.explorer,
     },
     {
-      startGateway,
+      startGateway: config => startGateway(config, { env: receiptsAccess.env }),
       createPayingFetch,
       newClient: (url, fetchImpl, options) => new PaidMcpHttpClient(url, fetchImpl, options),
-      listReceipts: async base => {
-        const response = await fetch(`${base}/receipts`);
-        if (!response.ok) throw new Error(`GET /receipts answered ${response.status}`);
-        return ((await response.json()) as { receipts: DemoReceipt[] }).receipts;
-      },
+      listReceipts: base => fetchReceipts(base, receiptsAccess.token),
       facilitator,
     },
   );

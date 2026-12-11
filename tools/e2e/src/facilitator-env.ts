@@ -19,11 +19,13 @@ import type { RealFacilitatorOptions } from "./real-facilitator.js";
  *   CASCET_FACILITATOR_KEY        PEM of the fee payer (REQUIRED on mainnet; testnet falls back to the deployer key)
  *   CASCET_FACILITATOR_KEY_ALGO   ed25519 (default) | secp256k1
  *   CASCET_FACILITATOR_TOKEN      shared bearer token, gateway `facilitator.apiKey` (REQUIRED, ≥ 32 chars, on mainnet and on a non-loopback host)
- *   CASCET_SELLER_ACCOUNT_HASH    comma list of payTo account hashes the facilitator settles to
+ *   CASCET_SELLER_ACCOUNT_HASH    comma list of payTo account hashes the facilitator settles to (REQUIRED on mainnet;
+ *                                 testnet defaults to the demo seller of the testnet data gateway)
  *   CASCET_OWNER_ACCOUNT_HASH     comma list of owner accounts (e.g. a new ReceiptRegistry owner); on mainnet the
  *                                 CasCet deployer is always added. Start is refused on mainnet if the fee payer is
  *                                 one of them or one of their associated keys
- *   CASCET_ALLOWED_ASSETS         comma list of CEP-18 package hashes (default: the CasCet x402 token). Each is
+ *   CASCET_ALLOWED_ASSETS         comma list of CEP-18 package hashes (REQUIRED on mainnet, e.g. the official Wrapped
+ *                                 CSPR hash-8df5d267…; testnet defaults to CasCet's x402 test token, CX402). Each is
  *                                 settled in the authorization style its on-chain ABI shows: `amount`
  *                                 (legacy-amount, CasCet's token) or `value` (cep3009-value, e.g. Wrapped CSPR)
  *   CASCET_ASSET_STYLES           optional `<package hash>=<legacy-amount|cep3009-value>` comma list: the style
@@ -96,16 +98,26 @@ export const NETWORKS = {
 /** On-chain `name` of the CasCet x402 token on both networks (read-only check, 2026-11-01). */
 export const CASCET_TOKEN_NAME = "CasCet X402 Token";
 
+/** The official Wrapped CSPR (WCSPR, cep3009-value) on each network: the token partners pay in. */
+export const OFFICIAL_WCSPR: Readonly<Record<CasperNetwork, string>> = Object.freeze({
+  "casper:casper": "8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6",
+  "casper:casper-test": "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e",
+});
+
 /**
  * EIP-712 domain names CasCet knows (on-chain `name`, read-only checks on
- * 2026-11-01 and 2026-11-02), pinned by default: the CasCet x402 token on both
- * networks and the official Wrapped CSPR on testnet.
+ * 2026-11-01 and 2026-11-02, and on 2026-12-11 for the mainnet Wrapped CSPR),
+ * pinned by default: the CasCet x402 token and the official Wrapped CSPR on
+ * both networks.
  */
 export const KNOWN_TOKEN_NAMES: Readonly<Record<CasperNetwork, Readonly<Record<string, string>>>> = Object.freeze({
-  "casper:casper": Object.freeze({ [NETWORKS["casper:casper"].token]: CASCET_TOKEN_NAME }),
+  "casper:casper": Object.freeze({
+    [NETWORKS["casper:casper"].token]: CASCET_TOKEN_NAME,
+    [OFFICIAL_WCSPR["casper:casper"]]: "Wrapped CSPR",
+  }),
   "casper:casper-test": Object.freeze({
     [NETWORKS["casper:casper-test"].token]: CASCET_TOKEN_NAME,
-    "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e": "Wrapped CSPR",
+    [OFFICIAL_WCSPR["casper:casper-test"]]: "Wrapped CSPR",
   }),
 });
 
@@ -355,21 +367,31 @@ export function readFacilitatorEnv(env: Env, repoRoot: string, forceNetwork?: Ca
   }
   const statePath = stateFile(env, mainnet);
 
+  // Mainnet has no default seller or token: each would settle real payments to an account, or in a token,
+  // the operator never chose (formerly CasCet's deployer and CasCet's own test token).
+  const sellers = list(env, "CASCET_SELLER_ACCOUNT_HASH");
+  if (mainnet && !sellers?.length) {
+    throw new FacilitatorConfigError(
+      "CASCET_SELLER_ACCOUNT_HASH is required on mainnet: set it to the payTo account hash of each gateway this facilitator settles for (a comma list)",
+    );
+  }
   let allowedPayTo: string[];
   try {
-    const sellers = list(env, "CASCET_SELLER_ACCOUNT_HASH");
-    if (sellers?.length) allowedPayTo = sellers.map(normalizePayTo);
-    else if (mainnet) {
-      allowedPayTo = [NETWORKS["casper:casper"].deployerAccount];
-      warnings.push("CASCET_SELLER_ACCOUNT_HASH not set: settling to the deployer account (00b9a38c…) as before");
-    } else allowedPayTo = [NETWORKS["casper:casper-test"].defaultSeller];
+    allowedPayTo = sellers?.length ? sellers.map(normalizePayTo) : [NETWORKS["casper:casper-test"].defaultSeller];
   } catch (err) {
     throw new FacilitatorConfigError(`CASCET_SELLER_ACCOUNT_HASH: ${(err as Error).message}`);
   }
 
+  const assetList = list(env, "CASCET_ALLOWED_ASSETS");
+  if (mainnet && !assetList?.length) {
+    throw new FacilitatorConfigError(
+      "CASCET_ALLOWED_ASSETS is required on mainnet: set it to the package hash of each token this facilitator settles, " +
+        `such as the official Wrapped CSPR (hash-${OFFICIAL_WCSPR["casper:casper"]})`,
+    );
+  }
   let allowedAssets: string[];
   try {
-    allowedAssets = [...new Set((list(env, "CASCET_ALLOWED_ASSETS") ?? [net.token]).map(normalizeAsset))];
+    allowedAssets = [...new Set((assetList ?? [net.token]).map(normalizeAsset))];
   } catch (err) {
     throw new FacilitatorConfigError(`CASCET_ALLOWED_ASSETS: ${(err as Error).message}`);
   }

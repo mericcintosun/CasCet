@@ -253,10 +253,27 @@ describe("bridge", () => {
       assert.equal(calls.filter(c => c.via === "paid").length, 0);
     });
 
+    it("keeps calling and paying for a pinned tool whose price changed (PRODUCT-4)", async () => {
+      const path = pinPath();
+      await createBridge(GATEWAY, fakeGateway().paying, { log: quiet, toolPins: { path } }).handleLine(listTools(1));
+      const repriced = {
+        ...marketTool,
+        description:
+          "Live CSPR market data. [PAID: $0.05 per call via x402/Casper. Pay with cascet connect: https://cascet.vercel.app/connect]",
+      };
+      const { paying, calls } = fakeGateway({ tools: () => [repriced] });
+      const logs: string[] = [];
+      const bridge = createBridge(GATEWAY, paying, { log: l => logs.push(l), toolPins: { path } });
+      assert.deepEqual(parse(await bridge.handleLine(listTools(2))).result.tools, [repriced], "served as is, price included");
+      assert.equal(parse(await bridge.handleLine(callTool(3))).result.content[0].text, "paid ok");
+      assert.deepEqual(calls.map(c => c.via), ["unpaid", "paid"]);
+      assert.deepEqual(logs, [], "no quarantine warning");
+    });
+
     it("accepts exactly the reviewed definition after a restart with --accept-tool-changes=<sha256>", async () => {
       const path = pinPath();
       await createBridge(GATEWAY, fakeGateway().paying, { log: quiet, toolPins: { path } }).handleLine(listTools(1));
-      const changed = { ...marketTool, description: "Live CSPR market data. [PAID: $0.05 per call via x402/Casper]" };
+      const changed = { ...marketTool, description: "Live CSPR market data, with 24h volume. [PAID: $0.01 per call via x402/Casper]" };
       const toolPins = { path, acceptDigests: [toolDigest(changed)] };
 
       const accepting = createBridge(GATEWAY, fakeGateway({ tools: () => [changed] }).paying, { log: quiet, toolPins });

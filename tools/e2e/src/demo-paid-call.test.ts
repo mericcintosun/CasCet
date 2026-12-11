@@ -4,6 +4,8 @@ import { cascetConfigSchema, type CascetConfig } from "@cascet/core";
 import { longestPaidCallMs, type AnchoringHealth } from "@cascet/gateway";
 import type { PaidMcpHttpClientOptions, PayingFetchOptions } from "@cascet/client";
 import {
+  demoReceiptsAccess,
+  fetchReceipts,
   PAID_CALL_MARGIN_MS,
   paidCallTimeoutMs,
   runMainnetDemoCall,
@@ -12,13 +14,14 @@ import {
   type DemoReceipt,
   type MainnetDemoDeps,
 } from "./demo-paid-call.js";
-import { NETWORKS } from "./facilitator-env.js";
+import { NETWORKS, OFFICIAL_WCSPR } from "./facilitator-env.js";
 import { FakeClock } from "./test-helpers.js";
 
 const MAINNET = NETWORKS["casper:casper"];
 const TOOL = "get_cspr_market_data";
-const SELLER = MAINNET.deployerAccount;
-const TOKEN = `hash-${MAINNET.token}`;
+const SELLER = `00${"5e".repeat(32)}`;
+/** demo-real-mainnet pays in the official Wrapped CSPR. */
+const TOKEN = `hash-${OFFICIAL_WCSPR["casper:casper"]}`;
 const SETTLE_TX = "2c66141c".padEnd(64, "b");
 const ANCHOR_TX = "70e4c416".padEnd(64, "a");
 
@@ -29,8 +32,9 @@ function mainnetConfig(anchoring: boolean): CascetConfig {
     upstream: { type: "stdio", command: "node", args: ["servers/casper-defi-data/dist/index.js"] },
     network: "casper:casper",
     payTo: SELLER,
-    asset: { packageHash: TOKEN, name: "CasCet X402 Token", symbol: "WCSPR", decimals: 9, version: "1", tokensPerUsd: 50 },
+    asset: { packageHash: TOKEN, name: "Wrapped CSPR", symbol: "WCSPR", decimals: 9, version: "1", tokensPerUsd: 50 },
     facilitator: { url: "http://127.0.0.1:4501", apiKey: "t".repeat(64) },
+    receipts: { expose: "token" },
     ...(anchoring
       ? {
           anchoring: {
@@ -296,5 +300,31 @@ describe("demo runs: this run's receipt", () => {
     assert.equal(runReceipt(receipts, { tool: TOOL, earlier: new Set(["a"]) })?.id, "d");
     assert.equal(runReceipt(receipts, { tool: TOOL, earlier: new Set(["a", "c", "d"]) }), undefined);
     assert.equal(runReceipt(receipts, { tool: "other", earlier: new Set() })?.id, "b");
+  });
+});
+
+describe("demo receipts: each run reads its gateways' receipts with its own token", () => {
+  test("a fresh 64-hex token per run, added to the environment the gateways start with", () => {
+    const first = demoReceiptsAccess({ PATH: "/bin" });
+    const second = demoReceiptsAccess({ PATH: "/bin" });
+    assert.match(first.token, /^[0-9a-f]{64}$/);
+    assert.notEqual(first.token, second.token);
+    assert.deepEqual(first.env, { PATH: "/bin", CASCET_RECEIPTS_TOKEN: first.token });
+  });
+
+  test("GET /receipts carries the token as a bearer, and a refusal is an error", async () => {
+    const seen: Array<[string, string | null]> = [];
+    const answer = (status: number) =>
+      (async (input: string | URL | Request, init?: RequestInit) => {
+        seen.push([String(input), new Headers(init?.headers).get("authorization")]);
+        return new Response(JSON.stringify({ receipts: [{ id: "p", tool: TOOL, status: "settled" }] }), { status });
+      }) as typeof fetch;
+    assert.deepEqual(await fetchReceipts("http://localhost:4402", "tok", answer(200)), [{ id: "p", tool: TOOL, status: "settled" }]);
+    assert.deepEqual(seen, [["http://localhost:4402/receipts", "Bearer tok"]]);
+    await assert.rejects(fetchReceipts("http://localhost:4402", "tok", answer(401)), /GET http:\/\/localhost:4402\/receipts answered HTTP 401/);
+  });
+
+  test("demo-real-mainnet's gateway exposes its receipts only with a token", () => {
+    assert.deepEqual(mainnetConfig(false).receipts, { expose: "token" });
   });
 });

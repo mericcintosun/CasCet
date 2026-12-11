@@ -1,7 +1,7 @@
+import { randomUUID } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import express, { type NextFunction, type Request, type Response } from "express";
-import { v4 as uuidv4 } from "uuid";
 import { ErrorCode, McpError, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type {
@@ -13,6 +13,7 @@ import type {
 import { decodePaymentRequiredHeader, decodePaymentSignatureHeader, encodePaymentRequiredHeader } from "@x402/core/http";
 import type { PaymentRequired, PaymentRequirements } from "@x402/core/types";
 import {
+  DEFAULT_BUYER_HELP_URL,
   facilitatorFor,
   HEADER_CASCET_PARENT_ID,
   HEADER_CASCET_PAYMENT_ID,
@@ -22,7 +23,11 @@ import {
   isHostedFacilitatorUrl,
   normalizeOrigin,
   normalizePackageHash,
+  paymentRequiredMessage,
+  RECEIPTS_TOKEN_ENV,
+  resolveConfigEnv,
   type CascetConfig,
+  type EnvSource,
   type PaymentReceipt,
   type ReceiptStatus,
   type ResolvedAsset,
@@ -68,6 +73,7 @@ import {
 } from "./paywall.js";
 import { createCesPreemptionChecker, routePreemptionChecks, type SettlementPreemptionChecker } from "./preemption.js";
 import { isSupportedProtocolVersion, negotiateProtocolVersion } from "./protocol.js";
+import { hasReceiptsAccess, receiptsTokenFrom } from "./receipts-access.js";
 import { ReplayGuard, replayKey } from "./replay.js";
 import { ReceiptStore, makeEventPusher } from "./store.js";
 import { GATEWAY_VERSION } from "./version.js";
@@ -130,6 +136,12 @@ export interface GatewayOptions {
    * settles when a tool settles first, and the on-chain settlement check when it is on.
    */
   drainTimeoutMs?: number;
+  /**
+   * The environment `${NAME}` references in the config resolve from (each facilitator's
+   * apiKey, upstream.env and upstream.headers values), once, when the gateway starts.
+   * Default: process.env.
+   */
+  env?: EnvSource;
 }
 
 export interface GatewayHealth {
@@ -152,7 +164,13 @@ export interface RunningGateway {
   /** MCP endpoint URL. */
   url: string;
   health: () => GatewayHealth;
+  /** Stop: lets calls in flight finish for at most `drainTimeoutMs`, then cuts them. */
   close: () => Promise<void>;
+  /**
+   * The longest close() waits for calls in flight (GatewayOptions.drainTimeoutMs). A process
+   * supervisor's stop timeout must be at least this long, or it kills calls that may be settling.
+   */
+  drainTimeoutMs: number;
 }
 
 interface JsonRpcRequest {
@@ -221,8 +239,17 @@ interface PaidCall {
   hold: PaymentHold;
 }
 
-/** Start a paid MCP gateway in front of the configured upstream server. */
-export async function startGateway(cfg: CascetConfig, options: GatewayOptions = {}): Promise<RunningGateway> {
+/**
+ * Start a paid MCP gateway in front of the configured upstream server. Rejects
+ * with an EnvReferenceError, naming the field and the variable, when a
+ * `${NAME}` reference in `config` names a variable that is unset or empty.
+ */
+export async function startGateway(config: CascetConfig, options: GatewayOptions = {}): Promise<RunningGateway> {
+  const env = options.env ?? process.env;
+  // From here on the config holds the secrets it references: no log line or error message may show them.
+  const cfg = resolveConfigEnv(config, env);
+  // GET /receipts answers only this token's bearer, and is off without one.
+  const receiptsToken = cfg.receipts.expose === "token" ? receiptsTokenFrom(env) : undefined;
   const rail: PaymentRail = await createPaymentRail(cfg, { fetch: options.facilitatorFetch });
 
   const anchoringCfg = cfg.anchoring;
@@ -452,7 +479,11 @@ export async function startGateway(cfg: CascetConfig, options: GatewayOptions = 
   function sendPaymentError(res: Response, id: JsonRpcId, response: HTTPResponseInstructions, name: string, paid: boolean): void {
     const paymentRequired = paymentRequiredOf(response.headers);
     if (paid) log.warn(`[x402] payment for ${logSafe(name, 80)} rejected: ${logSafe(paymentRequired?.error ?? `HTTP ${response.status}`)}`);
-    const message = paid ? `payment rejected: ${clip(paymentRequired?.error ?? "invalid payment", 200)}` : "payment required";
+    // An unpaid call is often a caller without a paying client: say how to pay and where to set it up.
+    // This message is not part of any tool definition, so it can name CasCet's page when the config sets no URL.
+    const message = paid
+      ? `payment rejected: ${clip(paymentRequired?.error ?? "invalid payment", 200)}`
+      : paymentRequiredMessage(cfg.buyerHelpUrl ?? DEFAULT_BUYER_HELP_URL);
     const data = paymentRequired ?? (isRecord(response.body) ? response.body : undefined);
     res.status(response.status).set(withoutContentType(response.headers)).json(rpcError(id, RPC_PAYMENT_REQUIRED, message, data));
   }
@@ -977,7 +1008,7 @@ export async function startGateway(cfg: CascetConfig, options: GatewayOptions = 
 
     // 3. Write ahead: once this record is on disk a restart keeps refusing the authorization,
     //    even if the process dies before the receipt is written. No record, no execution.
-    const paymentId = uuidv4();
+    const paymentId = randomUUID();
     try {
       store.appendAuthorization({
         kind: "authorization",
@@ -1148,6 +1179,8 @@ export async function startGateway(cfg: CascetConfig, options: GatewayOptions = 
         packageHash: asset.packageHash,
         decimals: asset.decimals,
         authorizationStyle: asset.authorization,
+        // The fixed rate (tokens one US dollar buys) every USD price converts at, kept by hand in the config.
+        tokensPerUsd: asset.tokensPerUsd,
       })),
       tools: [...snapshot.pricedToolNames, ...snapshot.freeToolNames].map(name => {
         const policy = snapshot.policyOf(name);
@@ -1173,7 +1206,20 @@ export async function startGateway(cfg: CascetConfig, options: GatewayOptions = 
     });
   });
 
-  app.get("/receipts", (_req, res) => void res.json({ receipts: store.list() }));
+  // Who paid for which tool, when: off unless receipts.expose is "token", then for the token's bearer only.
+  app.get("/receipts", (req, res) => {
+    if (receiptsToken === undefined) {
+      res.status(404).json({ error: 'not found: GET /receipts is off (receipts.expose is "off")' });
+      return;
+    }
+    if (!hasReceiptsAccess(req.get("authorization"), receiptsToken)) {
+      res.set("www-authenticate", 'Bearer realm="receipts"');
+      res.status(401).json({ error: `GET /receipts needs Authorization: Bearer <the token in ${RECEIPTS_TOKEN_ENV}>` });
+      return;
+    }
+    res.set("cache-control", "no-store");
+    res.json({ receipts: store.list() });
+  });
 
   // x402 Bazaar-compatible discovery so agents can find these paid tools.
   const discoveryHandler = (req: Request, res: Response): void => {
@@ -1279,6 +1325,13 @@ export async function startGateway(cfg: CascetConfig, options: GatewayOptions = 
     );
   }
   log.info(`    on-chain settlement check: ${preemption ? "on" : "off (set settlement.nodeUrl to enable)"}`);
+  log.info(
+    `    on shutdown, calls in flight get up to ${Math.ceil(drainTimeoutMs / 1_000)} s to finish: ` +
+      "give the process supervisor a stop timeout at least that long",
+  );
+  log.info(
+    `    GET /receipts: ${receiptsToken === undefined ? 'off (receipts.expose "off")' : `only with the bearer token in ${RECEIPTS_TOKEN_ENV}`}`,
+  );
   const hosted = rail.assets.filter(asset => isHostedFacilitatorUrl(facilitatorFor(cfg, asset).url)).map(asset => asset.id);
   if (rail.preflightAssets.length > 0) {
     log.info(
@@ -1320,7 +1373,7 @@ export async function startGateway(cfg: CascetConfig, options: GatewayOptions = 
     return closing;
   }
 
-  return { port: address.port, host: address.address, url, health, close };
+  return { port: address.port, host: address.address, url, health, close, drainTimeoutMs };
 }
 
 /** Whether `promise` settled within `ms`. */

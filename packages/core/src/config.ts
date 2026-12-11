@@ -10,8 +10,66 @@ import {
   normalizePackageHash,
   type AuthorizationStyle,
 } from "./assets.js";
-import { DEFAULT_FACILITATOR_URL, DEFAULT_GATEWAY_PORT, isHostedFacilitatorUrl, NETWORK_CASPER_TESTNET } from "./constants.js";
+import {
+  DEFAULT_FACILITATOR_URL,
+  DEFAULT_GATEWAY_PORT,
+  isHostedFacilitatorUrl,
+  NETWORK_CASPER_MAINNET,
+  NETWORK_CASPER_TESTNET,
+} from "./constants.js";
+import {
+  ENV_REFERENCE_RULE,
+  EnvReferenceError,
+  envReferences,
+  isValidEnvTemplate,
+  resolveEnvTemplate,
+  type EnvSource,
+} from "./env-references.js";
 import { payToSchema } from "./payto.js";
+import { isBuyerHelpUrl, MAX_BUYER_HELP_URL_LENGTH } from "./price-suffix.js";
+
+export {
+  ENV_REFERENCE_RULE,
+  EnvReferenceError,
+  envReferences,
+  hasEnvReference,
+  isValidEnvTemplate,
+  resolveEnvTemplate,
+  type EnvSource,
+} from "./env-references.js";
+
+/** A config value that may hold `${NAME}` environment references (see env-references.ts). */
+const envTemplateSchema = z.string().refine(isValidEnvTemplate, ENV_REFERENCE_RULE);
+
+/** Whether a URL hostname names this machine (localhost, 127.0.0.0/8, [::1]). */
+export function isLoopbackHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === "localhost" || host === "[::1]" || host === "::1" || /^127(?:\.\d{1,3}){3}$/.test(host);
+}
+
+/**
+ * Headers the MCP transport or HTTP itself sets on every upstream request:
+ * `upstream.headers` may not replace them.
+ */
+const RESERVED_UPSTREAM_HEADERS = new Set([
+  "accept",
+  "connection",
+  "content-length",
+  "content-type",
+  "expect",
+  "host",
+  "keep-alive",
+  "last-event-id",
+  "mcp-protocol-version",
+  "mcp-session-id",
+  "proxy-connection",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+]);
+/** An HTTP header name (an RFC 9110 token). */
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
 /** Upstream MCP server the gateway wraps: a local stdio process or a remote HTTP endpoint. */
 export const upstreamSchema = z.discriminatedUnion("type", [
@@ -23,16 +81,58 @@ export const upstreamSchema = z.discriminatedUnion("type", [
      * Environment of the upstream process. The gateway never forwards its own
      * environment (keys, tokens): the child sees only the MCP SDK's minimal
      * default set (HOME, LOGNAME, PATH, SHELL, TERM, USER on POSIX) plus exactly
-     * the variables listed here.
+     * the variables listed here. A value may take a variable of the gateway's
+     * own environment by reference ("${CHAINGPT_API_KEY}"), resolved when the
+     * gateway starts; "$${" writes a literal "${".
      */
-    env: z.record(z.string(), z.string()).optional(),
+    env: z.record(z.string(), envTemplateSchema).optional(),
     /** Working directory of the upstream process. Defaults to the gateway's. */
     cwd: z.string().optional(),
   }),
-  z.object({
-    type: z.literal("http"),
-    url: z.string().url(),
-  }),
+  z
+    .object({
+      type: z.literal("http"),
+      url: z.string().url(),
+      /**
+       * Headers sent with every request to the upstream, such as
+       * `"Authorization": "Bearer ${ALLIUM_API_KEY}"`. Values may hold
+       * `${NAME}` references to the gateway's environment, resolved when it
+       * starts and never logged. Sent only over https, or plain http to this
+       * machine; the headers the MCP transport sets itself cannot be replaced.
+       */
+      headers: z.record(z.string(), envTemplateSchema).optional(),
+    })
+    .superRefine((upstream, ctx) => {
+      if (!upstream.headers) return;
+      const seen = new Set<string>();
+      for (const name of Object.keys(upstream.headers)) {
+        const lower = name.toLowerCase();
+        const problem = !HEADER_NAME.test(name)
+          ? `"${name.slice(0, 80)}" is not an HTTP header name: use letters, digits and "-"`
+          : RESERVED_UPSTREAM_HEADERS.has(lower)
+            ? `header "${name}" is set by the MCP transport or by HTTP itself: remove it from upstream.headers`
+            : seen.has(lower)
+              ? `header "${name}" is listed twice (header names ignore case): keep one`
+              : undefined;
+        seen.add(lower);
+        if (problem) ctx.addIssue({ code: "custom", path: ["headers", name], message: problem });
+      }
+      let url: URL;
+      try {
+        url = new URL(upstream.url);
+      } catch {
+        return; // the url field reports it
+      }
+      if (Object.keys(upstream.headers).length > 0 && url.protocol !== "https:" && !isLoopbackHostname(url.hostname)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["headers"],
+          message:
+            `upstream.headers would cross the network unencrypted to ${url.hostname}: use an https:// upstream.url, ` +
+            "or plain http only to this machine (localhost, 127.0.0.1, [::1])",
+        });
+      }
+    }),
 ]);
 
 /** Price of a single tool. `price` is a USD money string ("$0.001") converted with each asset's `tokensPerUsd`. */
@@ -107,8 +207,20 @@ function domainFieldSchema(field: "name" | "version", maxLength: number) {
 }
 
 /**
- * A CEP-18 token the gateway accepts, plus the fixed USD conversion rate used
- * on testnet. `packageHash` is stored as bare lower-case hex.
+ * The `tokensPerUsd` of an asset that leaves it out, off casper:casper: a
+ * testnet demo rate, unrelated to any market price.
+ */
+const TESTNET_DEMO_TOKENS_PER_USD = 50;
+
+/**
+ * A mainnet Casper node's JSON-RPC endpoint, suggested by the error that asks
+ * for `settlement.nodeUrl`.
+ */
+const SUGGESTED_MAINNET_NODE_URL = "https://node.mainnet.casper.network/rpc";
+
+/**
+ * A CEP-18 token the gateway accepts, plus the fixed rate that turns USD
+ * prices into amounts of it. `packageHash` is stored as bare lower-case hex.
  */
 export const assetSchema = z.object({
   /**
@@ -125,8 +237,14 @@ export const assetSchema = z.object({
   decimals: z.number().int().min(0).max(18).default(9),
   /** EIP-712 domain version ("1" for every Casper x402 token seen so far). */
   version: domainFieldSchema("version", MAX_TOKEN_VERSION_LENGTH).default("1"),
-  /** How many whole tokens equal 1 USD (testnet demo rate). */
-  tokensPerUsd: z.number().positive().default(50),
+  /**
+   * How many whole tokens one US dollar buys: a fixed rate kept by hand, which
+   * turns every USD price into a token amount. For WCSPR it is about
+   * 1 / (the CSPR price in USD); when that price moves, edit it and restart the
+   * gateway. A casper:casper config must set it on every asset. Elsewhere it
+   * defaults to 50, a testnet demo rate unrelated to any market price.
+   */
+  tokensPerUsd: z.number().positive().default(TESTNET_DEMO_TOKENS_PER_USD),
   /**
    * The token's `transfer_with_authorization` ABI. Omit to resolve it from the
    * package hash: CasCet's own x402 tokens are "legacy-amount", every other
@@ -141,16 +259,35 @@ export const assetSchema = z.object({
 });
 
 /**
+ * An asset as the config schema reads it: `tokensPerUsd` keeps no default
+ * here, so the config can tell an omitted rate from an explicit 50 and refuse
+ * the omission on casper:casper. {@link resolveConfig} applies the default.
+ */
+const configAssetSchema = assetSchema.extend({ tokensPerUsd: z.number().positive().optional() });
+
+/**
  * An x402 facilitator the gateway verifies and settles through.
  *
  * The hosted facilitator (x402-facilitator.cspr.cloud) expects the raw
  * CSPR.cloud access key in the Authorization header: `authScheme` defaults to
  * "raw", and "bearer" is refused for it.
+ *
+ * The facilitator's fee payer pays the gas of every settle, not the seller or
+ * the buyer: CSPR.cloud's for the hosted facilitator, the operator's for a
+ * self-hosted one. A Wrapped CSPR settle took about 1.1 to 1.5 CSPR on testnet
+ * (about 1.12 CSPR consumed, about 1.46 CSPR charged under the 2.5 CSPR limit
+ * of CasCet's self-hosted facilitator; see EXPECTED_SETTLE_FEE_MOTES_BY_STYLE).
  */
 export const facilitatorSchema = z.object({
   url: z.string().url(),
-  /** Credential sent in the Authorization header of every request. */
-  apiKey: z.string().optional(),
+  /**
+   * Credential sent in the Authorization header of every request. Write it as
+   * a reference to the gateway's environment ("${CSPR_CLOUD_TOKEN}"), resolved
+   * when the gateway starts, so the config file holds no secret. The config is
+   * refused when `url` would carry it unencrypted: plain http to a host other
+   * than this machine.
+   */
+  apiKey: envTemplateSchema.optional(),
   /** "raw": `Authorization: <apiKey>`; "bearer": `Authorization: Bearer <apiKey>`. */
   authScheme: z.enum(["raw", "bearer"]).default("raw"),
   /**
@@ -268,7 +405,9 @@ export const settlementSchema = z
      * Casper node JSON-RPC used to look up the token's events when a settle
      * fails, and to check payments the hosted facilitator settles (unused
      * nonce, balance, token ABI and name) before it verifies them. Falls back
-     * to `anchoring.nodeUrl`; without either both checks are off.
+     * to `anchoring.nodeUrl`; without either both checks are off, which a
+     * casper:casper config whose assets the hosted facilitator settles may not
+     * do: the schema refuses it.
      */
     nodeUrl: z.string().url().optional(),
     /** How many of the token's most recent events a check scans. */
@@ -284,6 +423,24 @@ export const settlementSchema = z
   })
   .prefault({});
 
+/**
+ * Who may read `GET /receipts`. Each receipt names the payer, the tool, the
+ * amount and the time: the chain shows the token transfers, but not who
+ * bought which tool, when or how often.
+ */
+export const receiptsSchema = z
+  .object({
+    /**
+     * "off" (default): `GET /receipts` answers 404. "token": it answers only a
+     * request with `Authorization: Bearer <token>`, where the token is the
+     * gateway's CASCET_RECEIPTS_TOKEN environment variable (at least 32
+     * characters), compared in constant time; the gateway refuses to start
+     * without it.
+     */
+    expose: z.enum(["off", "token"]).default("off"),
+  })
+  .prefault({});
+
 const rawConfigSchema = z.object({
   /** Display name of this paid server (shows up in receipts + dashboard). */
   name: z.string(),
@@ -292,7 +449,7 @@ const rawConfigSchema = z.object({
   /**
    * Who receives payments: the serialized Casper Key the x402 exact scheme signs over.
    * Use the payee's ACCOUNT HASH ("00" + 64 hex, or "account-hash-<64 hex>"). Never a public
-   * key: get the account hash with `npx @cascet/cli account-hash <public-key>`.
+   * key: get the account hash with `cascet account-hash <public-key>` (@cascet/cli).
    * A contract package such as a RevenueSplit ("hash-<64 hex>" or "package-hash-<64 hex>",
    * stored as "01" + 64 hex) passes this check, but cannot be paid today:
    * @make-software/casper-x402 1.0.0 facilitators settle every payTo as an account hash, so
@@ -301,12 +458,12 @@ const rawConfigSchema = z.object({
    */
   payTo: payToSchema,
   /** The token buyers pay in. Set exactly one of `asset` and `assets`. */
-  asset: assetSchema.optional(),
+  asset: configAssetSchema.optional(),
   /**
    * Several tokens buyers can pay in, in order of preference (a 402 lists them
    * in this order). Set exactly one of `asset` and `assets`.
    */
-  assets: z.array(assetSchema).min(1).optional(),
+  assets: z.array(configAssetSchema).min(1).optional(),
   /** The "default" facilitator: settles every asset that names no other one. */
   facilitator: defaultFacilitatorSchema,
   /** More facilitators, by name, for assets that set `facilitator: "<name>"`. */
@@ -343,9 +500,33 @@ const rawConfigSchema = z.object({
    * TLS proxy is http://.
    */
   publicUrl: publicUrlSchema.optional(),
+  /**
+   * Where a caller without a paying client learns how to pay. When set, the
+   * "[PAID …]" note of every priced tool's description ends with it, and the
+   * message of an unpaid call's 402 names it. Unset (the default), the note is
+   * exactly the one gateways before 0.1.2 wrote, so buyers' tool pins do not
+   * change, and the 402 message names CasCet's buyer setup page
+   * (DEFAULT_BUYER_HELP_URL). Setting it, or changing it later, changes every
+   * priced tool's description: a CasCet buyer's bridge quarantines those tools
+   * once, until the buyer accepts them, unless the URL is CasCet's own page
+   * (which bridges before 0.1.2 quarantine too).
+   */
+  buyerHelpUrl: z
+    .string()
+    .superRefine((value, ctx) => {
+      if (isBuyerHelpUrl(value)) return;
+      ctx.addIssue({
+        code: "custom",
+        message:
+          `${JSON.stringify(value.slice(0, 80))} is not a buyer help URL: use https://, a lower-case host and an optional ` +
+          `path of letters, digits, ".", "_", "~", "-" and "/", with no query or fragment, at most ${MAX_BUYER_HELP_URL_LENGTH} characters`,
+      });
+    })
+    .optional(),
   cors: corsSchema,
   timeouts: timeoutsSchema,
   settlement: settlementSchema,
+  receipts: receiptsSchema,
   /** Optional dashboard ingest endpoint; the gateway POSTs receipt events there. */
   eventsUrl: z.string().url().optional(),
   /**
@@ -361,7 +542,13 @@ const rawConfigSchema = z.object({
       nodeUrl: z.string().url(),
       /** Casper chain name. Derived from `network` when omitted ("casper" or "casper-test"). */
       chainName: z.string().min(1).optional(),
-      /** Gas limit per anchor transaction. Casper charges the full limit, so keep it tight. */
+      /**
+       * Gas limit per anchor transaction. On success Casper charges the gas
+       * consumed plus a quarter of the unused limit, and a reverted anchor costs
+       * the whole limit: an anchor consumed about 1.15 CSPR on testnet, so about
+       * 1.49 CSPR at this default, paid by the anchoring key once per settled
+       * receipt.
+       */
       gasMotes: z.number().int().positive().default(2_500_000_000),
       /** How long to wait for an anchor transaction to execute before counting it as failed. */
       confirmTimeoutMs: z.number().int().positive().default(120_000),
@@ -435,16 +622,29 @@ function resolveConfig(raw: RawConfig, issues: Issues) {
   }
   const facilitators: Record<string, FacilitatorConfig> = { ...named, [DEFAULT_FACILITATOR_NAME]: facilitator };
   for (const [name, entry] of Object.entries(facilitators)) {
+    const field = name === DEFAULT_FACILITATOR_NAME ? ["facilitator"] : ["facilitators", name];
     if (entry.authScheme === "bearer" && isHostedFacilitatorUrl(entry.url)) {
       issues.push({
-        path: name === DEFAULT_FACILITATOR_NAME ? ["facilitator", "authScheme"] : ["facilitators", name, "authScheme"],
+        path: [...field, "authScheme"],
         message: 'the hosted facilitator takes the raw CSPR.cloud access key in the Authorization header: use authScheme "raw"',
+      });
+    }
+    // The key goes in the Authorization header of every request: never in clear text across a network.
+    const exposedTo = apiKeyInClearHost(entry);
+    if (exposedTo !== undefined) {
+      issues.push({
+        path: [...field, "apiKey"],
+        message:
+          `${field.join(".")}.apiKey would cross the network unencrypted to ${exposedTo}: use an https:// ${field.join(".")}.url, ` +
+          "or plain http only to this machine (localhost, 127.0.0.1, [::1])",
       });
     }
   }
 
+  const mainnet = rest.network === NETWORK_CASPER_MAINNET;
   const ids = new Map<string, number>();
   const hashes = new Map<string, number>();
+  const hostedAssets: string[] = [];
   const assets: ResolvedAsset[] = (list ?? [single!]).map((entry, index) => {
     const resolved: ResolvedAsset = {
       id: entry.id ?? (entry.symbol.trim() === "" ? entry.packageHash : entry.symbol.toLowerCase()),
@@ -453,10 +653,20 @@ function resolveConfig(raw: RawConfig, issues: Issues) {
       symbol: entry.symbol,
       decimals: entry.decimals,
       version: entry.version,
-      tokensPerUsd: entry.tokensPerUsd,
+      tokensPerUsd: entry.tokensPerUsd ?? TESTNET_DEMO_TOKENS_PER_USD,
       authorization: entry.authorization ?? defaultAuthorizationStyle(entry.packageHash),
       facilitator: entry.facilitator ?? DEFAULT_FACILITATOR_NAME,
     };
+    // The testnet demo rate would price a mainnet token at whatever 50 of it are worth, not at the USD price.
+    if (mainnet && entry.tokensPerUsd === undefined) {
+      issues.push({
+        path: at(index, "tokensPerUsd"),
+        message:
+          `set tokensPerUsd of asset "${resolved.id}" explicitly on ${NETWORK_CASPER_MAINNET}: it is a fixed rate you keep by ` +
+          "hand, the number of tokens one US dollar buys (for WCSPR about 1 / the CSPR price in USD), and the testnet " +
+          `demo rate of ${TESTNET_DEMO_TOKENS_PER_USD} does not apply on mainnet`,
+      });
+    }
     if (ids.has(resolved.id)) {
       issues.push({
         path: at(index, "id"),
@@ -482,16 +692,31 @@ function resolveConfig(raw: RawConfig, issues: Issues) {
         path: at(index, "facilitator"),
         message: `unknown facilitator "${resolved.facilitator}": name a key of \`facilitators\`, or "${DEFAULT_FACILITATOR_NAME}"`,
       });
-    } else if (resolved.authorization === "legacy-amount" && isHostedFacilitatorUrl(settler.url)) {
-      issues.push({
-        path: at(index, "facilitator"),
-        message:
-          `asset "${resolved.id}" is a legacy-amount token, but its facilitator is the hosted one, which sends the CEP-3009 ` +
-          "`value` argument: every settlement would revert (User error: 64658). Settle it through a self-hosted facilitator",
-      });
+    } else if (isHostedFacilitatorUrl(settler.url)) {
+      hostedAssets.push(resolved.id);
+      if (resolved.authorization === "legacy-amount") {
+        issues.push({
+          path: at(index, "facilitator"),
+          message:
+            `asset "${resolved.id}" is a legacy-amount token, but its facilitator is the hosted one, which sends the CEP-3009 ` +
+            "`value` argument: every settlement would revert (User error: 64658). Settle it through a self-hosted facilitator",
+        });
+      }
     }
     return resolved;
   });
+
+  // Without a node the gateway cannot check a hosted payment on-chain before it runs the tool, so an
+  // unfunded or already-spent authorization would get the tool's result and then fail to settle.
+  if (mainnet && hostedAssets.length > 0 && !rest.settlement.nodeUrl && !rest.anchoring?.nodeUrl) {
+    issues.push({
+      path: ["settlement", "nodeUrl"],
+      message:
+        `set settlement.nodeUrl to a mainnet Casper node's JSON-RPC URL (such as ${SUGGESTED_MAINNET_NODE_URL}): on ` +
+        `${NETWORK_CASPER_MAINNET} the gateway must check each payment the hosted facilitator settles ` +
+        `(${hostedAssets.map(id => `asset "${id}"`).join(", ")}) on-chain before it runs the tool`,
+    });
+  }
 
   const checkAssetRefs = (price: ToolPrice | undefined, path: PropertyKey[]): void => {
     const seen = new Set<string>();
@@ -555,7 +780,10 @@ function resolveConfig(raw: RawConfig, issues: Issues) {
  * the hosted facilitator, a timeout setTimeout cannot hold) or every CasCet
  * buyer would refuse to pay (an authorization window above
  * {@link DEFAULT_MAX_AUTHORIZATION_SECONDS}, a token name or version they
- * refuse).
+ * refuse). On casper:casper it also refuses an asset without an explicit
+ * `tokensPerUsd`, and an asset the hosted facilitator settles when neither
+ * `settlement.nodeUrl` nor `anchoring.nodeUrl` is set. On every network it
+ * refuses a facilitator `apiKey` that plain http would carry to another host.
  */
 export const cascetConfigSchema = rawConfigSchema.transform((raw, ctx) => {
   const issues: Issues = [];
@@ -574,6 +802,7 @@ export type CascetConfig = z.output<typeof cascetConfigSchema>;
 export type CascetConfigInput = z.input<typeof cascetConfigSchema>;
 export type TimeoutsConfig = z.infer<typeof timeoutsSchema>;
 export type SettlementConfig = z.infer<typeof settlementSchema>;
+export type ReceiptsConfig = z.infer<typeof receiptsSchema>;
 export type AnchoringConfig = NonNullable<CascetConfig["anchoring"]>;
 
 /** The facilitator that settles `asset`. */
@@ -583,10 +812,97 @@ export function facilitatorFor(cfg: Pick<CascetConfig, "facilitators">, asset: P
   return entry;
 }
 
+/**
+ * The host a facilitator's `apiKey` would reach unencrypted: set when the key
+ * is set and `url` is not https and names a host other than this machine
+ * (localhost, 127.0.0.0/8, [::1]). Undefined when the key stays safe, or the
+ * url does not parse (the schema reports that itself).
+ */
+export function apiKeyInClearHost(facilitator: Pick<FacilitatorConfig, "url" | "apiKey">): string | undefined {
+  if (!facilitator.apiKey) return undefined;
+  let url: URL;
+  try {
+    url = new URL(facilitator.url);
+  } catch {
+    return undefined;
+  }
+  return url.protocol !== "https:" && !isLoopbackHostname(url.hostname) ? url.hostname : undefined;
+}
+
 /** The Authorization header value for `facilitator`, or undefined without an apiKey. */
 export function facilitatorAuthorization(facilitator: Pick<FacilitatorConfig, "apiKey" | "authScheme">): string | undefined {
   if (!facilitator.apiKey) return undefined;
   return facilitator.authScheme === "bearer" ? `Bearer ${facilitator.apiKey}` : facilitator.apiKey;
+}
+
+/** Characters no HTTP header value can carry: controls other than tab, and anything above Latin-1. */
+const UNSENDABLE_IN_HEADER = /[\u0000-\u0008\u000a-\u001f\u007f\u0100-\uffff]/;
+
+/** Where a resolved value came from, for error messages: its variables, or "the config". */
+function sourceOf(template: string): string {
+  const names = envReferences(template);
+  return names.length > 0 ? `the value of ${names.join(", ")}` : "its value in the config";
+}
+
+/** A header value (a facilitator apiKey, an upstream header) with its references resolved. */
+function resolveHeaderValue(template: string, field: string, env: EnvSource): string {
+  const value = resolveEnvTemplate(template, field, env);
+  if (UNSENDABLE_IN_HEADER.test(value)) {
+    throw new EnvReferenceError(
+      `${field} cannot be sent as an HTTP header: ${sourceOf(template)} holds a line break, another control character ` +
+        "or a character outside Latin-1; remove it",
+    );
+  }
+  return value;
+}
+
+/** An `upstream.env` value with its references resolved. */
+function resolveEnvValue(template: string, field: string, env: EnvSource): string {
+  const value = resolveEnvTemplate(template, field, env);
+  if (value.includes("\u0000")) {
+    throw new EnvReferenceError(`${field} cannot be passed to the upstream process: ${sourceOf(template)} holds a NUL character; remove it`);
+  }
+  return value;
+}
+
+/** Each value of `record` resolved by `resolve(value, field)`; a fresh object with own properties only. */
+function resolveRecord(record: Record<string, string>, field: string, resolve: (value: string, field: string) => string) {
+  return Object.fromEntries(Object.entries(record).map(([name, value]) => [name, resolve(value, `${field}.${name}`)]));
+}
+
+/** `upstream` with its `${NAME}` references resolved from `env` (see {@link resolveConfigEnv}). */
+export function resolveUpstreamEnv(upstream: Upstream, env: EnvSource): Upstream {
+  if (upstream.type === "stdio") {
+    if (!upstream.env) return upstream;
+    return { ...upstream, env: resolveRecord(upstream.env, "upstream.env", (value, field) => resolveEnvValue(value, field, env)) };
+  }
+  if (!upstream.headers) return upstream;
+  return { ...upstream, headers: resolveRecord(upstream.headers, "upstream.headers", (value, field) => resolveHeaderValue(value, field, env)) };
+}
+
+/**
+ * The config with every `${NAME}` reference resolved from `env`: each
+ * facilitator's `apiKey`, the `upstream.env` values and the `upstream.headers`
+ * values. The gateway does this when it starts. Throws
+ * {@link EnvReferenceError} when a variable is unset or empty, or when a value
+ * sent as an HTTP header holds a character a header cannot carry; its message
+ * names the field and the variable, never a value. The input is not changed.
+ * The resolved values are secrets: never log them.
+ */
+export function resolveConfigEnv<T extends Pick<CascetConfig, "upstream" | "facilitator" | "facilitators">>(cfg: T, env: EnvSource): T {
+  const resolveFacilitator = (entry: FacilitatorConfig, name: string): FacilitatorConfig => {
+    if (entry.apiKey === undefined) return entry;
+    const field = name === DEFAULT_FACILITATOR_NAME ? "facilitator.apiKey" : `facilitators.${name}.apiKey`;
+    return { ...entry, apiKey: resolveHeaderValue(entry.apiKey, field, env) };
+  };
+  const facilitators: Record<string, FacilitatorConfig> = Object.fromEntries(
+    Object.entries(cfg.facilitators).map(([name, entry]) => [name, resolveFacilitator(entry, name)]),
+  );
+  // The top-level facilitator is facilitators.default: keep them one object.
+  const facilitator = Object.hasOwn(facilitators, DEFAULT_FACILITATOR_NAME)
+    ? facilitators[DEFAULT_FACILITATOR_NAME]!
+    : resolveFacilitator(cfg.facilitator, DEFAULT_FACILITATOR_NAME);
+  return { ...cfg, upstream: resolveUpstreamEnv(cfg.upstream, env), facilitator, facilitators };
 }
 
 /** Effective request timeouts of `facilitator`: its own `timeoutMs`, else the gateway's `timeouts`. */

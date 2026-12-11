@@ -168,7 +168,7 @@ describe("payTo (L60)", () => {
 
   it("refuses public keys and anything else with the account-hash hint", () => {
     for (const value of [`02${"cd".repeat(33)}`, `hash-${hex}`, "", "<your Casper public key>"]) {
-      assert.throws(() => settleablePayTo(value), /npx @cascet\/cli account-hash <public-key>/, value);
+      assert.throws(() => settleablePayTo(value), /for a public key run: cascet account-hash <public-key>\)$/, value);
     }
   });
 

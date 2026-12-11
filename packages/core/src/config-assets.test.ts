@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
+  apiKeyInClearHost,
   assetsForPrice,
   cascetConfigSchema,
   DEFAULT_FACILITATOR_NAME,
@@ -172,6 +173,32 @@ describe("config assets: validation", () => {
       issuesOf({ asset: wcsprAsset, facilitators: { cloud: { url: DEFAULT_FACILITATOR_URL, authScheme: "bearer" } } }).join("\n"),
       /^facilitators\.cloud\.authScheme: /m,
     );
+  });
+
+  it("refuses an apiKey that plain http would carry to another host, and keeps https and this machine", () => {
+    const hosted = issuesOf({ asset: wcsprAsset, facilitator: { url: "http://x402-facilitator.cspr.cloud", apiKey: "${CSPR_CLOUD_TOKEN}" } });
+    assert.ok(
+      hosted.includes(
+        "facilitator.apiKey: facilitator.apiKey would cross the network unencrypted to x402-facilitator.cspr.cloud: " +
+          "use an https:// facilitator.url, or plain http only to this machine (localhost, 127.0.0.1, [::1])",
+      ),
+      hosted.join("\n"),
+    );
+    const remote = { asset: { ...wcsprAsset, facilitator: "remote" }, facilitators: { remote: { url: "http://203.0.113.7:4501", apiKey: "t".repeat(32), authScheme: "bearer" } } };
+    const named = issuesOf(remote);
+    assert.match(named.join("\n"), /^facilitators\.remote\.apiKey: facilitators\.remote\.apiKey would cross the network unencrypted to 203\.0\.113\.7: use an https:\/\/ facilitators\.remote\.url/m);
+    assert.ok(!named.join("\n").includes("t".repeat(32)), "never the key itself");
+
+    const keyless = { ...remote, facilitators: { remote: { url: "http://203.0.113.7:4501" } } };
+    assert.equal(parse(keyless).success, true, "without a key, nothing secret crosses the network");
+    for (const url of ["http://127.0.0.1:4501", "http://localhost:4501", "http://[::1]:4501", "https://facilitator.example.com"]) {
+      const result = parse({ ...remote, facilitators: { remote: { url, apiKey: "t".repeat(32), authScheme: "bearer" } } });
+      assert.equal(result.success, true, `${url}: ${JSON.stringify(result.error?.issues)}`);
+    }
+    assert.equal(apiKeyInClearHost({ url: "http://203.0.113.7:4501", apiKey: "k" }), "203.0.113.7");
+    assert.equal(apiKeyInClearHost({ url: "http://127.0.0.1:4501", apiKey: "k" }), undefined);
+    assert.equal(apiKeyInClearHost({ url: "http://203.0.113.7:4501" }), undefined);
+    assert.equal(apiKeyInClearHost({ url: "not a url", apiKey: "k" }), undefined, "the schema reports a bad url itself");
   });
 
   it("refuses unknown facilitator and asset references", () => {

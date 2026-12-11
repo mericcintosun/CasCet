@@ -108,10 +108,10 @@ export type EnqueueResult = "queued" | "circuit-open" | "queue-full" | "stopped"
  *
  * The tool response never waits for this. Each anchor is submitted, then
  * polled until it executes (bounded by `confirmTimeoutMs`); only an executed
- * anchor yields an anchoredTxHash. Every failed attempt still costs gas (Casper
- * charges the whole limit), so after `maxConsecutiveFailures` failures in a row
- * the breaker opens and anchoring pauses; after `cooldownMs` a single trial
- * anchor decides whether it closes again.
+ * anchor yields an anchoredTxHash. A failed attempt can still cost gas (a
+ * reverted anchor costs its whole limit), so after `maxConsecutiveFailures`
+ * failures in a row the breaker opens and anchoring pauses; after `cooldownMs`
+ * a single trial anchor decides whether it closes again.
  */
 export class Anchorer {
   private readonly queue: Job[] = [];

@@ -3,6 +3,7 @@ import { cascetConfigSchema, type CascetConfig } from "@cascet/core";
 import { startGateway } from "@cascet/gateway";
 import { createPayingFetch } from "@cascet/client";
 import { runAgent, type AgentEvent } from "@cascet/agent";
+import { demoReceiptsAccess, fetchReceipts } from "./demo-paid-call.js";
 import { startRealFacilitator } from "./real-facilitator.js";
 
 /**
@@ -58,7 +59,8 @@ const dataConfig: CascetConfig = cascetConfigSchema.parse({
   upstream: { type: "stdio", command: "node", args: [resolve(ROOT, "servers/casper-defi-data/dist/index.js")] },
   network: "casper:casper-test",
   payTo: SELLER_DATA_ACCOUNT_HASH,
-  asset: { packageHash: X402_TOKEN, name: "CasCet X402 Token", symbol: "WCSPR", decimals: 9, version: "1", tokensPerUsd: 50 },
+  // CasCet's x402 test token (CX402), not Wrapped CSPR.
+  asset: { packageHash: X402_TOKEN, name: "CasCet X402 Token", symbol: "CX402", decimals: 9, version: "1", tokensPerUsd: 50 },
   facilitator: { url: `http://localhost:${FACILITATOR_PORT}` },
   anchoring: {
     contractPackageHash: "hash-bdf8422b69d7bfb7581e7b2c63fbfb0fc8b23701181289411170bce5cf996f97",
@@ -68,6 +70,7 @@ const dataConfig: CascetConfig = cascetConfigSchema.parse({
     chainName: "casper-test",
   },
   pricing,
+  receipts: { expose: "token" },
   port: 4402,
 });
 
@@ -81,7 +84,9 @@ const facilitator = await startRealFacilitator({
   allowedPayTo: [SELLER_DATA_ACCOUNT_HASH],
   allowedAssets: [X402_TOKEN],
 });
-const gateway = await startGateway(dataConfig);
+// The gateway exposes its receipts to this run only.
+const RECEIPTS = demoReceiptsAccess();
+const gateway = await startGateway(dataConfig, { env: RECEIPTS.env });
 
 // Fixed budget the agent must live within. 25 tokens ($0.50 at tokensPerUsd 50)
 // — enough for a sensible subset, not a blank cheque.
@@ -139,9 +144,7 @@ console.log(`paid tool calls: ${paidOk.length} (${paidOk.map(c => c.tool).join("
 console.log(`total authorized: ${result.spentRaw} raw token units (budget ${maxSessionRaw})`);
 
 // The gateway's receipt store is cumulative across runs — filter to THIS run's payments.
-const receipts = ((await (await fetch("http://localhost:4402/receipts")).json()) as {
-  receipts: Array<{ id: string; tool: string; status: string; txHash?: string }>;
-}).receipts;
+const receipts = await fetchReceipts<{ id: string; tool: string; status: string; txHash?: string }>("http://localhost:4402", RECEIPTS.token);
 const settled = receipts.filter(r => r.status === "settled" && runPaymentIds.has(r.id));
 console.log(`settled this run: ${settled.length} (real on-chain)`);
 for (const r of settled) {
