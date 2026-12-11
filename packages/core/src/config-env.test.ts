@@ -156,7 +156,8 @@ describe("environment references in the config", () => {
   });
 
   it("refuses a resolved header value an HTTP header cannot carry, without echoing it", () => {
-    for (const bad of [`${SECRET}\r\nX-Injected: 1`, `${SECRET}\n`, `${SECRET}\u0000`, `${SECRET}€`]) {
+    const aboveLatin1 = [`${SECRET}€`, `${SECRET}\u0100`, `${SECRET}\uffff`, `${SECRET}\u{1f600}`];
+    for (const bad of [`${SECRET}\r\nX-Injected: 1`, `${SECRET}\n`, `${SECRET}\u0000`, `${SECRET}\u007f`, ...aboveLatin1]) {
       const apiKey = envError(() => resolveConfigEnv(config({ facilitator: { apiKey: "${CSPR_CLOUD_TOKEN}" } }), { CSPR_CLOUD_TOKEN: bad }));
       assert.match(apiKey, /^facilitator\.apiKey cannot be sent as an HTTP header: the value of CSPR_CLOUD_TOKEN holds a line break/);
       assert.ok(!apiKey.includes(SECRET));
@@ -169,9 +170,9 @@ describe("environment references in the config", () => {
     const literal = envError(() => resolveConfigEnv(config({ facilitator: { apiKey: `${SECRET}\n` } }), {}));
     assert.match(literal, /^facilitator\.apiKey cannot be sent as an HTTP header: its value in the config holds/);
     assert.ok(!literal.includes(SECRET));
-    // A tab and Latin-1 are fine.
-    const ok = resolveConfigEnv(config({ facilitator: { apiKey: "${K}" } }), { K: "a\tbé" });
-    assert.equal(ok.facilitator.apiKey, "a\tbé");
+    // A tab and Latin-1 are fine, up to its last character (U+00FF).
+    const ok = resolveConfigEnv(config({ facilitator: { apiKey: "${K}" } }), { K: "a\tbé\u00ff" });
+    assert.equal(ok.facilitator.apiKey, "a\tbé\u00ff");
     // An upstream.env value may hold anything a process environment can.
     const env = resolveConfigEnv(config({ upstream: { type: "stdio", command: "node", env: { M: "${M}" } } }), { M: "line 1\nline 2" });
     assert.deepEqual(env.upstream.type === "stdio" && env.upstream.env, { M: "line 1\nline 2" });

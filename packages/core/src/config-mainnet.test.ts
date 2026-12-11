@@ -4,12 +4,12 @@ import { assetSchema, cascetConfigSchema } from "./config.js";
 import { DEFAULT_FACILITATOR_URL, DEFAULT_SELF_HOSTED_FACILITATOR_URL, NETWORK_CASPER_MAINNET, NETWORK_CASPER_TESTNET } from "./constants.js";
 
 const WCSPR_MAINNET = "8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6";
-const LEGACY_MAINNET = "8dd4f1aafde3895bee3b8155f0ebb14b1c82c4effe895dfb06ea50f9bc35be41";
 const NODE = "https://node.example/rpc";
 
 /** Official mainnet Wrapped CSPR, as a seller writes it, without tokensPerUsd. */
 const wcspr = { packageHash: `hash-${WCSPR_MAINNET}`, name: "Wrapped CSPR", symbol: "WCSPR", decimals: 9, version: "1" };
-const cx402 = { packageHash: `hash-${LEGACY_MAINNET}`, name: "CasCet X402 Token", symbol: "CX402", decimals: 9, version: "1" };
+/** Some other token, unknown to CasCet, that a self-hosted facilitator settles. */
+const tkn = { packageHash: `hash-${"44".repeat(32)}`, name: "Test Token", symbol: "TKN", decimals: 9, version: "1" };
 
 const base = {
   name: "mainnet",
@@ -43,12 +43,12 @@ describe("config on casper:casper: tokensPerUsd has no default", () => {
   it("names each asset that lacks the rate in an assets list, and only those", () => {
     const self = { url: DEFAULT_SELF_HOSTED_FACILITATOR_URL };
     const issues = issuesOf({
-      assets: [{ ...wcspr, tokensPerUsd: 650 }, { ...cx402, id: "cx402", facilitator: "self" }],
+      assets: [{ ...wcspr, tokensPerUsd: 650 }, { ...tkn, id: "tkn", facilitator: "self" }],
       facilitators: { self },
       settlement: { nodeUrl: NODE },
     });
     assert.deepEqual(issues.map(issue => issue.split(":")[0]), ["assets.1.tokensPerUsd"]);
-    assert.match(issues[0] ?? "", /asset "cx402"/);
+    assert.match(issues[0] ?? "", /asset "tkn"/);
   });
 
   it("accepts any explicit rate, even the testnet demo value, and keeps it", () => {
@@ -108,7 +108,7 @@ describe("config on casper:casper: the hosted facilitator needs a node for its p
 
   it("needs no node for a self-hosted facilitator, nor off mainnet", () => {
     const self = { url: DEFAULT_SELF_HOSTED_FACILITATOR_URL };
-    assert.equal(parse({ asset: { ...cx402, tokensPerUsd: 650 }, facilitator: self }).success, true);
+    assert.equal(parse({ asset: { ...tkn, tokensPerUsd: 650 }, facilitator: self }).success, true);
     assert.equal(parse({ asset: priced, facilitator: self }).success, true);
     assert.equal(parse({ network: NETWORK_CASPER_TESTNET, asset: wcspr }).success, true);
   });

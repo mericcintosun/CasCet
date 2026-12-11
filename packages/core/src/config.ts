@@ -270,6 +270,12 @@ const configAssetSchema = assetSchema.extend({ tokensPerUsd: z.number().positive
  * The hosted facilitator (x402-facilitator.cspr.cloud) expects the raw
  * CSPR.cloud access key in the Authorization header: `authScheme` defaults to
  * "raw", and "bearer" is refused for it.
+ *
+ * The facilitator's fee payer pays the gas of every settle, not the seller or
+ * the buyer: CSPR.cloud's for the hosted facilitator, the operator's for a
+ * self-hosted one. A Wrapped CSPR settle took about 1.1 to 1.5 CSPR on testnet
+ * (about 1.12 CSPR consumed, about 1.46 CSPR charged under the 2.5 CSPR limit
+ * of CasCet's self-hosted facilitator; see EXPECTED_SETTLE_FEE_MOTES_BY_STYLE).
  */
 export const facilitatorSchema = z.object({
   url: z.string().url(),
@@ -510,7 +516,13 @@ const rawConfigSchema = z.object({
       nodeUrl: z.string().url(),
       /** Casper chain name. Derived from `network` when omitted ("casper" or "casper-test"). */
       chainName: z.string().min(1).optional(),
-      /** Gas limit per anchor transaction. Casper charges the full limit, so keep it tight. */
+      /**
+       * Gas limit per anchor transaction. On success Casper charges the gas
+       * consumed plus a quarter of the unused limit, and a reverted anchor costs
+       * the whole limit: an anchor consumed about 1.15 CSPR on testnet, so about
+       * 1.49 CSPR at this default, paid by the anchoring key once per settled
+       * receipt.
+       */
       gasMotes: z.number().int().positive().default(2_500_000_000),
       /** How long to wait for an anchor transaction to execute before counting it as failed. */
       confirmTimeoutMs: z.number().int().positive().default(120_000),
@@ -769,7 +781,7 @@ export function facilitatorAuthorization(facilitator: Pick<FacilitatorConfig, "a
 }
 
 /** Characters no HTTP header value can carry: controls other than tab, and anything above Latin-1. */
-const UNSENDABLE_IN_HEADER = /[\u0000-\u0008\u000a-\u001f\u007fĀ-￿]/;
+const UNSENDABLE_IN_HEADER = /[\u0000-\u0008\u000a-\u001f\u007f\u0100-\uffff]/;
 
 /** Where a resolved value came from, for error messages: its variables, or "the config". */
 function sourceOf(template: string): string {

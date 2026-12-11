@@ -44,7 +44,7 @@ Or from the command line: `npx @cascet/cli wrap cascet.config.json`.
 | `settlement.eventScanWindow` | `64` | Recent token events a check scans. |
 | `settlement.acceptThirdPartySettlement` | `false` | See *Settlement preemption*. |
 | `receipts.expose` | `"off"` | Who may read `GET /receipts`: `"off"` (404 for everyone) or `"token"` (only `Authorization: Bearer <CASCET_RECEIPTS_TOKEN>`). See *Receipts and privacy*. |
-| `anchoring.gasMotes` | `2500000000` | Gas limit per anchor. Casper charges the whole limit. |
+| `anchoring.gasMotes` | `2500000000` | Gas limit per anchor. On success Casper charges the gas consumed plus a quarter of the unused limit (a reverted anchor costs the whole limit): an anchor consumed about 1.15 CSPR on testnet, so about 1.49 CSPR at this default, paid by the anchoring key. See *Who pays the gas*. |
 | `anchoring.chainName` | from `network` | `casper` for `casper:casper`, `casper-test` for `casper:casper-test`. |
 | `anchoring.confirmTimeoutMs` | `120000` | How long to wait for an anchor to execute. |
 | `anchoring.maxConsecutiveFailures` / `cooldownMs` | `3` / `600000` | Circuit breaker for anchoring. |
@@ -99,18 +99,19 @@ payments (185 s with the defaults). When a tool settles before it runs
 
 ## Accepting several tokens
 
-A gateway can sell in several tokens at once, for example CasCet's own x402
-token (legacy-amount, settled by a self-hosted facilitator) next to the
-official Wrapped CSPR (cep3009-value, settled by the hosted facilitator):
+A gateway can sell in several tokens at once, for example CX402, CasCet's
+own test token (legacy-amount, settled by a self-hosted facilitator), next to
+the official Wrapped CSPR (cep3009-value, settled by the hosted facilitator),
+on testnet:
 
 ```json
 {
   "assets": [
-    { "id": "cascet", "packageHash": "hash-cb65a928…35c3", "name": "CasCet X402 Token", "symbol": "CASCET", "facilitator": "self" },
+    { "id": "cx402", "packageHash": "hash-cb65a928…35c3", "name": "CasCet X402 Token", "symbol": "CX402", "facilitator": "self" },
     { "id": "wcspr", "packageHash": "hash-3d80df21…7c1e", "name": "Wrapped CSPR", "symbol": "WCSPR", "decimals": 9, "tokensPerUsd": 20 }
   ],
-  "facilitator": { "url": "https://x402-facilitator.cspr.cloud", "apiKey": "<CSPR.cloud access key>" },
-  "facilitators": { "self": { "url": "http://127.0.0.1:4501", "apiKey": "<token>", "authScheme": "bearer" } },
+  "facilitator": { "url": "https://x402-facilitator.cspr.cloud", "apiKey": "${CSPR_CLOUD_TOKEN}" },
+  "facilitators": { "self": { "url": "http://127.0.0.1:4501", "apiKey": "${CASCET_FACILITATOR_TOKEN}", "authScheme": "bearer" } },
   "pricing": { "tools": { "search": { "price": "$0.01" }, "report": { "price": "$0.05", "assets": ["wcspr"] } } }
 }
 ```
@@ -140,7 +141,8 @@ official Wrapped CSPR (cep3009-value, settled by the hosted facilitator):
   graph label amounts by `assetSymbol`, so two tokens with one symbol (CasCet's
   token and the official Wrapped CSPR both called "WCSPR", say) would be told
   apart only by the package hash in `asset`. The gateway warns at startup when
-  two assets share a symbol.
+  two assets share a symbol. Keep `WCSPR` for the official Wrapped CSPR, and
+  call CasCet's own token `CX402`.
 
 ## The hosted facilitator
 
@@ -201,6 +203,29 @@ process died during the call (a receipt does not say whether the on-chain
 check found the nonce used, so those count again too). Like the replay guard, this
 is per gateway: gateways that share a payer and a token do not see each
 other's payments.
+
+## Who pays the gas
+
+The buyer pays the price, and the seller receives all of it. The network fees
+of a paid call are paid by whoever submits its transactions:
+
+- **The settle**: the facilitator's fee payer. For the assets the hosted
+  facilitator settles, that is CSPR.cloud's fee payer; for a self-hosted
+  facilitator, the fee payer of whoever runs it (you, when you run your own).
+  A Wrapped CSPR settle took about 1.1 to 1.5 CSPR on testnet: it consumed
+  about 1.12 CSPR (2026-11-02), which comes to about 1.46 CSPR under the
+  2.5 CSPR gas limit CasCet's self-hosted facilitator sets for it. A CX402
+  (CasCet test token, legacy-amount) settle consumes about 2.7 CSPR and costs
+  about 3.0 CSPR under that facilitator's 4 CSPR limit.
+- **The anchor** (only with `anchoring`): the anchoring key, once per settled
+  receipt. An anchor consumed about 1.15 CSPR on testnet, so about 1.49 CSPR
+  at the default `anchoring.gasMotes`.
+
+On success Casper charges the gas consumed plus a quarter of the unused gas
+limit; a reverted transaction costs its whole limit. `cascet wrap` warns at
+start-up about each tool priced below the settle gas of an asset that a
+facilitator other than the hosted one settles
+(`EXPECTED_SETTLE_FEE_MOTES_BY_STYLE` in `@cascet/core`).
 
 ## Payment flow
 
