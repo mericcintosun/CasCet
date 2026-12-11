@@ -22,6 +22,7 @@ const CHECKED = [
   "components/mobile-menu.tsx",
   "components/mode-toggle.tsx",
   "components/links.tsx",
+  "components/copy-button.tsx",
   "components/site",
   "components/pages",
 ];

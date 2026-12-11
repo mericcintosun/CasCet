@@ -584,7 +584,7 @@ function CodeOutput({ text, label }: { text: string; label: string }) {
   return (
     <div className="relative">
       <div className="absolute right-2 top-2">
-        <CopyButton text={text} />
+        <CopyButton label="the text" text={text} />
       </div>
       <pre aria-label={label} className="max-h-[24rem] overflow-auto rounded-lg border bg-background/50 p-3 pr-12 font-mono text-[11.5px] leading-relaxed">
         {text}

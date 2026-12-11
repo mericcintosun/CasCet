@@ -117,7 +117,7 @@ function CodeBlock({ code }: { code: string }) {
           <span className="ml-2 font-mono text-[11px] text-white/60">terminal</span>
         </span>
         {/* always-dark block: fixed colours, not theme tokens (which flip in light mode, L96) */}
-        <CopyButton
+        <CopyButton label="the command"
           text={code}
           className="border-white/15 bg-white/5 text-white/70 hover:border-white/30 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
         />

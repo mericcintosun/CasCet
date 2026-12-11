@@ -510,7 +510,7 @@ export function BuildWizard() {
               {/* No copy or download while the payee is unresolved: a config must never leave this page with a
                   public key, an unconverted value or a contract package as its payTo (M01). */}
               <div className="absolute right-2 top-2 flex gap-1.5">
-                <CopyButton text={json} disabled={Boolean(payToIssue)} disabledReason="fix the payTo first" />
+                <CopyButton label="the text" text={json} disabled={Boolean(payToIssue)} disabledReason="fix the payTo first" />
                 {payToIssue ? (
                   <button
                     type="button"
@@ -563,7 +563,7 @@ export function BuildWizard() {
                 <p className="text-xs text-muted-foreground">1. Start the self-hosted facilitator (CasCet checkout):</p>
                 <div className="relative">
                   <div className="absolute right-2 top-2">
-                    <CopyButton text={howto} />
+                    <CopyButton label="the text" text={howto} />
                   </div>
                   <pre className="overflow-x-auto rounded-lg border bg-background/50 p-3 pr-12 font-mono text-[11.5px] leading-relaxed">
                     {howto}
@@ -575,7 +575,7 @@ export function BuildWizard() {
               <p className="text-xs text-muted-foreground">{s.settlement === "self-hosted" ? "2. " : ""}Start the paid gateway:</p>
               <div className="relative">
                 <div className="absolute right-2 top-2">
-                  <CopyButton text={sellerCommands} />
+                  <CopyButton label="the text" text={sellerCommands} />
                 </div>
                 <pre className="overflow-x-auto rounded-lg border bg-background/50 p-3 pr-12 font-mono text-[11.5px] leading-relaxed">
                   {sellerCommands}
