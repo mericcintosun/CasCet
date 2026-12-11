@@ -14,14 +14,18 @@ puts a paywall in front of an MCP server, so agents pay per tool call.
 ```bash
 npx -y @cascet/cli@0.1.1 connect <url>              # stdio bridge: let any MCP host pay, within your limits
 npx -y @cascet/cli@0.1.1 init                       # write a starter cascet.config.json (Casper Testnet)
-npx -y @cascet/cli@0.1.1 init --network mainnet     # or one for mainnet, in the official Wrapped CSPR
 npx -y @cascet/cli@0.1.1 account-hash <public-key>  # the payTo value for a Casper public key
 npx -y @cascet/cli@0.1.1 wrap                       # put a paywall in front of your MCP server (no code changes)
 ```
 
-Pin an exact version, as above, and raise it on purpose: an unpinned `npx @cascet/cli`
-can run any published version, and 0.1.0 is unsupported and ignores the allowlists and caps.
+Pin an exact version, as above, and raise it on purpose: without a version, npx
+can run any published release, and 0.1.0 is unsupported and ignores the allowlists and caps.
 Installing globally (`npm i -g @cascet/cli@0.1.1`) exposes the command as `cascet`.
+
+Parts marked **(0.1.2, not yet published)** describe the next release: 0.1.1, the
+version above, does not have them. The
+[changelog](https://github.com/mericcintosun/CasCet/blob/main/CHANGELOG.md) lists
+every change and what to do when you upgrade.
 
 ## Commands
 
@@ -98,6 +102,15 @@ To pay on Casper Mainnet, add `casper:casper` to `CASCET_NETWORK` and allow the
 official Wrapped CSPR (9 decimals):
 `CASCET_ALLOWED_ASSETS=hash-8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6`.
 
+Size the caps for the token you pay in. They are raw units, and Wrapped CSPR has
+9 decimals, so the example caps above allow 1 WCSPR per call and 5 per run. At 673
+WCSPR per USD (the CSPR price of 2026-12-11) a $0.01 call costs 6730000000 raw, and
+a per-call cap of 1000000000 refuses it. Set `CASCET_MAX_PER_CALL` to the highest
+price you accept and `CASCET_MAX_SESSION` to what one run may spend, for example
+`CASCET_MAX_PER_CALL=10000000000` (10 WCSPR) and `CASCET_MAX_SESSION=100000000000`
+(100 WCSPR). A refused payment names its price (`price 6730000000 exceeds the
+per-call budget 1000000000`), so you can raise a cap on purpose.
+
 **What the limits protect against, in three lines.**
 
 - They stop a hostile or compromised seller or gateway, a tool definition that changed after you approved it, and a runaway loop.
@@ -110,11 +123,11 @@ balance of the key, so fund it with only what you are willing to spend.
 
 #### Keep the key away from the agent
 Store the PEM outside every project folder, for example `~/.cascet/agent.pem`, readable
-only by you (`chmod 600`). At start-up `connect` prints a warning, and still starts,
-when:
+only by you (`chmod 600`). At start-up `connect` **(0.1.2, not yet published)** prints
+a warning, and still starts, when:
 
 - `CASCET_KEY_PATH` is inside the current working directory or a folder below it (symbolic links are followed both ways), where a coding agent's file reads or a commit can reach it. A working directory that is `/` (MCP hosts may start servers there), your home folder or a folder above it is not checked;
-- group or others can open the key file. The warning prints the `chmod 600` to run.
+- group or others can open the key file. The warning prints the `chmod 600` to run, with the path quoted when it needs it.
 
 In a coding agent's permission settings, deny reads of the key's folder, and do not
 rely on ignore files such as `.gitignore` or `.cursorignore` to hide it.
@@ -127,13 +140,18 @@ full new definition and its sha256 to stderr, withholds it from the model, and
 refuses to call or pay for it; changed or new instructions are withheld the same
 way. The model is only told to ask you to review the `cascet connect` log.
 
-A price change alone does not count as a change. A CasCet gateway ends each paid
-tool's description with a price note, such as `[PAID: $0.01 per call via
-x402/Casper. Pay with cascet connect: https://cascet.vercel.app/connect]`, and the
-pin leaves out exactly that note at the very end of the description, so a seller
-can reprice a tool without a quarantine. The price is still checked against your
-limits on every call. Any other change to the description, including text that only
-looks like that note or sits anywhere else, is quarantined.
+**(0.1.2, not yet published)** A price change alone does not count as a change. A
+CasCet gateway ends each paid tool's description with a price note, such as
+`[PAID: $0.01 per call via x402/Casper]`. When exactly that note ends the
+description, the pin leaves its price out, so a seller can reprice a tool without
+a quarantine. The price is still checked against your limits on every call.
+A gateway whose config sets `buyerHelpUrl` names a page in the note, as in
+`[PAID: $0.01 per call via x402/Casper. Pay with cascet connect: https://docs.example.com/pay]`.
+The model reads that URL like the rest of the description, so it stays in the pin:
+a new or changed URL is quarantined like any other change, except CasCet's own page
+(`https://cascet.vercel.app/connect`), which counts as no URL. Any other change to
+the description, including text that only looks like that note or sits anywhere
+else, is quarantined. A 0.1.1 bridge pins the whole description, price included.
 
 To accept a change, read the full text in the log, then restart `connect` with the
 exact flag the warning prints, e.g. `--accept-tool-changes=3f2a…` (several digests are
@@ -143,17 +161,20 @@ flag is still in your MCP host config, so you can remove the flag once the new p
 are saved. `connect` refuses to start when the pin file cannot be read or its
 directory cannot be written.
 
-A pin file written by 0.1.1 or earlier keeps working: its pins are hashed again
-without the price note when it is read, and it is saved in the new format the next
-time a pin is saved. An older `connect` cannot read a file saved in the new format,
-so upgrade every MCP host config that shares the file, or give each its own
-`CASCET_TOOL_PINS`.
+**(0.1.2, not yet published)** The pin file keeps the format of 0.1.1, so bridges
+of both versions can share it: each pin stores the definition as the gateway served
+it and that definition's digest, which a 0.1.1 bridge compares, and a 0.1.2 bridge
+computes the digest without the price from the stored definition. For a paid tool
+the two versions print different digests, so accept a change with the digest that
+the bridge you restart printed.
 
-### `cascet init [name] [--network mainnet|testnet]`
-Writes a starter `cascet.config.json` and prints the next steps. Every `npx` command
-in them runs the published CLI at the exact version you ran (`npx -y @cascet/cli@<version>`).
-`--network mainnet` also works as `--network=mainnet`; without it the template is for
-Casper Testnet. `init` never overwrites an existing `cascet.config.json`.
+### `cascet init [name]`
+Writes a starter `cascet.config.json` for Casper Testnet and prints the next steps.
+Every command in them runs the published CLI at exactly the version you ran. `init`
+never overwrites an existing `cascet.config.json`.
+
+**(0.1.2, not yet published)** `cascet init --network mainnet` (or `--network=mainnet`)
+writes a template for Casper Mainnet instead; `--network testnet` is the default.
 
 **Testnet (the default).**
 
@@ -181,8 +202,12 @@ Casper Testnet. `init` never overwrites an existing `cascet.config.json`.
   The fee-payer key pays the CSPR gas of every settlement; keep it separate from
   your `payTo` account.
 
-**Mainnet (`--network mainnet`).** Buyers pay real funds, in the official Wrapped
-CSPR. No CasCet checkout and no fee-payer key are needed:
+**Mainnet (`--network mainnet`) (0.1.2, not yet published).** Buyers pay in the
+official Wrapped CSPR (1 WCSPR = 1 CSPR), and every payment is a mainnet transfer.
+As of 2026-12-11 no official Wrapped CSPR payment has settled on mainnet through
+CasCet; the first run is planned for 2026-12-22. Start with your smallest price, and
+ask buyers to start with small caps. No CasCet checkout and no fee-payer key are
+needed:
 
 - **`asset`** is the official Wrapped CSPR,
   `hash-8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6`
@@ -190,8 +215,8 @@ CSPR. No CasCet checkout and no fee-payer key are needed:
   `"Wrapped CSPR"`, read on-chain on 2026-12-11, and the version `"1"` that testnet
   Wrapped CSPR signs with (the two contracts run the same code).
 - **`facilitator`** is the hosted facilitator, `https://x402-facilitator.cspr.cloud`,
-  with `"apiKey": "${CSPR_CLOUD_KEY}"`: set `CSPR_CLOUD_KEY` to your CSPR.cloud
-  access key where the gateway runs, so the key never sits in the file. The
+  with `"apiKey": "${CSPR_CLOUD_TOKEN}"`: set `CSPR_CLOUD_TOKEN` to your CSPR.cloud
+  access token where the gateway runs, so the token never sits in the file. The
   gateway reads it when it starts, and does not start while it is unset or empty.
 - **`settlement.nodeUrl`** is `https://node.mainnet.casper.network/rpc`, so the
   gateway checks each payment on-chain before the facilitator verifies it.
@@ -204,8 +229,8 @@ CSPR. No CasCet checkout and no fee-payer key are needed:
   CSPR price moves (for example by 15%) and restart the gateway.
 
 [`examples/wrap-third-party/cascet.mainnet-wcspr.config.json`](https://github.com/mericcintosun/CasCet/blob/main/examples/wrap-third-party/cascet.mainnet-wcspr.config.json)
-is the same setup in front of a third-party MCP server, with the rate of 2026-12-11
-(673 WCSPR per USD) filled in: re-rate it before you use it.
+is the same setup in front of a third-party MCP server. Like the template it has no
+`tokensPerUsd`, so `cascet wrap` refuses it until you set your rate.
 
 **Which facilitator settles which token.** The hosted facilitator
 (`https://x402-facilitator.cspr.cloud`, needs a CSPR.cloud access token in
@@ -242,23 +267,38 @@ hosted facilitator is one of them. A hosted facilitator paired with another toke
 that is not known to be CEP-3009 prints a warning. A contract-package `payTo` prints
 a warning, and then the gateway refuses to start.
 
-At start-up `wrap` prints what each tool costs in each token, at that token's
-`tokensPerUsd` (`echo: $0.01 = 6.73 WCSPR (6730000000 raw) at 673 tokens/USD`). It
-warns when a price is below the gas of one settle in a token that a facilitator other
-than the hosted one settles (that facilitator's fee payer pays the gas), and when a
-config file that group or others can read holds a facilitator `apiKey` or an
-`upstream.headers` value written out: write it as a `${NAME}` reference to the
-gateway's environment instead.
-`GET /receipts` is off unless `receipts.expose` is `"token"`. The first SIGINT or
-SIGTERM lets calls in flight finish; a second one exits at once. Every config field
-is in the [gateway README](https://github.com/mericcintosun/CasCet/blob/main/packages/gateway/README.md).
+**(0.1.2, not yet published)** At start-up `wrap` prints what each tool costs in
+each token, at that token's `tokensPerUsd` (`echo: $0.01 = 6.73 WCSPR (6730000000 raw)
+at 673 tokens/USD`). It warns when a price is below the gas of one settle in a token
+that a facilitator other than the hosted one settles (that facilitator's fee payer
+pays the gas), and when a config file that group or others can read holds a value
+written out where a secret goes: a facilitator `apiKey`, an `upstream.headers`
+value, or an `upstream.env` value whose name looks secret (it contains `KEY`,
+`TOKEN`, `SECRET`, `PASS`, `AUTH`, `CRED`, `BEARER` or `COOKIE`). Write such a value
+as a `${NAME}` reference to the gateway's environment instead. A facilitator
+`apiKey` that plain http would carry to another host is refused.
+`GET /receipts` is off unless `receipts.expose` is `"token"`, and the receipt log
+on disk is readable by its owner only. The first SIGINT or SIGTERM lets calls in
+flight finish. A repeat within 2 s is the same stop request (under npx, one Ctrl-C
+or one systemd stop reaches the gateway twice); a signal sent at least 2 s later
+exits at once. Every config field is in the
+[gateway README](https://github.com/mericcintosun/CasCet/blob/main/packages/gateway/README.md).
 
-Callers without a paying client learn how to pay: each paid tool's description ends
-with `[PAID: <price> per call via x402/Casper. Pay with cascet connect: <url>]`, and
-an unpaid call gets `Payment required: pay per call with cascet connect. Setup: <url>`.
-The URL is `buyerHelpUrl` in the config, `https://cascet.vercel.app/connect` by
-default; to point callers at your own page, set an `https://` URL there with a
-lower-case host and no query or fragment.
+To run `wrap` as a service, install an exact version once
+(`npm i -g @cascet/cli@0.1.1`) and start the `cascet` command it installs, not npx.
+Under systemd set `KillMode=mixed`, so only the main process gets the stop signal,
+and `TimeoutStopSec` to at least the drain bound `wrap` prints at start-up.
+
+**(0.1.2, not yet published)** Callers without a paying client learn how to pay: an
+unpaid call gets `Payment required: pay per call with cascet connect. Setup: <url>`,
+where the URL is `buyerHelpUrl` from the config, or `https://cascet.vercel.app/connect`
+without one. Each paid tool's description ends with
+`[PAID: <price> per call via x402/Casper]`, as in 0.1.1. With `buyerHelpUrl` set, it
+ends with `[PAID: <price> per call via x402/Casper. Pay with cascet connect: <url>]`
+instead: an `https://` URL with a lower-case host and no query or fragment. That
+changes every paid tool's description, so buyers' bridges quarantine those tools
+once (a 0.1.1 bridge even for CasCet's own page): set it when your buyers can
+accept the change.
 
 ## How it works
 

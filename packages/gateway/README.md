@@ -12,17 +12,23 @@ const gateway = await startGateway(cascetConfigSchema.parse(config));
 // gateway.url → http://127.0.0.1:4402/mcp
 ```
 
-Or from the command line: `npx @cascet/cli wrap cascet.config.json`.
+Or from the command line, with [@cascet/cli](https://www.npmjs.com/package/@cascet/cli):
+`cascet wrap cascet.config.json`.
+
+**(0.1.2, not yet published)** This README describes the next release; the latest
+on npm is 0.1.1. The
+[changelog](https://github.com/mericcintosun/CasCet/blob/main/CHANGELOG.md) lists
+what changes and what to do when you upgrade.
 
 ## Configuration (gateway fields)
 
 | Field | Default | Meaning |
 |---|---|---|
-| `payTo` | | The payee's **account hash**: `00` + 64 hex or `account-hash-<64 hex>`. Get it from a public key with `npx @cascet/cli account-hash <public-key>`. A contract-package payee (`01…`) is refused at startup: casper-x402 1.0.0 settles every payment to an account-hash key, so it could never settle. |
+| `payTo` | | The payee's **account hash**: `00` + 64 hex or `account-hash-<64 hex>`. Get it from a public key with `cascet account-hash <public-key>` (@cascet/cli). A contract-package payee (`01…`) is refused at startup: casper-x402 1.0.0 settles every payment to an account-hash key, so it could never settle. |
 | `host` | `127.0.0.1` | Interface to listen on. Use `0.0.0.0` only for a deployment that must be reachable from other hosts. |
 | `port` | `4402` | `0` picks a free port. |
 | `publicUrl` | none | Public origin (`https://mcp.example.com`) when the gateway runs behind a reverse proxy or tunnel. Discovery and 402 challenges name it instead of the request's own scheme and Host, which behind a TLS proxy is `http://`. |
-| `buyerHelpUrl` | `https://cascet.vercel.app/connect` | Where a caller without a paying client learns to pay. Each priced tool's description in `tools/list` ends with `[PAID: <price> per call via x402/Casper. Pay with cascet connect: <buyerHelpUrl>]`, and an unpaid call gets the message `Payment required: pay per call with cascet connect. Setup: <buyerHelpUrl>`. An `https://` URL with a lower-case host and a plain path, no query or fragment, at most 200 characters. CasCet buyers leave exactly that note out of their tool pins, so a new price or URL does not quarantine the tool. |
+| `buyerHelpUrl` | none | Where a caller without a paying client learns to pay. Unset, each priced tool's description in `tools/list` ends with `[PAID: <price> per call via x402/Casper]`, byte for byte the note of 0.1.1, and an unpaid call gets the message `Payment required: pay per call with cascet connect. Setup: https://cascet.vercel.app/connect`. Set, the note ends with `. Pay with cascet connect: <buyerHelpUrl>]` and the message names it. An `https://` URL with a lower-case host and a plain path, no query or fragment, at most 200 characters. Buyers on 0.1.2 or later leave the price out of their tool pins, so a new price does not quarantine a tool, but a new or changed URL does, once (CasCet's own page counts as no URL). Buyers on 0.1.1 pin the whole description: setting `buyerHelpUrl`, even to CasCet's page, quarantines every paid tool for them until they accept it. |
 | `cors.allowedOrigins` | `[]` | Exact origins (`https://app.example`) allowed to call the gateway from a browser. `*` and `null` are rejected. |
 | `pricing.tools.<name>` | | `{ price: "$0.01", description?, settleBeforeExecute?: false, assets?: ["<asset id>", …] }` |
 | `pricing.default` | none | Price for every upstream tool that is neither in `tools` nor in `freeTools` (also takes `assets`). |
@@ -34,7 +40,7 @@ Or from the command line: `npx @cascet/cli wrap cascet.config.json`.
 | `asset.name`, `asset.version` | | The token's EIP-712 domain. At most 100 and 20 UTF-16 units, and no lone surrogates: CasCet buyers refuse anything else. |
 | `asset.tokensPerUsd` | `50` off mainnet; required on `casper:casper` | How many whole tokens one US dollar buys: a fixed rate you keep by hand, which turns every USD price into a token amount. For WCSPR it is about 1 / (the CSPR price in USD); when the price moves, edit it and restart. `50` is a testnet demo rate, so a `casper:casper` config without the field is refused. `cascet wrap` prints what each price comes to at this rate. |
 | `asset.facilitator` | `"default"` | The facilitator that verifies and settles this asset: a key of `facilitators`, or `"default"` (the top-level `facilitator`). |
-| `facilitator` | the hosted facilitator | The `"default"` facilitator: `{ url, apiKey?, authScheme?, timeoutMs? }`. Write `apiKey` as a reference, `"${CSPR_CLOUD_TOKEN}"` (see *Secrets from the environment*). |
+| `facilitator` | the hosted facilitator | The `"default"` facilitator: `{ url, apiKey?, authScheme?, timeoutMs? }`. Write `apiKey` as a reference, `"${CSPR_CLOUD_TOKEN}"` (see *Secrets from the environment*). A config whose `url` would carry the `apiKey` over plain http to another host is refused: use `https://`, or plain http only to this machine (`localhost`, `127.0.0.1`, `[::1]`). |
 | `facilitators.<name>` | `{}` | More facilitators, same fields, for assets that name them. |
 | `facilitator.authScheme` | `"raw"` | How `apiKey` is sent: `raw` (`Authorization: <key>`, what the hosted CSPR.cloud facilitator expects; `bearer` is refused for it) or `bearer` (`Authorization: Bearer <key>`). |
 | `facilitator.timeoutMs` | none | Per-request timeout of this facilitator; replaces `timeouts.facilitatorMs` and `timeouts.settleMs` for its calls. |
@@ -80,9 +86,11 @@ referenced variable is unset or empty: the error names the variable and the
 field, never a value. Resolved values are never logged. `NAME` is letters,
 digits and `_`, not starting with a digit; write `$${` for a literal `${`. A
 library caller passes the environment as `startGateway(cfg, { env })`
-(default `process.env`). `cascet wrap` warns at start-up when an `apiKey` or
-an `upstream.headers` value is written out in a config file that group or
-others can read.
+(default `process.env`). `cascet wrap` warns at start-up when a config file
+that group or others can read holds, written out, an `apiKey`, an
+`upstream.headers` value, or an `upstream.env` value whose name looks secret
+(it contains `KEY`, `TOKEN`, `SECRET`, `PASS`, `AUTH`, `CRED`, `BEARER` or
+`COOKIE`). The warning names the fields, never their values.
 
 **Buyer timeouts must be longer than the longest paid call:
 `facilitatorMs + upstreamMs + settleMs`** (165 s with the defaults). In the
@@ -343,9 +351,17 @@ Wrapped CSPR).
   to 165 s to finish`) and exposes it as `drainTimeoutMs`. Give the process
   supervisor a stop timeout at least that long (systemd `TimeoutStopSec`,
   Docker `stop_grace_period`). Under `cascet wrap` or the gateway's own bin,
-  a second signal exits at once (code 1), and an upstream lost for good
-  closes the gateway and exits 1 so the supervisor restarts it.
-  `gatewayProcessHooks()` gives an embedding process the same handling.
+  a repeat of the signal within 2 s (`REPEAT_SIGNAL_WINDOW_MS`) is the same
+  stop request: under npx, one Ctrl-C or one systemd stop reaches the gateway
+  twice, from the process group and forwarded by npm. A signal sent at least
+  2 s later exits at once (code 1), and an upstream lost for good closes the
+  gateway and exits 1 so the supervisor restarts it.
+  `gatewayProcessHooks()` gives an embedding process the same handling. For a
+  systemd service, set `KillMode=mixed`, so only the main process gets the
+  stop signal (neither npm's forwarded copy nor a stdio upstream that
+  receives it then cuts the drain), and run an installed exact version
+  (`npm i -g @cascet/cli@0.1.1`, then the `cascet wrap` it installs in
+  `ExecStart=`) rather than npx.
 - `cascet wrap` prints at start-up what each tool costs in each token it
   accepts, such as `get_price: $0.01 = 5.85 WCSPR (5850000000 raw) at 585
   tokens/USD`. For a token settled by a facilitator other than the hosted
@@ -370,7 +386,9 @@ Wrapped CSPR).
   payment headers and JSON-RPC answer.
 - Receipts are appended to `.cascet/<name>.receipts.jsonl`; status is
   `settled`, `failed` or `unknown`, with the verified payer and the
-  authorization nonce. The same log holds the write-ahead authorization
+  authorization nonce. The gateway creates the log readable by its owner
+  only (the folder 0700, the file 0600), and at start-up sets a log that an
+  older gateway left open to other users to 0600, with a log line. The same log holds the write-ahead authorization
   records (`"kind": "authorization"`). If a receipt cannot be written after
   the payment settled, the buyer still gets the result and the receipt is
   kept in memory (`GET /receipts`); the error is logged.
@@ -397,6 +415,8 @@ The gateway refuses to start with `"token"` when `CASCET_RECEIPTS_TOKEN` is
 unset or shorter than 32 characters, compares the token in constant time,
 answers any other request with 401, and logs only whether the route is on.
 The receipt log on disk (`.cascet/<name>.receipts.jsonl`) holds the same data
-whatever this setting says: keep it private. On-chain anchoring
+whatever this setting says. The gateway keeps it to its owner (0600), and
+restricts an older log that others can read at start-up; keep its backups and
+copies as private. On-chain anchoring
 (`anchoring`) writes each settled receipt to a public chain for good, so turn
 it on only when that is what you and your buyers want.
