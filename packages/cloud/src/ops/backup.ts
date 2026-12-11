@@ -10,7 +10,21 @@ import {
   randomBytes,
   type KeyObject,
 } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  closeSync,
+  copyFileSync,
+  existsSync,
+  fstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { loadConfig } from "../config.js";
@@ -115,9 +129,17 @@ export function backupKeygen(identityPath: string): string {
 }
 
 function loadIdentity(path: string): KeyObject {
-  const mode = statSync(path).mode & 0o777;
-  if ((mode & 0o077) !== 0) throw new Error(`identity file ${path} is readable by others (mode ${mode.toString(8)}); chmod 600 it`);
-  const key = createPrivateKey(readFileSync(path));
+  // One open file for the mode check and the read: a file swapped in at the path meanwhile is never used.
+  const fd = openSync(path, "r");
+  let pem: Buffer;
+  try {
+    const mode = fstatSync(fd).mode & 0o777;
+    if ((mode & 0o077) !== 0) throw new Error(`identity file ${path} is readable by others (mode ${mode.toString(8)}); chmod 600 it`);
+    pem = readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  const key = createPrivateKey(pem);
   if (key.asymmetricKeyType !== "x25519") throw new Error("the identity must be an X25519 private key (cascet-cloud backup --keygen)");
   return key;
 }

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -85,7 +85,10 @@ describe("backup", () => {
     assert.match(lines[0]!, /NOT SEALED/);
     const files = listAll(out).sort();
     assert.deepEqual(files, ["billing/receipts.jsonl", "cloud.db", "manifest.json", "tenants/demo/receipts.jsonl"]);
-    assert.ok(!files.some(f => /kek|\.pem$/.test(f)));
+    // Neither the KEK ("kek") nor a PEM key file from the data dir, wherever it sits.
+    const keyFile = /^(?:kek|.*\.pem)$/;
+    assert.ok(keyFile.test("kek") && keyFile.test("secret_key.pem"));
+    assert.ok(!files.some(f => keyFile.test(f.slice(f.lastIndexOf("/") + 1))));
     assert.equal(restoreCheck({ inDir: out }).ledgerEntries, 5);
   });
 
@@ -101,6 +104,16 @@ describe("backup", () => {
     fake.ledgerHead.entryHash = "0".repeat(64);
     writeFileSync(join(dir, "fake-manifest.json"), JSON.stringify(fake));
     assert.throws(() => restoreCheck({ inDir: newer, previousManifest: join(dir, "fake-manifest.json") }), /ledger was rewritten/);
+  });
+
+  it("refuses an identity file that group or others can read", async () => {
+    const identity = join(dir, "owner", "loose.pem");
+    const out = join(dir, "sealed-loose");
+    await createBackup({ dataDir: cloud.dataDir, out, recipientHex: backupKeygen(identity) });
+    chmodSync(identity, 0o640);
+    assert.throws(() => restoreCheck({ inDir: out, identityPath: identity }), /readable by others/);
+    chmodSync(identity, 0o600);
+    assert.equal(restoreCheck({ inDir: out, identityPath: identity }).integrity, "ok");
   });
 
   it("refuses a non-empty out dir", async () => {
