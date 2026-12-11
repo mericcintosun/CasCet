@@ -202,7 +202,7 @@ export function createTeamsRouter(ctx: CloudContext): Router {
   const r = Router();
 
   r.use(["/v1/teams", "/v1/agents"], rateLimit({ perMinute: 120, key: byIp }), (_req: Request, res: Response, next: NextFunction) => {
-    if (!config.teams.enabled) return sendError(res, 503, "teams_disabled", "the team panel is not enabled on this server");
+    if (!config.teams.enabled) return sendError(res, 404, "teams_disabled", "the team panel is not enabled on this server");
     next();
   });
 

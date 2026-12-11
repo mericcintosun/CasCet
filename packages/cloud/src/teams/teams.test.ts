@@ -457,11 +457,11 @@ describe("teams: isolation, lapsed plan, no key material", () => {
 });
 
 describe("teams: disabled", () => {
-  it("answers 503 when teams.enabled is false", async () => {
+  it("answers 404 when teams.enabled is false", async () => {
     const off = await tempCloud();
     try {
       const res = await fetch(`${off.url}/v1/teams`);
-      assert.equal(res.status, 503);
+      assert.equal(res.status, 404);
     } finally {
       await off.close();
     }
