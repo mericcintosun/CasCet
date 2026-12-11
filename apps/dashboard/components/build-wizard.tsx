@@ -360,6 +360,10 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
                   {SETUP_TOKENS.hosted.label} filled in below. {SETUP_TOKENS["self-hosted"].label} cannot settle there: every
                   settle would revert.
                 </p>
+                <p>
+                  The config also names a public Casper testnet node (<code>settlement.nodeUrl</code>), so the gateway checks each
+                  payment on-chain before the hosted facilitator verifies it.
+                </p>
               </TabsContent>
             </Tabs>
 

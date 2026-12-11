@@ -79,6 +79,15 @@ export const FACILITATOR_URLS: Readonly<Record<Settlement, string>> = {
   hosted: DEFAULT_FACILITATOR_URL,
 };
 
+/**
+ * A public Casper testnet node, written as `settlement.nodeUrl` in the hosted
+ * setup (as in examples/wrap-third-party/cascet.wcspr.config.json). With it the
+ * gateway checks each payment on-chain (unused nonce, balance, token) before
+ * the hosted facilitator verifies it; without it a payment whose nonce was
+ * already used runs the tool and its settlement reverts.
+ */
+export const TESTNET_NODE_URL = "https://node.testnet.casper.network/rpc";
+
 // ── Live rates ───────────────────────────────────────────────────────────
 
 /** Tokens per US dollar that the public test gateway's live prices imply. */
@@ -258,7 +267,8 @@ export const splitList = (s: string): string[] => [...new Set(s.split(/[\s,]+/).
  * The cascet.config.json of a form. `payTo` and `assetHash` are the resolved
  * values (the account hash and the bare package hash), null until valid.
  * tokensPerUsd is always written, as null when the field is not a valid rate:
- * left out, the gateway would silently use 50 tokens per dollar.
+ * left out, the gateway would silently use 50 tokens per dollar. The hosted
+ * setup also names a testnet node for the gateway's on-chain checks.
  */
 export function sellerConfig(form: SetupForm, resolved: { payTo: string | null; assetHash: string | null }): Record<string, unknown> {
   const upstream =
@@ -294,6 +304,7 @@ export function sellerConfig(form: SetupForm, resolved: { payTo: string | null; 
       tools,
       ...(freeTools.length ? { freeTools } : {}),
     },
+    ...(form.settlement === "hosted" ? { settlement: { nodeUrl: TESTNET_NODE_URL } } : {}),
     port: Number(form.port || DEFAULT_GATEWAY_PORT),
     ...(publicUrl.ok ? { publicUrl: publicUrl.origin } : {}),
   };

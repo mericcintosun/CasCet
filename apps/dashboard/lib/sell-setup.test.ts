@@ -16,6 +16,7 @@ import {
   CX402_HASH,
   FACILITATOR_URLS,
   SETUP_TOKENS,
+  TESTNET_NODE_URL,
   buyerSetupHref,
   formatUtcDate,
   initialSetupForm,
@@ -121,6 +122,18 @@ test("a config written from either setup parses with the gateway schema, at the 
     // The public test gateway's own prices: $0.01 = 0.5 CX402 = 5.85 test WCSPR.
     assert.equal(price, settlement === "hosted" ? 5_850_000_000n : 500_000_000n);
   }
+});
+
+test("the hosted setup names a testnet node for the gateway's on-chain checks; the self-hosted one does not", () => {
+  const configOf = (settlement: "self-hosted" | "hosted") => {
+    const form = { ...initialSetupForm(LIVE), ...settlementPreset(settlement, LIVE), payTo: PAY_TO };
+    return sellerConfig(form, { payTo: PAY_TO, assetHash: form.assetPackageHash.replace(/^hash-/, "") });
+  };
+  const hosted = cascetConfigSchema.safeParse(configOf("hosted"));
+  assert.ok(hosted.success);
+  assert.equal(hosted.data.settlement.nodeUrl, TESTNET_NODE_URL);
+  assert.equal(TESTNET_NODE_URL, "https://node.testnet.casper.network/rpc");
+  assert.equal("settlement" in configOf("self-hosted"), false);
 });
 
 test("a blank or invalid rate is written as null, so the schema refuses the config instead of using 50", () => {
