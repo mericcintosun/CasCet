@@ -1,8 +1,8 @@
-import { after, before, beforeEach, describe, it } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PaymentRequired, PaymentRequirements } from "@x402/core/types";
@@ -40,7 +40,6 @@ before(async () => {
   panel = await startFakePanel();
 });
 after(async () => {
-  for (const gate of gates) gate.close();
   await panel.close();
 });
 beforeEach(() => {
@@ -51,6 +50,14 @@ beforeEach(() => {
   panel.approvals.clear();
   panel.claims.clear();
   panel.reports.length = 0;
+});
+// A gate left open retries a failed report upload on a timer (after 1 s, then 2 s, ...). The fake panel is
+// shared, so that retry would reach it during a later test and be counted there. Each test stops its own
+// gates here and waits for their uploads in flight.
+afterEach(async () => {
+  const mine = gates.splice(0);
+  for (const g of mine) g.close();
+  await Promise.allSettled(mine.map(g => g.flushReports()));
 });
 
 function gate(
@@ -434,7 +441,7 @@ describe("payments with a team gate", () => {
       await assert.rejects(call(), /needs team approval/, "single use");
       assert.deepEqual(gw.hits.map(h => h.signature !== undefined), [false, false, true, false], "only the granted call carried a payment");
       await gates.at(-1)!.flushReports();
-      // Earlier tests' gates may still upload their own reports to the shared fake panel.
+      // One report, and it names this gateway.
       const mine = panel.reports.filter(r => r.gateway === gw.url);
       assert.equal(mine.length, 1);
       assert.equal(mine[0]!.tool, "get_quote");
@@ -447,10 +454,9 @@ describe("payments with a team gate", () => {
     }
   });
 
-  it("without gates, makes no request to the panel and writes no team file", async () => {
+  it("without gates, makes no request to the panel and reports no team fields", async () => {
     const gw = await startGateway(() => "100");
     const before = panel.requests.length;
-    const home = mkdtempSync(join(tmpdir(), "cascet-team-none-"));
     try {
       const payments: PaymentInfo[] = [];
       const paying = await createPayingFetch({
@@ -466,7 +472,6 @@ describe("payments with a team gate", () => {
       assert.deepEqual(Object.keys(payments[0]!).sort(), ["amountRaw", "asset", "network", "payTo"], "no team fields without gates");
     } finally {
       await gw.close();
-      rmSync(home, { recursive: true, force: true });
     }
   });
 });
