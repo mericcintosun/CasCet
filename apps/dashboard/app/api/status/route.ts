@@ -7,9 +7,11 @@ const NO_STORE = { "cache-control": "no-store" };
 const limiter = createRateLimiter({ limit: 30, windowMs: 60_000 });
 
 /**
- * The report the /status page shows, as JSON. The answer is HTTP 200 whenever
- * the checks ran, whatever they found: read `overall` ("operational",
- * "degraded" or "down") and each entry of `checks`.
+ * The live checks of the public test gateway (lib/status.ts), as JSON: the
+ * "Live checks" panel and the live badge on /tools and the homepage read it,
+ * and so does the README badge. The answer is HTTP 200 whenever the checks
+ * ran, whatever they found: read `overall` ("operational", "degraded" or
+ * "down"), `checkedAt` and each entry of `checks` (five, the fee payer last).
  */
 export async function GET(req: Request): Promise<Response> {
   const allowed = limiter.check(clientKey(req));
