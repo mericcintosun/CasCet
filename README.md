@@ -216,7 +216,7 @@ This is not a portable pattern dressed in Casper branding — it leans on things
 
 > Reviewers: [`docs/testing-playbook.md`](docs/testing-playbook.md) is a concise,
 > step-by-step guide to verify everything works, and
-> [`docs/buidl-page.md`](docs/buidl-page.md) lists every contract package hash and
+> [`docs/onchain.md`](docs/onchain.md) lists every contract package hash and
 > sample transaction with descriptions.
 
 Requirements: Node.js 22 or newer (CI uses 24; see
@@ -613,7 +613,7 @@ This is a real project, not a hackathon throwaway — there's a live [roadmap se
 - **Q4 2026 — monetization:** **a protocol take-rate on settled volume** (the business model); a hosted CasCet control plane (register a server, get a paid endpoint + dashboard in one step); per-second / streaming price schemes for high-frequency agent traffic; a public metrics API.
 - **2027 — the agent-economy layer:** an agent-facing pricing-discovery API and a Bazaar marketplace of paid MCP tools; on-chain reputation for tools and agents; cross-chain settlement — CasCet as default rails for machine-to-machine commerce.
 
-**Socials & launch:** X and GitHub are linked above; questions and support go to [GitHub issues](https://github.com/mericcintosun/CasCet/issues). Copy-paste launch content (bio, pinned thread) is in [docs/launch-kit.md](docs/launch-kit.md).
+**Socials & launch:** X and GitHub are linked above; questions and support go to [GitHub issues](https://github.com/mericcintosun/CasCet/issues). The July 2026 launch kit (bio, pinned thread) is archived in [docs/archive/buildathon-2026/launch-kit.md](docs/archive/buildathon-2026/launch-kit.md).
 
 ## Tech
 

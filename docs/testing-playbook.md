@@ -117,7 +117,7 @@ are not in the repository, so they run on a maintainer's machine. Two exceptions
 `demo-real-mainnet` reads its fee-payer and recorder keys from the environment
 instead, and `wrap-wcspr` and `fund-token` sign with your own testnet key when you
 pass `--key`. They produced the transactions linked in the README and in
-[`buidl-page.md`](buidl-page.md).
+[`onchain.md`](onchain.md).
 
 ### Full cascade, real settlement on testnet
 
@@ -316,7 +316,7 @@ mainnet switch.
 ## Verify the on-chain artifacts directly
 
 Every contract and sample transaction is listed in
-[`buidl-page.md`](buidl-page.md) and [`onchain.md`](onchain.md), on mainnet
+[`onchain.md`](onchain.md), on mainnet
 (`cspr.live`) and testnet (`testnet.cspr.live`). Open any of them to confirm the
 deploys and settlements are real.
 

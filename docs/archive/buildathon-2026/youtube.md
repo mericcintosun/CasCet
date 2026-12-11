@@ -1,3 +1,5 @@
+> Historical (July 2026). Kept for the record; it does not describe CasCet today.
+
 # CasCet — YouTube demo
 
 **Published:** https://youtu.be/ZwHakuOdfiw (2:43)

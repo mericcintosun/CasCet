@@ -19,7 +19,7 @@ mock VM.
 `transfer_with_authorization` (EIP-3009) token from
 [make-software/casper-x402](https://github.com/make-software/casper-x402), which
 CasCet deploys as its x402 payment token (see [`../NOTICE`](../NOTICE)).
-Deployed package hashes: [`../docs/buidl-page.md`](../docs/buidl-page.md) and
+Deployed package hashes: [`../docs/onchain.md`](../docs/onchain.md) and
 [`resources/`](resources/).
 
 ## Usage
