@@ -10,7 +10,13 @@ import {
   normalizePackageHash,
   type AuthorizationStyle,
 } from "./assets.js";
-import { DEFAULT_FACILITATOR_URL, DEFAULT_GATEWAY_PORT, isHostedFacilitatorUrl, NETWORK_CASPER_TESTNET } from "./constants.js";
+import {
+  DEFAULT_FACILITATOR_URL,
+  DEFAULT_GATEWAY_PORT,
+  isHostedFacilitatorUrl,
+  NETWORK_CASPER_MAINNET,
+  NETWORK_CASPER_TESTNET,
+} from "./constants.js";
 import { payToSchema } from "./payto.js";
 
 /** Upstream MCP server the gateway wraps: a local stdio process or a remote HTTP endpoint. */
@@ -107,8 +113,20 @@ function domainFieldSchema(field: "name" | "version", maxLength: number) {
 }
 
 /**
- * A CEP-18 token the gateway accepts, plus the fixed USD conversion rate used
- * on testnet. `packageHash` is stored as bare lower-case hex.
+ * The `tokensPerUsd` of an asset that leaves it out, off casper:casper: a
+ * testnet demo rate, unrelated to any market price.
+ */
+const TESTNET_DEMO_TOKENS_PER_USD = 50;
+
+/**
+ * A mainnet Casper node's JSON-RPC endpoint, suggested by the error that asks
+ * for `settlement.nodeUrl`.
+ */
+const SUGGESTED_MAINNET_NODE_URL = "https://node.mainnet.casper.network/rpc";
+
+/**
+ * A CEP-18 token the gateway accepts, plus the fixed rate that turns USD
+ * prices into amounts of it. `packageHash` is stored as bare lower-case hex.
  */
 export const assetSchema = z.object({
   /**
@@ -125,8 +143,14 @@ export const assetSchema = z.object({
   decimals: z.number().int().min(0).max(18).default(9),
   /** EIP-712 domain version ("1" for every Casper x402 token seen so far). */
   version: domainFieldSchema("version", MAX_TOKEN_VERSION_LENGTH).default("1"),
-  /** How many whole tokens equal 1 USD (testnet demo rate). */
-  tokensPerUsd: z.number().positive().default(50),
+  /**
+   * How many whole tokens one US dollar buys: a fixed rate kept by hand, which
+   * turns every USD price into a token amount. For WCSPR it is about
+   * 1 / (the CSPR price in USD); when that price moves, edit it and restart the
+   * gateway. A casper:casper config must set it on every asset. Elsewhere it
+   * defaults to 50, a testnet demo rate unrelated to any market price.
+   */
+  tokensPerUsd: z.number().positive().default(TESTNET_DEMO_TOKENS_PER_USD),
   /**
    * The token's `transfer_with_authorization` ABI. Omit to resolve it from the
    * package hash: CasCet's own x402 tokens are "legacy-amount", every other
@@ -139,6 +163,13 @@ export const assetSchema = z.object({
    */
   facilitator: z.string().min(1).optional(),
 });
+
+/**
+ * An asset as the config schema reads it: `tokensPerUsd` keeps no default
+ * here, so the config can tell an omitted rate from an explicit 50 and refuse
+ * the omission on casper:casper. {@link resolveConfig} applies the default.
+ */
+const configAssetSchema = assetSchema.extend({ tokensPerUsd: z.number().positive().optional() });
 
 /**
  * An x402 facilitator the gateway verifies and settles through.
@@ -268,7 +299,9 @@ export const settlementSchema = z
      * Casper node JSON-RPC used to look up the token's events when a settle
      * fails, and to check payments the hosted facilitator settles (unused
      * nonce, balance, token ABI and name) before it verifies them. Falls back
-     * to `anchoring.nodeUrl`; without either both checks are off.
+     * to `anchoring.nodeUrl`; without either both checks are off, which a
+     * casper:casper config whose assets the hosted facilitator settles may not
+     * do: the schema refuses it.
      */
     nodeUrl: z.string().url().optional(),
     /** How many of the token's most recent events a check scans. */
@@ -301,12 +334,12 @@ const rawConfigSchema = z.object({
    */
   payTo: payToSchema,
   /** The token buyers pay in. Set exactly one of `asset` and `assets`. */
-  asset: assetSchema.optional(),
+  asset: configAssetSchema.optional(),
   /**
    * Several tokens buyers can pay in, in order of preference (a 402 lists them
    * in this order). Set exactly one of `asset` and `assets`.
    */
-  assets: z.array(assetSchema).min(1).optional(),
+  assets: z.array(configAssetSchema).min(1).optional(),
   /** The "default" facilitator: settles every asset that names no other one. */
   facilitator: defaultFacilitatorSchema,
   /** More facilitators, by name, for assets that set `facilitator: "<name>"`. */
@@ -443,8 +476,10 @@ function resolveConfig(raw: RawConfig, issues: Issues) {
     }
   }
 
+  const mainnet = rest.network === NETWORK_CASPER_MAINNET;
   const ids = new Map<string, number>();
   const hashes = new Map<string, number>();
+  const hostedAssets: string[] = [];
   const assets: ResolvedAsset[] = (list ?? [single!]).map((entry, index) => {
     const resolved: ResolvedAsset = {
       id: entry.id ?? (entry.symbol.trim() === "" ? entry.packageHash : entry.symbol.toLowerCase()),
@@ -453,10 +488,20 @@ function resolveConfig(raw: RawConfig, issues: Issues) {
       symbol: entry.symbol,
       decimals: entry.decimals,
       version: entry.version,
-      tokensPerUsd: entry.tokensPerUsd,
+      tokensPerUsd: entry.tokensPerUsd ?? TESTNET_DEMO_TOKENS_PER_USD,
       authorization: entry.authorization ?? defaultAuthorizationStyle(entry.packageHash),
       facilitator: entry.facilitator ?? DEFAULT_FACILITATOR_NAME,
     };
+    // The testnet demo rate would price a mainnet token at whatever 50 of it are worth, not at the USD price.
+    if (mainnet && entry.tokensPerUsd === undefined) {
+      issues.push({
+        path: at(index, "tokensPerUsd"),
+        message:
+          `set tokensPerUsd of asset "${resolved.id}" explicitly on ${NETWORK_CASPER_MAINNET}: it is a fixed rate you keep by ` +
+          "hand, the number of tokens one US dollar buys (for WCSPR about 1 / the CSPR price in USD), and the testnet " +
+          `demo rate of ${TESTNET_DEMO_TOKENS_PER_USD} does not apply on mainnet`,
+      });
+    }
     if (ids.has(resolved.id)) {
       issues.push({
         path: at(index, "id"),
@@ -482,16 +527,31 @@ function resolveConfig(raw: RawConfig, issues: Issues) {
         path: at(index, "facilitator"),
         message: `unknown facilitator "${resolved.facilitator}": name a key of \`facilitators\`, or "${DEFAULT_FACILITATOR_NAME}"`,
       });
-    } else if (resolved.authorization === "legacy-amount" && isHostedFacilitatorUrl(settler.url)) {
-      issues.push({
-        path: at(index, "facilitator"),
-        message:
-          `asset "${resolved.id}" is a legacy-amount token, but its facilitator is the hosted one, which sends the CEP-3009 ` +
-          "`value` argument: every settlement would revert (User error: 64658). Settle it through a self-hosted facilitator",
-      });
+    } else if (isHostedFacilitatorUrl(settler.url)) {
+      hostedAssets.push(resolved.id);
+      if (resolved.authorization === "legacy-amount") {
+        issues.push({
+          path: at(index, "facilitator"),
+          message:
+            `asset "${resolved.id}" is a legacy-amount token, but its facilitator is the hosted one, which sends the CEP-3009 ` +
+            "`value` argument: every settlement would revert (User error: 64658). Settle it through a self-hosted facilitator",
+        });
+      }
     }
     return resolved;
   });
+
+  // Without a node the gateway cannot check a hosted payment on-chain before it runs the tool, so an
+  // unfunded or already-spent authorization would get the tool's result and then fail to settle.
+  if (mainnet && hostedAssets.length > 0 && !rest.settlement.nodeUrl && !rest.anchoring?.nodeUrl) {
+    issues.push({
+      path: ["settlement", "nodeUrl"],
+      message:
+        `set settlement.nodeUrl to a mainnet Casper node's JSON-RPC URL (such as ${SUGGESTED_MAINNET_NODE_URL}): on ` +
+        `${NETWORK_CASPER_MAINNET} the gateway must check each payment the hosted facilitator settles ` +
+        `(${hostedAssets.map(id => `asset "${id}"`).join(", ")}) on-chain before it runs the tool`,
+    });
+  }
 
   const checkAssetRefs = (price: ToolPrice | undefined, path: PropertyKey[]): void => {
     const seen = new Set<string>();
@@ -555,7 +615,9 @@ function resolveConfig(raw: RawConfig, issues: Issues) {
  * the hosted facilitator, a timeout setTimeout cannot hold) or every CasCet
  * buyer would refuse to pay (an authorization window above
  * {@link DEFAULT_MAX_AUTHORIZATION_SECONDS}, a token name or version they
- * refuse).
+ * refuse). On casper:casper it also refuses an asset without an explicit
+ * `tokensPerUsd`, and an asset the hosted facilitator settles when neither
+ * `settlement.nodeUrl` nor `anchoring.nodeUrl` is set.
  */
 export const cascetConfigSchema = rawConfigSchema.transform((raw, ctx) => {
   const issues: Issues = [];
