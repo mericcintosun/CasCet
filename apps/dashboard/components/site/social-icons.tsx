@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The marks of the two accounts the site links to, drawn in currentColor. Decorative: the link around one carries
- * the name (common.nav.githubLabel, common.footer.contact.x).
+ * the name (common.nav.githubLabel, common.footer.x).
  */
 const base = "h-[18px] w-[18px]";
 

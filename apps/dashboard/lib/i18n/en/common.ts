@@ -9,8 +9,8 @@ export const common = {
   meta: {
     title: "CasCet · Agent payments, under control",
     description:
-      "CasCet lets AI agents pay for MCP tools on Casper, one call at a time over x402, within spending limits you set: which sellers, which tokens, how much per call and per session.",
-    shareDescription: "Let your AI agent pay, without losing control. Pay-per-call MCP tools on Casper over x402, within limits you set.",
+      "CasCet lets your AI agent pay for tools one call at a time, within limits you set: who it can pay, which token, and the most per call and per session. It runs on the Casper test network today.",
+    shareDescription: "Let your AI agent pay, without losing control. Pay-per-call tools on Casper, within limits you set.",
     shareImageAlt: "CasCet: let your AI agent pay, without losing control",
   },
 
@@ -22,12 +22,12 @@ export const common = {
     product: "Product",
     /** The Product links (lib/site-nav.ts PRODUCT_LINKS): a title and one line each. */
     items: {
-      howItWorks: { title: "How it works", body: "Follow one payment from your agent to a paid tool." },
-      playground: { title: "Limits playground", body: "Set four limits, then watch a simulated agent run into them." },
-      tools: { title: "Paid tools", body: "Live prices and checks of the public test gateway." },
+      howItWorks: { title: "How it works", body: "See one payment go from your agent to a tool." },
+      playground: { title: "Limits playground", body: "Try the four limits on a simulated agent." },
+      tools: { title: "Paid tools", body: "Tools your agent can pay for, priced in dollars." },
     },
     /** The featured tile of the Product panel, under cta.setLimits. */
-    featured: "Choose who it may pay, in which token, and how much per call and per session.",
+    featured: "Choose who it can pay, in which token, and how much at most.",
     sell: "Sell your tools",
     docs: "Docs",
     github: "GitHub",
@@ -44,14 +44,14 @@ export const common = {
   palette: {
     /** Dialog title and description, for screen readers. */
     title: "Search the site",
-    description: "Go to a page or a section, or run an action. Arrow keys move, Enter opens.",
-    placeholder: "Search pages, sections and actions…",
+    description: "Go to a page or a section, or change the language or theme. Arrow keys move, Enter opens.",
+    placeholder: "Search pages and sections…",
     empty: "Nothing matches “{query}”.",
     groups: {
       pages: "Go to",
       sections: "On this page",
-      actions: "Actions",
-      elsewhere: "Elsewhere",
+      actions: "Language and theme",
+      elsewhere: "Links",
     },
     pages: {
       home: "Home",
@@ -63,13 +63,13 @@ export const common = {
     sections: {
       howItWorks: "How it works",
       limits: "Limits playground",
-      tryIt: "Try it on testnet",
+      tryIt: "Try it",
       sellers: "For sellers",
       faq: "Questions",
-      setup: "Setup",
-      testnet: "Testnet gateways",
-      publicTestGateway: "Public test gateway",
-      mainnet: "Mainnet",
+      setup: "Your setup",
+      testnet: "Tools on the test network",
+      publicTestGateway: "Test gateway",
+      mainnet: "Main network",
       howSellingWorks: "How selling works",
       apply: "Design partners",
       doItYourself: "Do it yourself",
@@ -82,13 +82,10 @@ export const common = {
         dark: "Use the dark theme",
         system: "Follow the system theme",
       },
-      copyMcp: "Copy the test gateway's MCP URL",
-      copied: "MCP URL copied",
     },
     elsewhere: {
       docs: "Docs",
-      github: "Source code on GitHub",
-      npm: "@cascet/cli on npm",
+      github: "CasCet on GitHub",
       x: "{handle} on X",
     },
     /** Marks the page you are on and the theme in use. */
@@ -117,30 +114,19 @@ export const common = {
     buildathon: "2nd place, Casper Agentic Buildathon 2026",
   },
 
+  /** The footer: the brand, two short link lists and the language and theme controls. */
   footer: {
-    blurb: "Paid MCP tools on Casper, with spending limits for the AI agents that buy them.",
+    blurb: "Let your AI agent pay for tools, within limits you set.",
     navLabel: "Footer",
-    /** Column headings. The Product column reuses nav and cta labels. */
+    /** Column headings: the site's pages, then docs, GitHub, X and the partner offer. */
     titles: {
-      product: "Product",
-      developers: "Developers",
-      contact: "Contact",
+      pages: "Pages",
+      links: "Links",
     },
-    developers: {
-      docs: "Docs",
-      npm: "@cascet/cli on npm",
-      spec: "x402-MCP spec",
-      releaseNotes: "Release notes v{version}",
-      security: "Security policy",
-    },
-    contact: {
-      x: "X {handle}",
-      issues: "GitHub issues",
-      securityReports: "Security reports: privately, as <link>SECURITY.md</link> describes",
-    },
+    x: "X {handle}",
     socialLabel: "CasCet elsewhere",
     credentialsLabel: "Credentials",
-    license: "Apache-2.0 · Built on Casper",
+    license: "Open source · Built on Casper",
     /** The language and theme controls at the bottom of the footer. */
     preferencesLabel: "Site preferences",
   },
@@ -191,16 +177,15 @@ export const common = {
     },
     notFound: {
       title: "Page not found",
-      body: "There is no page at this address. It may have moved when the site was simplified.",
+      body: "There is no page at this address.",
       home: "Go to the home page",
       tools: "See the paid tools",
     },
     error: {
       title: "Something went wrong",
-      body: "This page could not load. Try again; if it keeps failing, tell us on GitHub.",
+      body: "This page could not load. Please try again.",
       retry: "Try again",
       home: "Go to the home page",
-      digest: "Error reference: {digest}",
     },
   },
 };

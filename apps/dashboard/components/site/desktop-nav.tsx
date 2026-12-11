@@ -105,10 +105,6 @@ export function DesktopNav({ t, className }: { t: DesktopNavStrings; className?:
                   className="dark stage group relative isolate flex min-h-[14rem] flex-col overflow-hidden rounded-xl p-5 outline-none ring-1 ring-inset ring-stage-border focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span aria-hidden className="hairline-grid edge-fade-b absolute inset-0 -z-10 opacity-70" />
-                  <span
-                    aria-hidden
-                    className="absolute -right-12 -top-12 -z-10 h-44 w-44 bg-[radial-gradient(closest-side,hsl(var(--primary)/0.2),transparent)] transition-transform duration-long ease-out-expo motion-safe:group-hover:scale-125"
-                  />
                   <span className="h-10 w-10 text-primary transition-transform duration-base ease-out-expo motion-safe:group-hover:-translate-y-0.5">
                     <LogoMark />
                   </span>

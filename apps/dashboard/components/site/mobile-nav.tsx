@@ -119,7 +119,7 @@ export function MobileNav({ t, className }: { t: MobileNavStrings; className?: s
             }}
           />
           <nav aria-label={t.nav.label} className="mt-6">
-            <p className="px-3 pb-1.5 font-mono text-label text-muted-foreground">{t.nav.product}</p>
+            <p className="px-3 pb-1.5 text-[13px] text-muted-foreground">{t.nav.product}</p>
             <ul>
               {PRODUCT_LINKS.map((link, i) => {
                 const item = t.nav.items[link.key];

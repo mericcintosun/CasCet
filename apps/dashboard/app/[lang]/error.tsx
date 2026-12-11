@@ -6,7 +6,6 @@ import { RotateCcw } from "lucide-react";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { StatusScreen } from "@/components/site/status-screen";
 import { Button } from "@/components/ui/button";
-import { format } from "@/lib/i18n/format";
 import { localizedHref } from "@/lib/i18n/paths";
 
 /**
@@ -22,7 +21,6 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
 
   return (
     <StatusScreen
-      code="500"
       title={t.title}
       body={t.body}
       actions={
@@ -36,7 +34,6 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
           </Button>
         </>
       }
-      footnote={error.digest ? <p className="mt-4 font-mono text-label text-muted-foreground">{format(t.digest, { digest: error.digest })}</p> : undefined}
     />
   );
 }

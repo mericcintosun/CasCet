@@ -76,7 +76,7 @@ test("other sites are https and named by their host", () => {
   for (const link of ELSEWHERE_LINKS) assert.equal(new URL(link.href).protocol, "https:", link.href);
   assert.deepEqual(
     ELSEWHERE_LINKS.map((l) => hostOf(l.href)),
-    ["github.com", "github.com", "npmjs.com", "x.com"],
+    ["github.com", "github.com", "x.com"],
   );
 });
 

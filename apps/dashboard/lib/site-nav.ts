@@ -6,7 +6,7 @@
  */
 import type { CommonDictionary } from "./i18n/en/common";
 import { PUBLIC_TEST_GATEWAY } from "./gateways";
-import { DOCS_URL, GITHUB_URL, NPM_CLI_URL, SET_LIMITS_HREF, X_URL, type SiteRoute } from "./site";
+import { DOCS_URL, GITHUB_URL, SET_LIMITS_HREF, X_URL, type SiteRoute } from "./site";
 
 export type ProductKey = keyof CommonDictionary["nav"]["items"];
 export type PalettePageKey = keyof CommonDictionary["palette"]["pages"];
@@ -80,7 +80,6 @@ export const PAGE_SECTIONS: Readonly<Record<SiteRoute, readonly PageSection[]>> 
 export const ELSEWHERE_LINKS: readonly SiteLink<ElsewhereKey>[] = [
   { key: "docs", href: DOCS_URL },
   { key: "github", href: GITHUB_URL },
-  { key: "npm", href: NPM_CLI_URL },
   { key: "x", href: X_URL },
 ];
 

@@ -5,8 +5,8 @@ export const common: CommonDictionary = {
   meta: {
     title: "CasCet · Ajan ödemeleri kontrolünde",
     description:
-      "CasCet, yapay zekâ ajanlarının Casper'daki MCP araçlarına x402 ile çağrı başına ödeme yapmasını sağlar. Harcama limitlerini sen belirlersin: hangi satıcıya, hangi token'la, çağrı başına ve oturum başına ne kadar.",
-    shareDescription: "Yapay zekâ ajanın ödeme yapsın, kontrol sende kalsın. Casper'da çağrı başına ücretli MCP araçları, x402 ile ve senin koyduğun limitlerle.",
+      "CasCet, yapay zekâ ajanının araçlara çağrı başına ödeme yapmasını sağlar. Limitleri sen koyarsın: kime ödeyebilir, hangi token'la, çağrı ve oturum başına en fazla ne kadar. Bugün Casper test ağında çalışıyor.",
+    shareDescription: "Yapay zekâ ajanın ödeme yapsın, kontrol sende kalsın. Casper'da çağrı başına ücretli araçlar, senin koyduğun limitlerle.",
     shareImageAlt: "CasCet: yapay zekâ ajanın ödeme yapsın, kontrol sende kalsın",
   },
 
@@ -15,11 +15,11 @@ export const common: CommonDictionary = {
     homeLabel: "CasCet ana sayfa",
     product: "Ürün",
     items: {
-      howItWorks: { title: "Nasıl çalışır", body: "Tek bir ödemeyi ajanından ücretli araca kadar izle." },
-      playground: { title: "Limit deneme alanı", body: "Dört limiti ayarla, sonra simüle edilen bir ajanın onlara takılmasını izle." },
-      tools: { title: "Ücretli araçlar", body: "Herkese açık test gateway'inin canlı fiyatları ve kontrolleri." },
+      howItWorks: { title: "Nasıl çalışır", body: "Bir ödemenin ajanından araca nasıl gittiğini gör." },
+      playground: { title: "Limit deneme alanı", body: "Dört limiti simüle edilen bir ajanda dene." },
+      tools: { title: "Ücretli araçlar", body: "Ajanının ödeme yapabileceği araçlar ve dolar fiyatları." },
     },
-    featured: "Ajanının kime, hangi token'la, çağrı ve oturum başına ne kadar ödeyeceğini sen seç.",
+    featured: "Kime, hangi token'la ve en fazla ne kadar ödeyeceğini sen seç.",
     sell: "Araçlarını sat",
     docs: "Belgeler",
     github: "GitHub",
@@ -33,14 +33,14 @@ export const common: CommonDictionary = {
 
   palette: {
     title: "Sitede ara",
-    description: "Bir sayfaya ya da bölüme git veya bir işlem çalıştır. Ok tuşlarıyla gezin, Enter ile aç.",
-    placeholder: "Sayfa, bölüm ya da işlem ara…",
+    description: "Bir sayfaya ya da bölüme git veya dili ya da temayı değiştir. Ok tuşlarıyla gezin, Enter ile aç.",
+    placeholder: "Sayfa ya da bölüm ara…",
     empty: "“{query}” ile eşleşen bir şey yok.",
     groups: {
       pages: "Git",
       sections: "Bu sayfada",
-      actions: "İşlemler",
-      elsewhere: "Başka yerlerde",
+      actions: "Dil ve tema",
+      elsewhere: "Bağlantılar",
     },
     pages: {
       home: "Ana sayfa",
@@ -51,12 +51,12 @@ export const common: CommonDictionary = {
     sections: {
       howItWorks: "Nasıl çalışır",
       limits: "Limit deneme alanı",
-      tryIt: "Test ağında dene",
+      tryIt: "Dene",
       sellers: "Satıcılar için",
       faq: "Sorular",
-      setup: "Kurulum",
-      testnet: "Test ağındaki gateway'ler",
-      publicTestGateway: "Herkese açık test gateway'i",
+      setup: "Kurulumun",
+      testnet: "Test ağındaki araçlar",
+      publicTestGateway: "Test gateway'i",
       mainnet: "Ana ağ",
       howSellingWorks: "Satış nasıl işler",
       apply: "Tasarım ortakları",
@@ -69,13 +69,10 @@ export const common: CommonDictionary = {
         dark: "Koyu temayı kullan",
         system: "Sistem temasını izle",
       },
-      copyMcp: "Test gateway'inin MCP adresini kopyala",
-      copied: "MCP adresi kopyalandı",
     },
     elsewhere: {
       docs: "Belgeler (İngilizce)",
-      github: "GitHub'da kaynak kod",
-      npm: "npm'de @cascet/cli",
+      github: "GitHub'da CasCet",
       x: "X'te {handle}",
     },
     current: "Şu anki",
@@ -102,28 +99,16 @@ export const common: CommonDictionary = {
   },
 
   footer: {
-    blurb: "Casper'da ücretli MCP araçları; onları satın alan yapay zekâ ajanları için de harcama limitleri.",
+    blurb: "Yapay zekâ ajanın araçlar için ödeme yapsın, limitleri sen koy.",
     navLabel: "Alt menü",
     titles: {
-      product: "Ürün",
-      developers: "Geliştiriciler",
-      contact: "İletişim",
+      pages: "Sayfalar",
+      links: "Bağlantılar",
     },
-    developers: {
-      docs: "Belgeler (İngilizce)",
-      npm: "npm'de @cascet/cli",
-      spec: "x402-MCP belirtimi (İngilizce)",
-      releaseNotes: "Sürüm notları v{version}",
-      security: "Güvenlik politikası",
-    },
-    contact: {
-      x: "X'te {handle}",
-      issues: "GitHub'da soru ve sorunlar",
-      securityReports: "Güvenlik açıklarını <link>SECURITY.md</link> dosyasında anlatıldığı gibi gizlice bildir",
-    },
+    x: "X'te {handle}",
     socialLabel: "CasCet başka nerede",
     credentialsLabel: "Başarılar",
-    license: "Apache-2.0 · Casper üzerinde geliştirildi",
+    license: "Açık kaynak · Casper üzerinde geliştirildi",
     preferencesLabel: "Site tercihleri",
   },
 
@@ -168,16 +153,15 @@ export const common: CommonDictionary = {
     },
     notFound: {
       title: "Sayfa bulunamadı",
-      body: "Bu adreste bir sayfa yok. Site sadeleşirken taşınmış olabilir.",
+      body: "Bu adreste bir sayfa yok.",
       home: "Ana sayfaya dön",
       tools: "Ücretli araçlara bak",
     },
     error: {
       title: "Bir şeyler ters gitti",
-      body: "Bu sayfa yüklenemedi. Tekrar dene; sorun sürerse bize GitHub'dan yaz.",
+      body: "Bu sayfa yüklenemedi. Lütfen tekrar dene.",
       retry: "Tekrar dene",
       home: "Ana sayfaya dön",
-      digest: "Hata kodu: {digest}",
     },
   },
 };

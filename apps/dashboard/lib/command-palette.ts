@@ -6,10 +6,8 @@
 import type { CommonDictionary } from "./i18n/en/common";
 import { LANGS, LANG_LABELS, type Lang } from "./i18n/config";
 import { format } from "./i18n/format";
-import { localizedHref } from "./i18n/paths";
-import { PUBLIC_TEST_GATEWAY } from "./gateways";
 import { X_HANDLE } from "./site";
-import { ELSEWHERE_LINKS, PALETTE_PAGES, hostOf, isCurrentPage, pagePath, sectionsOf } from "./site-nav";
+import { ELSEWHERE_LINKS, PALETTE_PAGES, hostOf, isCurrentPage, sectionsOf } from "./site-nav";
 import { THEME_MODES, type ThemeMode } from "./theme";
 
 /** Key caps the chrome prints. Code, not copy: they read the same on every keyboard the site serves. */
@@ -80,7 +78,7 @@ interface ItemBase {
   /** cmdk's value: unique in the palette, and what the search matches (the label plus its hint). */
   value: string;
   label: string;
-  /** A quiet mono hint on the right: a path, an anchor, a host. */
+  /** A quiet hint on the right: the host of another site ("github.com"). */
   hint?: string;
 }
 
@@ -90,7 +88,6 @@ export type PaletteItem =
   | (ItemBase & { kind: "question"; id: string })
   | (ItemBase & { kind: "language"; lang: Lang })
   | (ItemBase & { kind: "theme"; theme: ThemeMode; current: boolean })
-  | (ItemBase & { kind: "copy"; text: string })
   | (ItemBase & { kind: "external"; href: string });
 
 export type PaletteGroupKey = keyof PaletteStrings["groups"];
@@ -117,7 +114,7 @@ export interface PaletteInput {
 /** A palette item without its value (Omit over each member of the union). */
 type ItemInput = PaletteItem extends infer I ? (I extends PaletteItem ? Omit<I, "value"> : never) : never;
 
-/** Adds cmdk's value: the label, plus the hint so a search for "/tools" or "#faq" finds the entry too. */
+/** Adds cmdk's value: the label, plus the hint so a search for "github" finds the entry too. */
 const item = <T extends ItemInput>(entry: T): T & { value: string } => ({
   ...entry,
   value: entry.hint ? `${entry.label} ${entry.hint}` : entry.label,
@@ -125,8 +122,8 @@ const item = <T extends ItemInput>(entry: T): T & { value: string } => ({
 
 /**
  * The palette of one page, group by group: Go to (the four pages, the current one marked), On this page (its
- * sections that are present, then its FAQ questions), Actions (the other language, the three themes, copying the
- * public test gateway's MCP URL) and Elsewhere (docs, GitHub, npm, X). Empty groups are left out.
+ * sections that are present, then its FAQ questions), Language and theme (the other language, the three themes)
+ * and Links (docs, GitHub, X). Plain labels only: no paths or anchors. Empty groups are left out.
  */
 export function buildPalette({ t, lang, path, theme, present, questions }: PaletteInput): PaletteGroup[] {
   const pages: PaletteItem[] = PALETTE_PAGES.map((link) =>
@@ -134,7 +131,6 @@ export function buildPalette({ t, lang, path, theme, present, questions }: Palet
       kind: "page",
       label: t.pages[link.key],
       href: link.href,
-      hint: localizedHref(lang, pagePath(link.href)),
       current: isCurrentPage(link.href, path),
     }),
   );
@@ -142,8 +138,8 @@ export function buildPalette({ t, lang, path, theme, present, questions }: Palet
   const sections: PaletteItem[] = [
     ...sectionsOf(path)
       .filter((section) => present(section.id))
-      .map((section) => item({ kind: "section", label: t.sections[section.key], id: section.id, hint: `#${section.id}` })),
-    ...questions.map((q) => item({ kind: "question", label: q.label, id: q.id, hint: `#${q.id}` })),
+      .map((section) => item({ kind: "section", label: t.sections[section.key], id: section.id })),
+    ...questions.map((q) => item({ kind: "question", label: q.label, id: q.id })),
   ];
 
   const actions: PaletteItem[] = [
@@ -151,7 +147,6 @@ export function buildPalette({ t, lang, path, theme, present, questions }: Palet
       item({ kind: "language", label: format(t.actions.language, { language: LANG_LABELS[other].name }), lang: other }),
     ),
     ...THEME_MODES.map((mode) => item({ kind: "theme", label: t.actions.theme[mode], theme: mode, current: mode === theme })),
-    item({ kind: "copy", label: t.actions.copyMcp, text: PUBLIC_TEST_GATEWAY.mcpUrl, hint: PUBLIC_TEST_GATEWAY.mcpUrl.replace(/^https:\/\//, "") }),
   ];
 
   const elsewhere: PaletteItem[] = ELSEWHERE_LINKS.map((link) =>
@@ -178,7 +173,7 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&
  * cmdk's filter for the palette (instead of its fuzzy default, which lets "theme" match a question that only holds
  * t…h…e…m…e): every word of the search must appear in the entry's value (label plus hint), ignoring case and
  * accents. The score orders the matches: 1 when the entry starts with the search, 0.75 when every word starts a word
- * of the entry ("tools" in "Paid tools", "faq" in "#faq-fee"), 0.5 inside a word, 0 for no match.
+ * of the entry ("tools" in "Paid tools"), 0.5 inside a word ("ools"), 0 for no match.
  */
 export function paletteFilter(value: string, search: string): number {
   const words = foldForSearch(search).split(/\s+/).filter(Boolean);
