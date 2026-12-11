@@ -191,16 +191,17 @@ CSPR. No CasCet checkout and no fee-payer key are needed:
   Wrapped CSPR signs with (the two contracts run the same code).
 - **`facilitator`** is the hosted facilitator, `https://x402-facilitator.cspr.cloud`,
   with `"apiKey": "${CSPR_CLOUD_KEY}"`: set `CSPR_CLOUD_KEY` to your CSPR.cloud
-  access key where the gateway runs, so the key never sits in the file.
+  access key where the gateway runs, so the key never sits in the file. The
+  gateway reads it when it starts, and does not start while it is unset or empty.
 - **`settlement.nodeUrl`** is `https://node.mainnet.casper.network/rpc`, so the
   gateway checks each payment on-chain before the facilitator verifies it.
 - **`payTo`** and **`publicUrl`** are placeholders that `cascet wrap` refuses: your
   account hash, and the HTTPS origin buyers reach the gateway at (for example behind
   Caddy; the gateway itself listens on `127.0.0.1`).
-- **There is no `tokensPerUsd`**: add it to `asset` yourself. It is how many WCSPR
-  make 1 USD, so 1 / the CSPR price in USD (1 WCSPR = 1 CSPR): about 667 at $0.0015
-  per CSPR. Re-rate it when the CSPR price moves (for example by 15%) and restart the
-  gateway.
+- **There is no `tokensPerUsd`**: add it to `asset` yourself; `cascet wrap` refuses a
+  `casper:casper` asset without one. It is how many WCSPR make 1 USD, so 1 / the CSPR
+  price in USD (1 WCSPR = 1 CSPR): about 667 at $0.0015 per CSPR. Re-rate it when the
+  CSPR price moves (for example by 15%) and restart the gateway.
 
 [`examples/wrap-third-party/cascet.mainnet-wcspr.config.json`](https://github.com/mericcintosun/CasCet/blob/main/examples/wrap-third-party/cascet.mainnet-wcspr.config.json)
 is the same setup in front of a third-party MCP server, with the rate of 2026-12-11
@@ -221,8 +222,9 @@ CEP-3009, `cascet wrap` only warns.
 With the hosted facilitator, also set `settlement.nodeUrl` to a Casper node. The
 gateway then checks each payment on-chain before the facilitator verifies it:
 unused nonce, token style and name, and the payer's balance once payments in
-flight are counted. Without a node it only warns at start-up, and an unfunded
-payment runs its tool while its settle reverts.
+flight are counted. On `casper:casper` the config is refused without a node
+(`settlement.nodeUrl` or `anchoring.nodeUrl`). On testnet the gateway only warns
+at start-up, and an unfunded payment runs its tool while its settle reverts.
 
 ### `cascet account-hash <public-key>`
 Prints the `payTo` value (`"00"` + account hash) for an ed25519 (`01…`) or secp256k1
@@ -239,6 +241,17 @@ it yet). Config errors are reported per field, without a stack trace
 hosted facilitator is one of them. A hosted facilitator paired with another token
 that is not known to be CEP-3009 prints a warning. A contract-package `payTo` prints
 a warning, and then the gateway refuses to start.
+
+At start-up `wrap` prints what each tool costs in each token, at that token's
+`tokensPerUsd` (`echo: $0.01 = 6.73 WCSPR (6730000000 raw) at 673 tokens/USD`). It
+warns when a price is below the gas of one settle in a token that a facilitator other
+than the hosted one settles (that facilitator's fee payer pays the gas), and when a
+config file that group or others can read holds a facilitator `apiKey` or an
+`upstream.headers` value written out: write it as a `${NAME}` reference to the
+gateway's environment instead.
+`GET /receipts` is off unless `receipts.expose` is `"token"`. The first SIGINT or
+SIGTERM lets calls in flight finish; a second one exits at once. Every config field
+is in the [gateway README](https://github.com/mericcintosun/CasCet/blob/main/packages/gateway/README.md).
 
 Callers without a paying client learn how to pay: each paid tool's description ends
 with `[PAID: <price> per call via x402/Casper. Pay with cascet connect: <url>]`, and

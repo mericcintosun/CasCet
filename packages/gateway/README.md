@@ -22,6 +22,7 @@ Or from the command line: `npx @cascet/cli wrap cascet.config.json`.
 | `host` | `127.0.0.1` | Interface to listen on. Use `0.0.0.0` only for a deployment that must be reachable from other hosts. |
 | `port` | `4402` | `0` picks a free port. |
 | `publicUrl` | none | Public origin (`https://mcp.example.com`) when the gateway runs behind a reverse proxy or tunnel. Discovery and 402 challenges name it instead of the request's own scheme and Host, which behind a TLS proxy is `http://`. |
+| `buyerHelpUrl` | `https://cascet.vercel.app/connect` | Where a caller without a paying client learns to pay. Each priced tool's description in `tools/list` ends with `[PAID: <price> per call via x402/Casper. Pay with cascet connect: <buyerHelpUrl>]`, and an unpaid call gets the message `Payment required: pay per call with cascet connect. Setup: <buyerHelpUrl>`. An `https://` URL with a lower-case host and a plain path, no query or fragment, at most 200 characters. CasCet buyers leave exactly that note out of their tool pins, so a new price or URL does not quarantine the tool. |
 | `cors.allowedOrigins` | `[]` | Exact origins (`https://app.example`) allowed to call the gateway from a browser. `*` and `null` are rejected. |
 | `pricing.tools.<name>` | | `{ price: "$0.01", description?, settleBeforeExecute?: false, assets?: ["<asset id>", …] }` |
 | `pricing.default` | none | Price for every upstream tool that is neither in `tools` nor in `freeTools` (also takes `assets`). |
@@ -231,7 +232,8 @@ facilitator other than the hosted one settles
 
 1. A `tools/call` for a priced tool without `PAYMENT-SIGNATURE` gets HTTP 402
    with the x402 `PAYMENT-REQUIRED` header and a JSON-RPC error body
-   (`code: -32002`, `data`: the decoded PaymentRequired object).
+   (`code: -32002`, `message`: `Payment required: pay per call with cascet
+   connect. Setup: <buyerHelpUrl>`, `data`: the decoded PaymentRequired object).
 2. With a payment, the gateway first checks the authorization locally, before
    the facilitator is asked:
    - the token (`accepted.asset`) is one the tool accepts;
