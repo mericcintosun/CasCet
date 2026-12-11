@@ -1,5 +1,5 @@
 /**
- * /connect strings in English: the source of ConnectDictionary (copy deck §3).
+ * /connect strings in English: the source of ConnectDictionary (copy deck §3, design-v5.md §9 /connect).
  * Values, paths, env vars, commands and amounts come from lib/ through {placeholders}; product names that read
  * the same in every language (Claude Code) are rendered from code, not from here.
  */
@@ -12,32 +12,79 @@ export const connect = {
   heading: "Set your agent's spending limits",
 
   header: {
-    eyebrow: "Buyer setup",
     lead: "Choose who your agent may pay, in which token and how much. Then copy one line into Claude Code or Cursor.",
     privacy: "Everything runs in your browser. Nothing is sent anywhere.",
+    start: "Go to the setup",
     loading: "Loading the form…",
   },
 
-  before: {
-    eyebrow: "Before you start",
-    title: "Three things to do once",
-    stepSr: "Step {n}:",
+  /** The strip under the title: three things to do once, before the setup. */
+  preflight: {
+    title: "Before you start",
+    lead: "Three things to do once.",
+    why: "Why?",
+    whyLabel: "Why: {title}",
     key: {
       title: "Make a key just for your agent",
-      body: "This command makes a new key and saves it as <code>{path}</code>, readable only by you. It never overwrites an existing key, and it prints the key's public key.",
-      needs: "Needs Node.js. Works on macOS and Linux; on Windows, use WSL.",
+      line: "One command saves a new key as <code>{path}</code>, readable only by you.",
+      why: "It never overwrites an existing key, and it prints the key's public key. It needs Node.js and works on macOS and Linux; on Windows, use WSL.",
       copyLabel: "the key command",
     },
     fund: {
       title: "Fund it with only what you are willing to spend",
-      testnet: "On testnet, request test tokens for the public key from step 1. You need none to see your first refusal.",
-      mainnet: "Mainnet is planned for January 2027, with payments in official Wrapped CSPR.",
-      noCspr: "The key needs no CSPR for network fees.",
+      line: "On testnet, request test tokens for the public key the command printed.",
+      why: "You need none to see your first refusal, and the key needs no CSPR for network fees. Casper mainnet is not live yet; there, payments will use official Wrapped CSPR.",
     },
     keep: {
       title: "Keep the key away from your agent",
-      body: "Keep the key file outside every project folder, as <code>{dir}</code> is. The bridge reads the key; your agent never needs to.",
+      line: "Keep the key file outside every project folder, as <code>{dir}</code> is.",
+      why: "The bridge reads the key; your agent never needs to.",
       alert: "The bridge cannot protect a key your agent can read.",
+    },
+  },
+
+  /** The setup stepper: five steps, free to visit in any order. */
+  steps: {
+    title: "Five steps, <em>one line to copy</em>",
+    lead: "Each step starts filled in for the public test gateway. Change anything and your setup updates as you type.",
+    navLabel: "Setup steps",
+    count: "Step {n} of {total}",
+    next: "Next: {step}",
+    back: "Back",
+    finish: "Go to your setup",
+    states: {
+      ready: "ready",
+      warning: "read the note",
+      pending: "converting a key",
+      missing: "needs input",
+    },
+    notSet: "not set",
+    gateway: {
+      label: "Gateway",
+      title: "Gateway",
+      lead: "The paid tool server your agent calls, and the network it pays on.",
+    },
+    key: {
+      label: "Key",
+      title: "Your agent's key",
+      lead: "The key file the bridge signs payments with.",
+    },
+    limits: {
+      label: "Limits",
+      title: "Limits",
+      lead: "The bridge checks every payment request against these limits. If one fails, it signs nothing, and your agent gets an error instead of a charge.",
+      summary: "{perCall} a call · {session} a session",
+    },
+    tokens: {
+      label: "Tokens",
+      title: "Tokens",
+      lead: "The tokens your agent may pay in.",
+      summaryMany: "{count} tokens",
+    },
+    client: {
+      label: "Your app",
+      title: "Where the bridge runs",
+      lead: "Pick your MCP app. Your setup on the side changes with it.",
     },
   },
 
@@ -53,10 +100,9 @@ export const connect = {
   },
 
   gateway: {
-    title: "Gateway",
-    lead: "The paid tool server your agent calls, and the network it pays on.",
     tabsLabel: "Choose a gateway",
     tabOther: "Another gateway",
+    otherLine: "Any gateway, by its MCP address.",
     listed: {
       runBy: "Run by {operator} on {network}.",
       runByTestnet: "Run by {operator} on {network}, paid in test tokens with no value.",
@@ -64,7 +110,7 @@ export const connect = {
       summary: "{count} paid tools, {min} to {max} {symbol} a call",
       pricesUnread: "Its prices could not be read just now.",
       seeTools: "See its tools and live checks",
-      filled: "Everything below is filled in for this gateway.",
+      filled: "Every step is filled in for this gateway.",
       skip: "Skip to your setup",
     },
     url: {
@@ -77,7 +123,7 @@ export const connect = {
       mainnet: "Mainnet",
       mainnetBody:
         "Tokens on {network} have value, so keep the limits small. Enter the URL of a gateway listed on <link>Paid tools</link>, or of one you trust.",
-      planned: "Mainnet is planned for January 2027. Mainnet gateways will be listed on <link>Paid tools</link>.",
+      planned: "Casper mainnet is not live yet. Mainnet gateways will be listed on <link>Paid tools</link> when they go live.",
       note: "<code>{env}</code>. The bridge refuses a payment on any other network.",
     },
     prefill: {
@@ -108,8 +154,6 @@ export const connect = {
   },
 
   limits: {
-    title: "Limits",
-    lead: "The bridge checks every payment request against these limits. If one fails, it signs nothing, and your agent gets an error instead of a charge.",
     sellers: {
       label: "Seller accounts",
       hint: "One per line: a seller's account hash (<code>00…</code> or <code>account-hash-…</code>) or public key (<code>01…</code> or <code>02…</code>, converted here). A contract package (<code>hash-…</code>) cannot be paid.",
@@ -158,20 +202,30 @@ export const connect = {
       notPositive: "must be greater than zero",
       tooLarge: "too large",
     },
+    /** The per-call limit drawn against the listed gateway's live prices. */
+    ruler: {
+      title: "Your limit against the live prices",
+      sliderLabel: "Most per call, in {unit}",
+      passes: "passes",
+      refused: "refused",
+      toolsLabel: "Tools on this gateway",
+      sessionRange: "{session} a session pays for {low} to {high} calls.",
+      sessionCalls: "{session} a session pays for {count} calls.",
+      sessionOne: "{session} a session pays for one call.",
+      sessionNone: "{session} a session is below every price a call may pay, so the first paid call is refused.",
+    },
   },
 
   setup: {
     title: "Your setup",
-    lead: "Copy one of these. Each one starts the bridge with the same limits.",
     keyPath: {
       label: "Key file",
-      hint: "Where step 1 saved the key. The two commands write ~ as $HOME; the JSON needs the full path.",
+      hint: "Where the key command saved the key. The two commands write ~ as $HOME; the JSON needs the full path.",
     },
     fill: {
       title: "Fill in the form to get your setup",
-      stillNeeded: "Still needed: {fields}.",
-      enterUrl: "Enter the gateway URL.",
-      cannotStart: "cascet connect does not start without them. To leave one out on purpose, use Opt-outs under Advanced.",
+      stillNeeded: "Still needed:",
+      cannotStart: "cascet connect does not start without them. To leave one out on purpose, use Opt-outs under Advanced in the Limits step.",
       fields: {
         gatewayUrl: "gateway URL",
         sellers: "seller accounts",
@@ -228,6 +282,16 @@ export const connect = {
     },
   },
 
+  /** The live setup next to the steps. */
+  preview: {
+    copy: "Copy",
+    copied: "Copied",
+    expand: "Show the whole setup",
+    collapse: "Show less",
+    empty: "Your setup appears here once nothing is missing.",
+    goTo: "Go to {step}",
+  },
+
   warnings: {
     noSellers:
       "No seller accounts: cascet connect refuses to start without CASCET_ALLOWED_PAYTO. Add the seller's account hash, or opt out under Advanced.",
@@ -253,28 +317,26 @@ export const connect = {
       "The tool pin file path is relative, so it depends on the folder the MCP app starts the bridge in. Use a full path or ~/…, or leave it empty for the default ({default}).",
   },
 
+  /** The settings each step keeps under its "Advanced" disclosure. */
   advanced: {
     title: "Advanced",
-    lead: "The defaults suit most setups. A change here updates your setup.",
-    values: { none: "none", default: "default", countOn: "{count} on" },
+    values: { none: "none", countOn: "{count} on" },
     keyType: {
       trigger: "Key type",
-      ed25519: "Public keys that start with 01, like the key from step 1. The default.",
+      ed25519: "Public keys that start with 01, like the key the command above makes. The default.",
       secp256k1: "Public keys that start with 02. Adds <code>{env}</code>.",
     },
     decimals: {
       trigger: "Token decimals",
       label: "Decimals",
-      hint: "9 for Wrapped CSPR and CX402. The limits above are converted to the token's smallest unit with it.",
+      hint: "9 for Wrapped CSPR and CX402. The limits are converted to the token's smallest unit with it.",
     },
     pins: {
       trigger: "Tool pin file",
-      label: "File path",
       hint: "Leave it empty for <code>{default}</code>. The bridge remembers each paid tool there. If a tool changes, it is refused until you review it and pass <code>{flag}</code> with the digest the bridge logs.",
     },
     serverName: {
       trigger: "Name in your MCP app",
-      label: "Server name",
       hint: "What Claude Code, Cursor or your MCP app calls the bridge. Written as {name}.",
     },
     optOuts: {

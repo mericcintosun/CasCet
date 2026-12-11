@@ -1,6 +1,6 @@
 import type { ConnectDictionary } from "../en/connect";
 
-/** /connect metinleri (Türkçe). Kopya destesi §3. */
+/** /connect metinleri (Türkçe). Kopya destesi §3, design-v5.md §9 /connect. */
 export const connect: ConnectDictionary = {
   meta: {
     title: "Ajanının harcama limitlerini belirle",
@@ -10,32 +10,77 @@ export const connect: ConnectDictionary = {
   heading: "Yapay zekâ ajanının harcama limitlerini belirle",
 
   header: {
-    eyebrow: "Alıcı kurulumu",
     lead: "Ajanının kime, hangi token'la ve ne kadar ödeyebileceğini seç. Sonra tek bir satırı Claude Code'a ya da Cursor'a kopyala.",
     privacy: "Her şey tarayıcında çalışır. Hiçbir yere bir şey gönderilmez.",
+    start: "Kuruluma geç",
     loading: "Form yükleniyor…",
   },
 
-  before: {
-    eyebrow: "Başlamadan önce",
-    title: "Bir kez yapman gereken üç şey",
-    stepSr: "Adım {n}:",
+  preflight: {
+    title: "Başlamadan önce",
+    lead: "Bir kez yapman gereken üç şey.",
+    why: "Neden?",
+    whyLabel: "Neden: {title}",
     key: {
       title: "Ajanına özel bir anahtar oluştur",
-      body: "Bu komut yeni bir anahtar oluşturur ve onu yalnızca senin okuyabileceğin <code>{path}</code> dosyasına kaydeder. Var olan bir anahtarın üzerine asla yazmaz ve anahtarın açık anahtarını (public key) ekrana yazar.",
-      needs: "Node.js gerekir. macOS ve Linux'ta çalışır; Windows'ta WSL kullan.",
+      line: "Tek bir komut yeni bir anahtar oluşturur ve onu yalnızca senin okuyabileceğin <code>{path}</code> dosyasına kaydeder.",
+      why: "Var olan bir anahtarın üzerine asla yazmaz ve anahtarın açık anahtarını (public key) ekrana yazar. Node.js gerekir; macOS ve Linux'ta çalışır, Windows'ta WSL kullan.",
       copyLabel: "anahtar komutu",
     },
     fund: {
       title: "Ona yalnızca harcamayı göze aldığın kadarını yükle",
-      testnet: "Test ağında, 1. adımda yazılan açık anahtar için test token'ı iste. İlk reddi görmek için hiç gerekmez.",
-      mainnet: "Ana ağa geçiş Ocak 2027'de planlanıyor; ödemeler orada resmî Wrapped CSPR ile yapılacak.",
-      noCspr: "Anahtarın ağ ücretleri için CSPR'a ihtiyacı yok.",
+      line: "Test ağında, komutun yazdığı açık anahtar için test token'ı iste.",
+      why: "İlk reddi görmek için hiç gerekmez; anahtarın ağ ücretleri için CSPR'a da ihtiyacı yok. Casper ana ağı henüz açılmadı; orada ödemeler resmî Wrapped CSPR ile yapılacak.",
     },
     keep: {
       title: "Anahtarı ajanından uzak tut",
-      body: "Anahtar dosyasını, <code>{dir}</code> gibi, tüm proje klasörlerinin dışında tut. Anahtarı köprü okur; ajanının okumasına hiç gerek yok.",
+      line: "Anahtar dosyasını, <code>{dir}</code> gibi, tüm proje klasörlerinin dışında tut.",
+      why: "Anahtarı köprü okur; ajanının okumasına hiç gerek yok.",
       alert: "Köprü, ajanının okuyabildiği bir anahtarı koruyamaz.",
+    },
+  },
+
+  steps: {
+    title: "Beş adım, <em>kopyalanacak tek satır</em>",
+    lead: "Her adım, herkese açık test gateway'i için doldurulmuş olarak başlar. Bir şeyi değiştir; kurulumun sen yazarken güncellenir.",
+    navLabel: "Kurulum adımları",
+    count: "Adım {n} / {total}",
+    next: "Sonraki: {step}",
+    back: "Geri",
+    finish: "Kurulumuna geç",
+    states: {
+      ready: "hazır",
+      warning: "notu oku",
+      pending: "anahtar dönüştürülüyor",
+      missing: "eksik bilgi var",
+    },
+    notSet: "girilmedi",
+    gateway: {
+      label: "Gateway seçimi",
+      title: "Gateway (ödeme kapısı)",
+      lead: "Ajanının çağırdığı ücretli araç sunucusu ve ödeme yaptığı ağ.",
+    },
+    key: {
+      label: "Anahtar",
+      title: "Ajanının anahtarı",
+      lead: "Köprünün ödemeleri imzaladığı anahtar dosyası.",
+    },
+    limits: {
+      label: "Limitler",
+      title: "Limitler",
+      lead: "Köprü her ödeme isteğini bu limitlerle karşılaştırır. Biri bile tutmazsa hiçbir şey imzalamaz; ajanın ücret yerine bir hata alır.",
+      summary: "çağrı başına {perCall} · oturumda {session}",
+    },
+    tokens: {
+      label: "Token'lar",
+      title: "Token'lar",
+      lead: "Ajanının ödeme yapabileceği token'lar.",
+      summaryMany: "{count} token",
+    },
+    client: {
+      label: "Uygulama",
+      title: "Köprü nerede çalışacak",
+      lead: "MCP uygulamanı seç. Yandaki kurulumun da ona göre değişir.",
     },
   },
 
@@ -50,10 +95,9 @@ export const connect: ConnectDictionary = {
   },
 
   gateway: {
-    title: "Gateway (ödeme kapısı)",
-    lead: "Ajanının çağırdığı ücretli araç sunucusu ve ödeme yaptığı ağ.",
     tabsLabel: "Gateway seç",
     tabOther: "Başka bir gateway",
+    otherLine: "MCP adresiyle herhangi bir gateway.",
     listed: {
       runBy: "İşleten: {operator}. Ağ: {network}.",
       runByTestnet: "İşleten: {operator}. Ağ: {network}. Ödemeler değeri olmayan test token'larıyla yapılır.",
@@ -61,8 +105,8 @@ export const connect: ConnectDictionary = {
       summary: "{count} ücretli araç, çağrı başına {min}–{max} {symbol}",
       pricesUnread: "Fiyatları şu an okunamadı.",
       seeTools: "Araçlarına ve canlı kontrollerine bak",
-      filled: "Aşağıdaki her şey bu gateway için doldurulmuş durumda.",
-      skip: "Kuruluma geç",
+      filled: "Her adım bu gateway için doldurulmuş durumda.",
+      skip: "Doğrudan kurulumuna geç",
     },
     url: {
       label: "Gateway adresi (URL)",
@@ -74,12 +118,12 @@ export const connect: ConnectDictionary = {
       mainnet: "Ana ağ",
       mainnetBody:
         "{network} üzerindeki token'ların değeri var; limitleri küçük tut. <link>Ücretli araçlar</link> sayfasında listelenen ya da güvendiğin bir gateway'in adresini gir.",
-      planned: "Ana ağa geçiş Ocak 2027'de planlanıyor. Ana ağ gateway'leri <link>Ücretli araçlar</link> sayfasında listelenecek.",
+      planned: "Casper ana ağı henüz açılmadı. Ana ağ gateway'leri açıldığında <link>Ücretli araçlar</link> sayfasında listelenecek.",
       note: "<code>{env}</code>. Köprü başka bir ağdaki ödemeyi reddeder.",
     },
     prefill: {
       title: "Açtığın bağlantı bazı alanları doldurdu",
-      body: "Bağlantı, Başka bir gateway sekmesinde şu alanları doldurdu: {fields}. Bir şey kopyalamadan önce her satıcıyı, token'ı ve limiti kontrol et: ajanının ödemelerinin nereye gidebileceğini bu bağlantı belirliyor.",
+      body: "Bağlantı, Başka bir gateway seçeneğinde şu alanları doldurdu: {fields}. Bir şey kopyalamadan önce her satıcıyı, token'ı ve limiti kontrol et: ajanının ödemelerinin nereye gidebileceğini bu bağlantı belirliyor.",
       mainnetUnlisted: "Bağlantı ana ağı da istedi; bu sayfa, bir ana ağ gateway'i listelenene kadar ana ağ kurulumu yapmaz.",
       mainnetListed: "Bağlantı ana ağı da istedi. Bu sayfa her zaman test ağında başlar; ana ağa yalnızca emin olduğunda kendin geç.",
       confirm: "Hepsini kontrol ettim",
@@ -105,8 +149,6 @@ export const connect: ConnectDictionary = {
   },
 
   limits: {
-    title: "Limitler",
-    lead: "Köprü her ödeme isteğini bu limitlerle karşılaştırır. Biri bile tutmazsa hiçbir şey imzalamaz; ajanın ücret yerine bir hata alır.",
     sellers: {
       label: "Satıcı hesapları",
       hint: "Her satıra bir tane: satıcının hesap hash'i (<code>00…</code> ya da <code>account-hash-…</code>) veya açık anahtarı (<code>01…</code> ya da <code>02…</code>; burada dönüştürülür). Bir sözleşme paketine (<code>hash-…</code>) ödeme yapılamaz.",
@@ -156,21 +198,30 @@ export const connect: ConnectDictionary = {
       notPositive: "sıfırdan büyük olmalı",
       tooLarge: "çok büyük",
     },
+    ruler: {
+      title: "Limitin, canlı fiyatlara karşı",
+      sliderLabel: "Çağrı başına en fazla, birim: {unit}",
+      passes: "geçer",
+      refused: "reddedilir",
+      toolsLabel: "Bu gateway'deki araçlar",
+      sessionRange: "Oturum başına {session}, {low} ile {high} arası çağrıya yeter.",
+      sessionCalls: "Oturum başına {session}, {count} çağrıya yeter.",
+      sessionOne: "Oturum başına {session}, tek bir çağrıya yeter.",
+      sessionNone: "Oturum başına {session}, bir çağrının ödeyebileceği her fiyatın altında; bu yüzden ilk ücretli çağrı reddedilir.",
+    },
   },
 
   setup: {
     title: "Kurulumun",
-    lead: "Bunlardan birini kopyala. Hepsi köprüyü aynı limitlerle başlatır.",
     keyPath: {
       label: "Anahtar dosyası",
-      hint: "1. adımda anahtarın kaydedildiği yer. İki komut ~ işaretini $HOME olarak yazar; JSON ise tam yolu ister.",
+      hint: "Anahtar komutunun anahtarı kaydettiği yer. İki komut ~ işaretini $HOME olarak yazar; JSON ise tam yolu ister.",
     },
     fill: {
       title: "Kurulumunu almak için formu doldur",
-      stillNeeded: "Eksik olanlar: {fields}.",
-      enterUrl: "Gateway adresini gir.",
+      stillNeeded: "Eksik olanlar:",
       cannotStart:
-        "cascet connect bunlar olmadan başlamaz. Birini bilerek dışarıda bırakmak için Gelişmiş bölümündeki Kapatma seçenekleri'ni kullan.",
+        "cascet connect bunlar olmadan başlamaz. Birini bilerek dışarıda bırakmak için Limitler adımında, Gelişmiş bölümündeki Kapatma seçenekleri'ni kullan.",
       fields: {
         gatewayUrl: "gateway adresi",
         sellers: "satıcı hesapları",
@@ -227,6 +278,15 @@ export const connect: ConnectDictionary = {
     },
   },
 
+  preview: {
+    copy: "Kopyala",
+    copied: "Kopyalandı",
+    expand: "Kurulumun tamamını göster",
+    collapse: "Daha az göster",
+    empty: "Eksik bir şey kalmadığında kurulumun burada görünür.",
+    goTo: "Şu adıma git: {step}",
+  },
+
   warnings: {
     noSellers:
       "Satıcı hesabı yok: cascet connect, CASCET_ALLOWED_PAYTO olmadan başlamaz. Satıcının hesap hash'ini ekle ya da Gelişmiş bölümünden bu limiti kapat.",
@@ -254,26 +314,23 @@ export const connect: ConnectDictionary = {
 
   advanced: {
     title: "Gelişmiş",
-    lead: "Varsayılanlar çoğu kurulum için uygundur. Burada yaptığın bir değişiklik kurulumunu günceller.",
-    values: { none: "yok", default: "varsayılan", countOn: "{count} açık" },
+    values: { none: "yok", countOn: "{count} açık" },
     keyType: {
       trigger: "Anahtar türü",
-      ed25519: "01 ile başlayan açık anahtarlar; 1. adımdaki anahtar da böyle. Varsayılan budur.",
+      ed25519: "01 ile başlayan açık anahtarlar; yukarıdaki komutun oluşturduğu anahtar da böyle. Varsayılan budur.",
       secp256k1: "02 ile başlayan açık anahtarlar. Kuruluma <code>{env}</code> ekler.",
     },
     decimals: {
       trigger: "Token ondalık basamağı",
       label: "Ondalık basamak",
-      hint: "Wrapped CSPR ve CX402 için 9. Yukarıdaki limitler bu sayıyla token'ın en küçük birimine çevrilir.",
+      hint: "Wrapped CSPR ve CX402 için 9. Limitler bu sayıyla token'ın en küçük birimine çevrilir.",
     },
     pins: {
       trigger: "Araç sabitleme dosyası",
-      label: "Dosya yolu",
       hint: "Varsayılan <code>{default}</code> için boş bırak. Köprü her ücretli aracı orada hatırlar. Bir araç değişirse, sen inceleyip köprünün kayda yazdığı özetle <code>{flag}</code> seçeneğini verene kadar reddedilir.",
     },
     serverName: {
       trigger: "MCP uygulamandaki adı",
-      label: "Sunucu adı",
       hint: "Claude Code, Cursor ya da MCP uygulamanın köprüye verdiği ad. Kurulumda şöyle yazılır: {name}",
     },
     optOuts: {

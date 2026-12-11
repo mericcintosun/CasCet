@@ -77,12 +77,13 @@ test("the Turkish /connect page reads the Turkish strings, and the English page 
   assert.equal(tr.heading, "Yapay zekâ ajanının harcama limitlerini belirle");
   assert.equal(tr.meta.title, "Ajanının harcama limitlerini belirle");
   assert.equal(en.heading, "Set your agent's spending limits");
-  // The page hands the page-language slice to every part: header, Before you start and the builder.
+  // The page hands the page-language slice to every part: the header, Before you start and the setup.
   const page = readFileSync(join(root, "app/[lang]/connect/page.tsx"), "utf8");
   assert.match(page, /getDictionary\(await readLang\(params\)\)/);
   assert.match(page, /const t = d\.connect;/);
-  assert.match(page, /<BeforeYouStart t=\{t\.before\} facts=\{d\.common\.facts\} \/>/);
-  assert.match(page, /<ConnectBuilder t=\{t\}/);
+  assert.match(page, /<ConnectHeader t=\{t\} \/>/);
+  assert.match(page, /<Preflight t=\{t\.preflight\} copy=\{t\.preview\} facts=\{d\.common\.facts\} \/>/);
+  assert.match(page, /<SetupSection t=\{t\}/);
   assert.match(page, /export const dynamicParams = false;/);
   assert.match(page, /export const revalidate = 120;/);
   // No Turkish string is the English one (the five product-name exceptions of the deck live in code instead).
@@ -169,14 +170,21 @@ test("amount errors, lists, prefilled fields and token names are in the page lan
 });
 
 test("the /connect page, its components and dictionaries stay honest", () => {
-  const dir = join(root, "components/pages/connect");
+  // Every file under components/pages/connect, the setup stepper's folders included.
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]));
   const files = [
     join(root, "app/[lang]/connect/page.tsx"),
     join(root, "lib/connect-text.ts"),
+    join(root, "lib/connect-form.ts"),
+    join(root, "lib/connect-preview.ts"),
+    join(root, "lib/connect-step-summary.ts"),
+    join(root, "lib/limit-coverage.ts"),
     join(root, "lib/i18n/en/connect.ts"),
     join(root, "lib/i18n/tr/connect.ts"),
-    ...readdirSync(dir).map((name) => join(dir, name)),
+    ...walk(join(root, "components/pages/connect")),
   ];
+  assert.ok(files.some((file) => file.endsWith("setup-stepper/steps/limits-step.tsx")), "the walk reaches the step files");
   for (const file of files) {
     const text = readFileSync(file, "utf8");
     const lower = text.toLocaleLowerCase("tr");
