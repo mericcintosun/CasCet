@@ -3,7 +3,7 @@ import { gatewaysOn, type CasperNetwork, type Gateway } from "../gateways/regist
 import type { Lang } from "../i18n/config";
 import type { ToolsDictionary } from "../i18n/en/tools";
 import { format } from "../i18n/format";
-import { CHECK_IDS, type CheckId } from "../status/check";
+import { CHECK_IDS, type CheckId } from "../status/report";
 import { checkCommands, hasLiveChecks, presetHrefFor, priceState, type CheckCommandId, type PriceState } from "./page";
 
 /**

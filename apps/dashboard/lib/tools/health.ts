@@ -1,4 +1,4 @@
-import type { CheckState } from "../status/check";
+import type { CheckState } from "../status/report";
 import type { GatewayHealth } from "../status/summary";
 import type { PriceState } from "./page";
 

@@ -1,10 +1,11 @@
-import type { CheckState } from "../status/check";
+import type { CheckState } from "../status/report";
 import { readStatusSummary, type GatewayHealth } from "../status/summary";
 
 /**
  * The /api/status report as /tools reads it in the browser (components/pages/tools/live-report.tsx). Read
  * defensively, like the live badge: only known check ids and states are kept, so the page never shows
- * something the report does not say. Imports only types from lib/status/check.ts, which is server code.
+ * something the report does not say. Imports only types from lib/status/report.ts: lib/status/check.ts is
+ * server code.
  */
 
 /** How often the page asks /api/status again while the tab is visible. */

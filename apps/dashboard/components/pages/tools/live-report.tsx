@@ -21,7 +21,7 @@ const LiveReportContext = React.createContext<LiveReportState | null>(null);
 let kept: { at: number; report: LiveReport } | undefined;
 
 export interface LiveReportProviderProps {
-  /** The check ids the page knows (lib/status/check.ts CHECK_IDS); anything else in the report is dropped. */
+  /** The check ids the page knows (lib/status/report.ts CHECK_IDS); anything else in the report is dropped. */
   ids: readonly string[];
   /** How long the server reuses a report (STATUS_TTL_MS): a kept report younger than this is shown as is. */
   ttlMs: number;

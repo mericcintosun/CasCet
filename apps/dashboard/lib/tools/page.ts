@@ -1,7 +1,7 @@
 import { shellQuote } from "../connect/cli";
 import type { ToolPrice } from "../gateways/prices";
 import { CONNECT_PRESETS, connectPresetHref, type Gateway } from "../gateways/registry";
-import { STATUS_GATEWAY_URL } from "../status/check";
+import { STATUS_GATEWAY_URL } from "../status/target";
 
 /**
  * Facts and program text of /tools (Paid tools), kept out of the page so tests can check them. Every word a

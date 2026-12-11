@@ -8,7 +8,8 @@ import { GATEWAYS } from "@/lib/gateways/registry";
 import { readLang } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { pageMetadata } from "@/lib/i18n/metadata";
-import { CHECK_IDS, STATUS_TTL_MS } from "@/lib/status/check";
+import { STATUS_TTL_MS } from "@/lib/status/check";
+import { CHECK_IDS } from "@/lib/status/report";
 import { toolsPageView } from "@/lib/tools/view";
 
 /**

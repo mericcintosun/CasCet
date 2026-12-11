@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { readGatewayPrices, type ToolPrice } from "../gateways/prices";
 import { OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY, TOKEN_LABELS, type Gateway } from "../gateways/registry";
 import { BANNED_PHRASES, BANNED_PHRASES_TR } from "../site/constants";
-import { CHECK_IDS } from "../status/check";
+import { CHECK_IDS } from "../status/report";
 import { getDictionary } from "../i18n/dictionaries";
 import { tools as en } from "../i18n/en/tools";
 import { tools as tr } from "../i18n/tr/tools";

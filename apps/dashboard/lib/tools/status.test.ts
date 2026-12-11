@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHECK_IDS } from "../status/check";
+import { CHECK_IDS } from "../status/report";
 import { localClockTime, readLiveReport } from "./status";
 
 const IDS: readonly string[] = CHECK_IDS;
