@@ -1,7 +1,7 @@
+import { randomUUID } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import express, { type NextFunction, type Request, type Response } from "express";
-import { v4 as uuidv4 } from "uuid";
 import { ErrorCode, McpError, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type {
@@ -1008,7 +1008,7 @@ export async function startGateway(config: CascetConfig, options: GatewayOptions
 
     // 3. Write ahead: once this record is on disk a restart keeps refusing the authorization,
     //    even if the process dies before the receipt is written. No record, no execution.
-    const paymentId = uuidv4();
+    const paymentId = randomUUID();
     try {
       store.appendAuthorization({
         kind: "authorization",
