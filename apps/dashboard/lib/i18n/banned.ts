@@ -1,0 +1,61 @@
+import type { Lang } from "./config";
+
+/**
+ * Phrases no dictionary may contain (positioning and honesty rules, owner decisions of 2026-12-11), matched
+ * case-insensitively (Turkish with toLocaleLowerCase("tr")). dictionaries.test.ts checks every string of every
+ * language against the list of its language and the English list.
+ */
+export const BANNED: Record<Lang, readonly string[]> = {
+  en: [
+    "Stripe for MCP",
+    "stripe-for-mcp",
+    "Payments that cascade",
+    "first on Casper",
+    "live on Casper mainnet",
+    "live on mainnet",
+    "real funds",
+    "Not a demo",
+    "full security review",
+    "Mainnet opens",
+    "8dd4f1aa",
+    "takes no fee",
+    "always free",
+    "free forever",
+    "never charge",
+    "take rate",
+    "take-rate",
+    "commission",
+    "five minutes",
+    "5 minutes",
+    "external audit",
+    "audited by",
+    "Discord",
+  ],
+  tr: [
+    "ana ağda yayında",
+    "ana ağda canlı",
+    "mainnet'te yayında",
+    "mainnet'te canlı",
+    "demo değil",
+    "denetlendi",
+    "denetimden geçti",
+    "bağımsız denetim planlan",
+    "denetim yaptıracağız",
+    "stripe",
+    "casper'da ilk",
+    "casper'daki ilk",
+    "ilk ve tek",
+    "komisyon",
+    "kesinti oranı",
+    "beş dakika",
+    "5 dakika",
+    "her zaman ücretsiz",
+    "sonsuza dek ücretsiz",
+    "hiçbir zaman ücret",
+    "kademeli ödeme",
+    "kademelenen ödeme",
+    "gerçek para",
+    "8dd4f1aa",
+    "discord",
+  ],
+};
