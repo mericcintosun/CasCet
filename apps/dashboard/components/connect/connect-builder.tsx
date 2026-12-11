@@ -33,6 +33,8 @@ import {
   type ConnectSettings,
   type ConnectWarning,
 } from "@/lib/connect-config";
+import { OFFICIAL_WCSPR } from "@/lib/gateways";
+import { MAINNET_PLANNED_TEXT } from "@/lib/site";
 import { useAccountHashes } from "@/lib/use-account-hashes";
 import { cn, shortHex } from "@/lib/utils";
 
@@ -232,7 +234,7 @@ export function ConnectBuilder() {
                   CASCET_NETWORK=<code>{CONNECT_NETWORKS.testnet.id}</code>. The bridge refuses a 402 challenge for any other network.
                 </TabsContent>
                 <TabsContent value="mainnet" className="text-xs text-muted-foreground">
-                  CASCET_NETWORK=<code>{CONNECT_NETWORKS.mainnet.id}</code>. Real funds: the key pays with real tokens.
+                  CASCET_NETWORK=<code>{CONNECT_NETWORKS.mainnet.id}</code>. {MAINNET_PLANNED_TEXT}.
                 </TabsContent>
               </Tabs>
             </div>
@@ -351,8 +353,9 @@ export function ConnectBuilder() {
               label="Allowed tokens (asset package hashes)"
               hint={
                 <>
-                  One per line, <code>hash-…</code> or 64 hex. On {CONNECT_NETWORKS[s.network].label}, CasCet&apos;s x402 token is{" "}
-                  <code className="break-all">{CONNECT_NETWORKS[s.network].cascetToken}</code>.
+                  One per line, <code>hash-…</code> or 64 hex. On {CONNECT_NETWORKS[s.network].label}, the official Wrapped CSPR is{" "}
+                  <code className="break-all">{OFFICIAL_WCSPR[CONNECT_NETWORKS[s.network].id]}</code>
+                  {s.network === "mainnet" && ", pilot only, not yet proven"}.
                 </>
               }
               error={assetsError && !assetsError.ok ? `${assetRows.find((r) => !r.parsed.ok)?.input}: ${assetsError.reason}` : null}
@@ -462,7 +465,7 @@ export function ConnectBuilder() {
                 The link filled in the {listNames(prefill.applied)}. Verify every seller, token and cap before copying: a link
                 decides where your agent&apos;s payments may go.
                 {prefill.requestedMainnet &&
-                  " It also asked for mainnet. This page always starts on Casper Testnet; switch the network yourself only if you mean to pay with real funds."}
+                  " It also asked for mainnet. This page always starts on Casper testnet; switch the network yourself only if you mean to pay on mainnet."}
               </p>
               <Button type="button" size="sm" variant="outline" onClick={() => setPrefillChecked(true)}>
                 I have checked them

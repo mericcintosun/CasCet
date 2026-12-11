@@ -1,25 +1,63 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { PaymentReceipt } from "@cascet/core";
+import { KeyAlgorithm, PrivateKey } from "casper-js-sdk";
 import {
   allowedPayToOf,
+  approxUsd,
+  buildClaudeCodeCommand,
   buildMcpConfig,
   buildShellCommand,
+  CLI_PIN_NOTE,
   CLI_SPEC,
   CLI_VERSION,
   cliCommand,
+  CONNECT_NETWORKS,
   connectEnv,
+  connectNetworkOf,
   connectWarnings,
   CONTRACT_SELLER_ERROR,
+  DEFAULT_KEY_PATH,
+  EMPTY_LIMITS,
+  formatQuoteDate,
+  gatewayQuote,
+  HONEST_LIMITS,
+  KEYGEN_COMMAND,
+  KEYGEN_SCRIPT,
+  knownToken,
+  listedSellerName,
+  perCallHint,
+  presetLimitValues,
+  PRESET_TAB_LABELS,
   rawToTokens,
   readConnectPrefill,
+  readConnectStart,
   sanitizeServerName,
   sellerRow,
+  SESSION_LINE,
+  shellPath,
   shellQuote,
   tokensToRaw,
   type ConnectSettings,
+  type LimitValues,
+  type QuotedToken,
 } from "./connect-config";
 import { parsePayeeInput } from "./casper/keys";
+import { readGatewayPrices } from "./gateway-prices";
+import {
+  CONNECT_PRESETS,
+  OFFICIAL_WCSPR,
+  PUBLIC_TEST_GATEWAY,
+  PUBLIC_TEST_PRESET_ID,
+  TOKEN_LABELS,
+  type ConnectPreset,
+} from "./gateways";
+import { BANNED_PHRASES } from "./site";
 import { spendByAsset } from "./spend";
 
 const SELLER = `00${"ab".repeat(32)}`;
@@ -290,4 +328,408 @@ test("session spend sums settled receipts per asset for the matching payer", () 
       [ASSET, 15n, 2],
     ],
   );
+});
+
+// ── /connect rebuild: the reviewed preset, the Claude Code line, the hints and the key command ──
+
+const PRESET = CONNECT_PRESETS[PUBLIC_TEST_PRESET_ID];
+const WCSPR_TESTNET = OFFICIAL_WCSPR["casper:casper-test"];
+const CX402 = PUBLIC_TEST_GATEWAY.assets.find((a) => a.issuer === "cascet-test")!.hash;
+
+/** The public test gateway's live documents of 2026-12-11 (lib/fixtures). */
+const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
+const LIVE_PRICES = readGatewayPrices(
+  PUBLIC_TEST_GATEWAY,
+  fixture("public-test-gateway.x402.json"),
+  fixture("public-test-gateway.pricing.json"),
+  new Date("2026-12-11T02:00:00Z"),
+)!;
+const QUOTE = gatewayQuote(PUBLIC_TEST_GATEWAY, LIVE_PRICES);
+const wcsprQuote = (): QuotedToken => QUOTE!.tokens.find((t) => t.asset === WCSPR_TESTNET)!;
+const rawOf = (tokens: string, decimals = 9): string => {
+  const r = tokensToRaw(tokens, decimals);
+  if (!r.ok) throw new Error(r.error);
+  return r.raw;
+};
+
+/** What the page builds from a tab's values with the default key file. */
+function settingsOf(v: LimitValues): ConnectSettings {
+  const list = (text: string) => text.split("\n").filter(Boolean);
+  return {
+    gatewayUrl: v.gatewayUrl,
+    network: v.network,
+    keyPath: DEFAULT_KEY_PATH,
+    keyAlgorithm: "ed25519",
+    allowedPayTo: list(v.sellers),
+    allowedAssets: list(v.assets),
+    maxPerCallRaw: rawOf(v.perCall, Number(v.decimals)),
+    maxSessionRaw: rawOf(v.session, Number(v.decimals)),
+    allowAnySeller: false,
+    allowUnlimitedBudget: false,
+    toolPinsPath: null,
+    serverName: "cascet",
+  };
+}
+
+/** The shells a buyer pastes into, when this machine has them (zsh without its startup files). */
+const SHELLS: string[][] =
+  process.platform === "win32"
+    ? []
+    : [["/bin/sh"], ["bash"], ["zsh", "-f"]].filter(([sh, ...flags]) => spawnSync(sh!, [...flags, "-c", "exit 0"]).status === 0);
+
+/** A bare environment for the shell runs: a scratch HOME and PATH, nothing else from this process. */
+function scratchEnv(home: string, path = process.env.PATH ?? ""): NodeJS.ProcessEnv {
+  return { NODE_ENV: "test", PATH: path, HOME: home };
+}
+
+test("?preset=public-test, no query and an unknown preset all open the reviewed preset, without the link warning", () => {
+  for (const query of ["preset=public-test", "", "preset=nope", "preset=constructor", "preset=__proto__", "preset=Public-Test", "preset=public-test&network=mainnet"]) {
+    const start = readConnectStart(new URLSearchParams(query));
+    assert.equal(start.tab, "listed", query);
+    assert.equal(start.preset, PRESET, query);
+    assert.deepEqual(start.prefill.applied, [], `${query}: nothing for "Prefilled from the link you opened"`);
+    assert.deepEqual(
+      start.listed,
+      {
+        gatewayUrl: PUBLIC_TEST_GATEWAY.mcpUrl,
+        network: "testnet",
+        sellers: PUBLIC_TEST_GATEWAY.payTo,
+        assets: WCSPR_TESTNET,
+        decimals: "9",
+        perCall: "1",
+        session: "60",
+      },
+      query,
+    );
+    assert.deepEqual(start.other, EMPTY_LIMITS, query);
+  }
+  assert.deepEqual(readConnectStart(null).listed, presetLimitValues(PRESET));
+  assert.equal(PRESET_TAB_LABELS[PUBLIC_TEST_PRESET_ID], "Public test gateway");
+});
+
+test("every other parameter stays untrusted: it fills the Another gateway tab, which opens under the warning", () => {
+  const evil = `00${"ef".repeat(32)}`;
+  const start = readConnectStart(
+    new URLSearchParams({ preset: "public-test", gateway: "https://evil.example/mcp", seller: evil, perCall: "500", network: "mainnet" }),
+  );
+  assert.equal(start.tab, "other");
+  assert.deepEqual(start.prefill.applied, ["gateway URL", "seller", "per-call cap"]);
+  assert.equal(start.prefill.requestedMainnet, true);
+  assert.deepEqual(start.other, { ...EMPTY_LIMITS, gatewayUrl: "https://evil.example/mcp", sellers: evil, perCall: "500" });
+  assert.equal(start.other.network, "testnet", "a link never selects mainnet");
+  assert.deepEqual(start.listed, presetLimitValues(PRESET), "the reviewed tab keeps the preset");
+  assert.equal(readConnectStart(new URLSearchParams({ seller: evil })).tab, "other");
+});
+
+test("a preset never selects mainnet", () => {
+  const mainnetPreset: ConnectPreset = { ...PRESET, network: "casper:casper" };
+  assert.equal(presetLimitValues(mainnetPreset), null);
+  for (const p of Object.values(CONNECT_PRESETS)) assert.equal(presetLimitValues(p)?.network, "testnet", p.id);
+  assert.equal(connectNetworkOf("casper:casper-test"), "testnet");
+  assert.equal(connectNetworkOf("casper:casper"), "mainnet");
+  assert.equal(connectNetworkOf("casper:casper-test "), null);
+});
+
+test("the preset's Claude Code line is the README's: four limits, the key under $HOME, the pinned CLI", () => {
+  const s = settingsOf(presetLimitValues(PRESET)!);
+  assert.equal(
+    buildClaudeCodeCommand(s),
+    [
+      "claude mcp add cascet \\",
+      '  -e CASCET_KEY_PATH="$HOME/.cascet/agent.pem" \\',
+      "  -e CASCET_NETWORK=casper:casper-test \\",
+      "  -e CASCET_ALLOWED_PAYTO=005a108dce38c8ea5846ee7090691d00ff0875a7cf7ef4a624ec4d24733221a107 \\",
+      "  -e CASCET_ALLOWED_ASSETS=3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e \\",
+      "  -e CASCET_MAX_PER_CALL=1000000000 \\",
+      "  -e CASCET_MAX_SESSION=60000000000 \\",
+      "  -- npx -y @cascet/cli@0.1.1 connect https://cascet.mericcintosun.com/mcp",
+    ].join("\n"),
+  );
+  assert.equal(buildShellCommand(s).split("\n")[0], 'CASCET_KEY_PATH="$HOME/.cascet/agent.pem" \\');
+  // Only the JSON keeps the ~, so its warning is the only one, and it is marked for the JSON tab.
+  assert.deepEqual(
+    connectWarnings(s).map((w) => `${w.level}:${w.field}:${w.output ?? "every output"}`),
+    ["info:key:json"],
+  );
+  assert.equal(buildMcpConfig(s).mcpServers.cascet!.env.CASCET_KEY_PATH, DEFAULT_KEY_PATH);
+  assert.equal(connectWarnings({ ...s, keyPath: "./agent.pem" })[0]!.output, undefined, "a relative path affects every output");
+  assert.deepEqual(connectWarnings({ ...s, keyPath: "/home/me/.cascet/agent.pem" }), []);
+});
+
+test("a ~/ key path becomes $HOME in the commands, quoted so that nothing else expands", () => {
+  assert.equal(shellPath("~/.cascet/agent.pem"), '"$HOME/.cascet/agent.pem"');
+  assert.equal(shellPath("~/my keys/agent.pem"), `"$HOME"'/my keys/agent.pem'`);
+  assert.equal(shellPath("~/$(id).pem"), `"$HOME"'/$(id).pem'`);
+  assert.equal(shellPath("~/it's.pem"), `"$HOME"'/it'\\''s.pem'`);
+  assert.equal(shellPath("/abs/agent.pem"), "/abs/agent.pem");
+  assert.equal(shellPath("~user/agent.pem"), "'~user/agent.pem'");
+  assert.equal(shellPath("$HOME/agent.pem"), "'$HOME/agent.pem'", "a typed $ stays literal");
+});
+
+test("hostile values reach Claude Code as plain text: the shell runs nothing and splits nothing", () => {
+  assert.ok(SHELLS.length > 0 || process.platform === "win32", "a POSIX shell to test with");
+  const dir = mkdtempSync(join(tmpdir(), "cascet-quote-"));
+  try {
+    const marker = join(dir, "pwned");
+    const s: ConnectSettings = {
+      ...base,
+      keyPath: `~/keys/$(touch ${marker})/it's "x" \`touch ${marker}\` *.pem`,
+      toolPinsPath: `/tmp/pins $(touch ${marker});rm -rf ~ .json`,
+      serverName: `My Agent; touch ${marker}`,
+      gatewayUrl: `https://gw.example.com/mcp?a=$(touch ${marker})&b='c'#x`,
+    };
+    for (const [sh, ...flags] of SHELLS) {
+      const out = execFileSync(sh!, [...flags, "-c", `printf '%s\\0' ${buildClaudeCodeCommand(s)}`], {
+        cwd: dir,
+        env: scratchEnv(dir),
+        encoding: "utf8",
+      });
+      assert.deepEqual(
+        out.split("\0").slice(0, -1),
+        [
+          "claude",
+          "mcp",
+          "add",
+          sanitizeServerName(s.serverName),
+          "-e",
+          `CASCET_KEY_PATH=${dir}/keys/$(touch ${marker})/it's "x" \`touch ${marker}\` *.pem`,
+          "-e",
+          "CASCET_NETWORK=casper:casper-test",
+          "-e",
+          `CASCET_ALLOWED_PAYTO=${SELLER}`,
+          "-e",
+          `CASCET_ALLOWED_ASSETS=${ASSET}`,
+          "-e",
+          "CASCET_MAX_PER_CALL=50000000",
+          "-e",
+          "CASCET_MAX_SESSION=5000000000",
+          "-e",
+          `CASCET_TOOL_PINS=/tmp/pins $(touch ${marker});rm -rf ~ .json`,
+          "--",
+          "npx",
+          "-y",
+          CLI_SPEC,
+          "connect",
+          s.gatewayUrl,
+        ],
+        sh,
+      );
+      assert.equal(existsSync(marker), false, `${sh} ran nothing`);
+    }
+    assert.match(sanitizeServerName(s.serverName), /^[a-z0-9][a-z0-9_-]*$/, "the name can never read as an option");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the shell command hands the same values to the CLI, quoted the same way", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cascet-shell-"));
+  try {
+    const marker = join(dir, "pwned");
+    const probe = join(dir, "probe.cjs");
+    writeFileSync(
+      probe,
+      "process.stdout.write(JSON.stringify({env:Object.fromEntries(Object.entries(process.env).filter(([k])=>k.startsWith('CASCET_'))),argv:process.argv.slice(2)}))",
+    );
+    const s: ConnectSettings = { ...base, keyPath: `~/my keys/$(touch ${marker}).pem`, gatewayUrl: `https://gw.example.com/mcp?a=1&b=$(touch ${marker})` };
+    const command = buildShellCommand(s).replace(`npx ${shellQuote(CLI_SPEC)} `, `${shellQuote(process.execPath)} ${shellQuote(probe)} `);
+    assert.notEqual(command, buildShellCommand(s), "the probe replaced the CLI");
+    for (const [sh, ...flags] of SHELLS) {
+      const out = execFileSync(sh!, [...flags, "-c", command], { cwd: dir, env: scratchEnv(dir), encoding: "utf8" });
+      assert.deepEqual(
+        JSON.parse(out),
+        {
+          env: {
+            CASCET_KEY_PATH: `${dir}/my keys/$(touch ${marker}).pem`,
+            CASCET_NETWORK: "casper:casper-test",
+            CASCET_ALLOWED_PAYTO: SELLER,
+            CASCET_ALLOWED_ASSETS: ASSET,
+            CASCET_MAX_PER_CALL: "50000000",
+            CASCET_MAX_SESSION: "5000000000",
+          },
+          argv: ["connect", s.gatewayUrl],
+        },
+        sh,
+      );
+      assert.equal(existsSync(marker), false, `${sh} ran nothing`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the live prices condense to one dated rate per token", () => {
+  assert.ok(QUOTE);
+  assert.equal(QUOTE.gatewayId, PUBLIC_TEST_GATEWAY.id);
+  assert.equal(QUOTE.mcpUrl, PUBLIC_TEST_GATEWAY.mcpUrl);
+  assert.equal(QUOTE.network, "casper:casper-test");
+  assert.equal(formatQuoteDate(QUOTE.asOf), "11 Dec 2026");
+  assert.deepEqual(QUOTE.tokens, [
+    { asset: WCSPR_TESTNET, symbol: "WCSPR", decimals: 9, perUsd: "585", pricesRaw: ["5850000000", "11700000000", "11700000000"] },
+    { asset: CX402, symbol: "CX402", decimals: 9, perUsd: "50", pricesRaw: ["500000000", "1000000000", "1000000000"] },
+  ]);
+  assert.equal(gatewayQuote(PUBLIC_TEST_GATEWAY, null), null, "unreadable prices: no ≈ $ and no hint");
+  const unlisted = { ...LIVE_PRICES, tools: LIVE_PRICES.tools.map((t) => ({ ...t, listed: false, prices: [] })) };
+  assert.equal(gatewayQuote(PUBLIC_TEST_GATEWAY, unlisted), null);
+  assert.equal(gatewayQuote({ ...PUBLIC_TEST_GATEWAY, id: "another" }, LIVE_PRICES), null, "prices of another gateway");
+  // A tool with no price in a token: that token gets no rate and no hint.
+  const partial = {
+    ...LIVE_PRICES,
+    tools: LIVE_PRICES.tools.map((t, i) => (i === 0 ? { ...t, prices: t.prices.filter((p) => p.asset !== CX402) } : t)),
+  };
+  const cx = gatewayQuote(PUBLIC_TEST_GATEWAY, partial)!.tokens.find((t) => t.asset === CX402)!;
+  assert.deepEqual([cx.perUsd, cx.pricesRaw], [null, []]);
+  // Tools that imply different rates: no single rate to show.
+  const mixed = {
+    ...LIVE_PRICES,
+    tools: LIVE_PRICES.tools.map((t, i) => (i === 0 ? { ...t, prices: t.prices.map((p) => ({ ...p, perUsd: "600" })) } : t)),
+  };
+  assert.equal(gatewayQuote(PUBLIC_TEST_GATEWAY, mixed)!.tokens[0]!.perUsd, null);
+  assert.equal(formatQuoteDate("not a date"), null);
+  assert.equal(formatQuoteDate("2027-01-05T23:59:59Z"), "5 Jan 2027");
+});
+
+test("≈ $ at the gateway's rate: two significant digits under a dollar, cents from a dollar up", () => {
+  const usd = (tokens: string) => approxUsd(rawOf(tokens), 9, "585");
+  assert.equal(usd("1"), "0.0017");
+  assert.equal(usd("12"), "0.021");
+  assert.equal(usd("60"), "0.10");
+  assert.equal(usd("5.85"), "0.010");
+  assert.equal(usd("1000"), "1.71");
+  assert.equal(approxUsd(rawOf("5"), 9, "50"), "0.10");
+  assert.equal(approxUsd("1", 0, "0.5"), "2.00");
+  for (const [raw, decimals, rate] of [
+    ["", 9, "585"],
+    ["x", 9, "585"],
+    ["1", 9, "0"],
+    ["1", 9, "-1"],
+    ["1", 9, "1e3"],
+    ["1", 19, "585"],
+  ] as const) {
+    assert.equal(approxUsd(raw, decimals, rate), null, `${raw} ${decimals} ${rate}`);
+  }
+  assert.equal(approxUsd("1", 18, "585"), null, "rounds to nothing");
+  assert.equal(approxUsd("1", 18, "0.2"), "0.000000000000000005", "one digit at the finest step, never a crash");
+  assert.equal(approxUsd("1", 9, "585"), "0.0000000000017", "one raw unit");
+});
+
+test("the per-call hint: below every price the first call is refused, and it names the limit that covers them all", () => {
+  const t = wcsprQuote();
+  // The preset's 1 WCSPR against the live 5.85, 11.7 and 11.7: exactly the design's line.
+  for (const price of t.pricesRaw) assert.ok(BigInt(price) > BigInt(PRESET.maxPerCallRaw));
+  assert.equal(
+    perCallHint(PRESET.maxPerCallRaw, t, true),
+    "1 WCSPR is below every price on this gateway, so your first call is refused. That is the limit working. Got test tokens? Set 12 and ask again.",
+  );
+  assert.equal(perCallHint(rawOf("12"), t, true), "Every tool on this gateway costs 11.7 WCSPR or less, so this limit lets each call through.");
+  assert.equal(
+    perCallHint(rawOf("11.7"), t, true),
+    "Every tool on this gateway costs 11.7 WCSPR or less, so this limit lets each call through.",
+    "a price equal to the limit is paid (policy.ts refuses only amount > limit)",
+  );
+  assert.equal(perCallHint(rawOf("6"), t, true), "2 of the 3 tools on this gateway cost more than 6 WCSPR, so calls to them are refused.");
+  assert.equal(
+    perCallHint(rawOf("6"), { ...t, pricesRaw: ["5850000000", "11700000000"] }, true),
+    "1 of the 2 tools on this gateway costs more than 6 WCSPR, so calls to it are refused.",
+  );
+  assert.equal(
+    perCallHint(rawOf("0.5"), t, false),
+    "0.5 WCSPR is below every price on this gateway, so your first call is refused. That is the limit working. Set 12 and ask again.",
+  );
+  assert.equal(perCallHint(rawOf("1"), { ...t, pricesRaw: [] }, true), null, "no prices, no claim");
+  assert.equal(perCallHint("1.5", t, true), null);
+});
+
+test("tokens and sellers are named from the registry: official Wrapped CSPR, CX402 as CasCet's test token", () => {
+  assert.deepEqual(knownToken(WCSPR_TESTNET), {
+    hash: WCSPR_TESTNET,
+    label: TOKEN_LABELS.wcsprTestnet,
+    symbol: "WCSPR",
+    network: "casper:casper-test",
+    issuer: "official",
+  });
+  assert.deepEqual(knownToken(`hash-${OFFICIAL_WCSPR["casper:casper"].toUpperCase()}`), {
+    hash: OFFICIAL_WCSPR["casper:casper"],
+    label: TOKEN_LABELS.wcsprMainnet,
+    symbol: "WCSPR",
+    network: "casper:casper",
+    issuer: "official",
+  });
+  assert.deepEqual(knownToken(CX402), {
+    hash: CX402,
+    label: "CX402 (CasCet test token)",
+    symbol: "CX402",
+    network: "casper:casper-test",
+    issuer: "cascet-test",
+  });
+  assert.equal(knownToken(ASSET), null);
+  assert.equal(listedSellerName(PUBLIC_TEST_GATEWAY.payTo), "CasCet public test gateway");
+  assert.equal(listedSellerName(PUBLIC_TEST_GATEWAY.payTo.toUpperCase()), "CasCet public test gateway");
+  assert.equal(listedSellerName(SELLER), null);
+});
+
+test("the fixed copy: the pin note, the three honest limits, the session line and the network names", () => {
+  assert.equal(CLI_PIN_NOTE, "0.1.0 is deprecated on npm and ignores these limits; every command pins 0.1.1.");
+  assert.deepEqual(
+    [...HONEST_LIMITS],
+    [
+      "The bridge on your machine enforces the limits, not a contract.",
+      "The session total starts again when the bridge restarts.",
+      "The hard ceiling is the balance of the key, so fund it with only what you are willing to spend.",
+    ],
+  );
+  assert.equal(SESSION_LINE, "A session lasts while the bridge runs; restarting it starts a new total.");
+  assert.deepEqual([CONNECT_NETWORKS.testnet.label, CONNECT_NETWORKS.mainnet.label], ["Casper testnet", "Casper mainnet"]);
+});
+
+test("the key command is the README's, and a shell hands its script to node unchanged", () => {
+  assert.equal(
+    KEYGEN_COMMAND,
+    `mkdir -p -m 700 ~/.cascet && node -e "const c=require('node:crypto'),f=require('node:fs');const{privateKey:k,publicKey:p}=c.generateKeyPairSync('ed25519');f.writeFileSync(process.argv[1],k.export({type:'pkcs8',format:'pem'}),{mode:0o600,flag:'wx'});console.log('public key: 01'+p.export({type:'spki',format:'der'}).subarray(-32).toString('hex'))" ~/.cascet/agent.pem`,
+  );
+  assert.doesNotMatch(KEYGEN_SCRIPT, /["$`\\!]/);
+  assert.equal(DEFAULT_KEY_PATH, "~/.cascet/agent.pem");
+});
+
+test(
+  "the key command writes a 0600 ed25519 key once, prints its public key, and the bridge's SDK reads it",
+  { skip: process.platform === "win32" ? "macOS and Linux only (on Windows, WSL)" : false },
+  () => {
+    const home = mkdtempSync(join(tmpdir(), "cascet-keygen-"));
+    try {
+      const env = scratchEnv(home, [dirname(process.execPath), process.env.PATH ?? ""].join(delimiter));
+      const run = () => execFileSync("/bin/sh", ["-c", KEYGEN_COMMAND], { cwd: home, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      const printed = run();
+      assert.match(printed, /^public key: 01[0-9a-f]{64}\n$/);
+      const pem = join(home, ".cascet", "agent.pem");
+      assert.equal(statSync(join(home, ".cascet")).mode & 0o777, 0o700);
+      assert.equal(statSync(pem).mode & 0o777, 0o600, "readable only by you");
+      const written = readFileSync(pem, "utf8");
+      // assert.ok, not match/equal: a failure must never print the (throwaway) private key.
+      assert.ok(/^-----BEGIN PRIVATE KEY-----\n[A-Za-z0-9+/=\n]+-----END PRIVATE KEY-----\n$/.test(written), "a PKCS#8 PEM file");
+      assert.throws(run, /EEXIST/, "a second run refuses to overwrite the key");
+      assert.ok(readFileSync(pem, "utf8") === written, "and leaves it as it was");
+      // The bridge loads the key with casper-js-sdk (packages/client/src/casper-scheme.ts): same algorithm, same public key.
+      const key = PrivateKey.fromPem(written, KeyAlgorithm.ED25519);
+      assert.equal(`public key: ${key.publicKey.toHex()}\n`, printed);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
+
+test("the /connect sources use no banned phrase and never suggest CasCet's own token", () => {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const files = [
+    join(root, "app/connect/page.tsx"),
+    join(root, "lib/connect-config.ts"),
+    join(root, "lib/connect-tokens.ts"),
+    ...readdirSync(join(root, "components/connect")).map((f) => join(root, "components/connect", f)),
+  ];
+  for (const file of files) {
+    const text = readFileSync(file, "utf8").toLowerCase();
+    for (const phrase of BANNED_PHRASES) assert.ok(!text.includes(phrase.toLowerCase()), `${file}: "${phrase}"`);
+    // The token hints come from the registry and @cascet/core, never from a hash typed here.
+    assert.ok(!text.includes(CX402.slice(0, 8)), `${file}: CasCet's test token is hard-coded`);
+  }
 });

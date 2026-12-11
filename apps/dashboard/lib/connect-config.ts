@@ -1,7 +1,10 @@
 /**
  * Buyer-side `cascet connect` configuration generator for the /connect page:
- * env vars, a copy-paste shell command, an MCP client config (Claude Desktop /
- * Claude Code `mcpServers` shape) and the safety warnings. Pure, unit-tested.
+ * env vars, a copy-paste shell command, a `claude mcp add` line, an MCP client
+ * config (the `mcpServers` shape of Cursor, Claude Desktop and Claude Code),
+ * the safety warnings, the reviewed presets and the live-price hints. Pure,
+ * unit-tested, and safe to import in client components (no @cascet/core:
+ * lib/connect-tokens.ts reads it on the server).
  *
  * Env var names follow the CLI (packages/cli): CASCET_KEY_PATH, CASCET_KEY_ALGO,
  * CASCET_NETWORK, CASCET_ALLOWED_PAYTO, CASCET_ALLOWED_ASSETS,
@@ -10,6 +13,20 @@
  */
 
 import type { KeyConversion, PayeeInput } from "./casper/keys";
+import type { GatewayPrices } from "./gateway-prices";
+import {
+  CONNECT_PRESETS,
+  GATEWAYS,
+  NETWORK_LABELS,
+  OFFICIAL_WCSPR,
+  PUBLIC_TEST_PRESET_ID,
+  TOKEN_LABELS,
+  getConnectPreset,
+  type CasperNetwork,
+  type ConnectPreset,
+  type ConnectPresetId,
+  type Gateway,
+} from "./gateways";
 
 export const CLI_PACKAGE = "@cascet/cli";
 /**
@@ -34,12 +51,26 @@ export function cliCommand(args: string, spec: string = CLI_SPEC): string {
   return `npx ${shellQuote(spec)} ${args}`;
 }
 
+/** The pin note under every setup on /connect (npm marks 0.1.0 deprecated: "Unsupported: upgrade to 0.1.1 or later"). */
+export const CLI_PIN_NOTE = `0.1.0 is deprecated on npm and ignores these limits; every command pins ${CLI_VERSION}.`;
+
+/**
+ * The two networks /connect writes into CASCET_NETWORK. The token hint for each
+ * comes from lib/connect-tokens.ts (the official Wrapped CSPR, never CasCet's
+ * own token), and nothing a link carries can select mainnet.
+ */
 export const CONNECT_NETWORKS = {
-  /** `cascetToken`: CasCet's x402 payment token (Cep18X402) on that network, as a hint for the asset allowlist. */
-  testnet: { id: "casper:casper-test", label: "Casper Testnet", cascetToken: "cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3" },
-  mainnet: { id: "casper:casper", label: "Casper Mainnet", cascetToken: "8dd4f1aafde3895bee3b8155f0ebb14b1c82c4effe895dfb06ea50f9bc35be41" },
-} as const;
+  testnet: { id: "casper:casper-test", label: NETWORK_LABELS["casper:casper-test"] },
+  mainnet: { id: "casper:casper", label: NETWORK_LABELS["casper:casper"] },
+} as const satisfies Record<string, { id: CasperNetwork; label: string }>;
 export type ConnectNetwork = keyof typeof CONNECT_NETWORKS;
+
+/** The builder's network key for a CAIP-2 id, or null for any other value. */
+export function connectNetworkOf(id: string): ConnectNetwork | null {
+  if (id === CONNECT_NETWORKS.testnet.id) return "testnet";
+  if (id === CONNECT_NETWORKS.mainnet.id) return "mainnet";
+  return null;
+}
 
 export interface ConnectSettings {
   /** Validated gateway MCP URL (https, or http on loopback). */
@@ -142,10 +173,43 @@ export function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
+/**
+ * A file path as one shell word. A leading "~/" becomes "$HOME" in double
+ * quotes, so the shell writes the absolute path into the setup: zsh does not
+ * expand ~ after "=" inside an argument (`-e CASCET_KEY_PATH=~/…`), and neither
+ * the CLI nor an MCP host expands it in CASCET_KEY_PATH. The rest of the path
+ * is quoted as usual, so it can never expand to anything else.
+ */
+export function shellPath(path: string): string {
+  if (!path.startsWith("~/")) return shellQuote(path);
+  const rest = path.slice(2);
+  if (rest === "") return '"$HOME"/';
+  return SHELL_SAFE.test(rest) ? `"$HOME/${rest}"` : `"$HOME"${shellQuote(`/${rest}`)}`;
+}
+
+/** The setup as KEY=value shell words, in connectEnv order. */
+function shellEnvWords(s: ConnectSettings): string[] {
+  return connectEnv(s).map(([k, v]) => `${k}=${k === "CASCET_KEY_PATH" ? shellPath(v) : shellQuote(v)}`);
+}
+
 export function buildShellCommand(s: ConnectSettings): string {
-  const lines = connectEnv(s).map(([k, v]) => `${k}=${shellQuote(v)} \\`);
+  const lines = shellEnvWords(s).map((w) => `${w} \\`);
   lines.push(cliCommand(`connect ${shellQuote(s.gatewayUrl)}`));
   return lines.join("\n");
+}
+
+/**
+ * The one command that adds the bridge to Claude Code: `claude mcp add <name>`,
+ * one -e per setting, then "--" and the pinned CLI. The name comes first: -e
+ * takes several values, and only "--" ends them. Every value is shell-quoted.
+ */
+export function buildClaudeCodeCommand(s: ConnectSettings): string {
+  return [
+    `claude mcp add ${shellQuote(sanitizeServerName(s.serverName))} \\`,
+    ...shellEnvWords(s).map((w) => `  -e ${w} \\`),
+    // -y: Claude Code cannot answer npx's install prompt. CLI_SPEC is an exact version (see CLI_VERSION).
+    `  -- npx -y ${shellQuote(CLI_SPEC)} connect ${shellQuote(s.gatewayUrl)}`,
+  ].join("\n");
 }
 
 export interface McpClientConfig {
@@ -237,6 +301,8 @@ export interface ConnectWarning {
   level: "danger" | "warning" | "info";
   field: "sellers" | "assets" | "budget" | "network" | "gateway" | "key";
   message: string;
+  /** Set when only that output is affected; the page shows the warning next to it. */
+  output?: "json";
 }
 
 export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): ConnectWarning[] {
@@ -314,6 +380,8 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
       level: "info",
       field: "key",
       message: "MCP clients start the bridge in their own working directory and do not expand ~, so use an absolute key path in the JSON config.",
+      // The two commands write a leading ~/ as "$HOME/…" (shellPath), so only the JSON config keeps the ~.
+      ...(s.keyPath.startsWith("~/") ? { output: "json" as const } : {}),
     });
   }
   if (s.toolPinsPath && !isAbsolutePath(s.toolPinsPath) && !s.toolPinsPath.startsWith("~/")) {
@@ -353,4 +421,281 @@ export function rawToTokens(raw: bigint | string, decimals: number): string {
   const base = 10n ** BigInt(decimals);
   const frac = (v % base).toString().padStart(decimals, "0").replace(/0+$/, "");
   return frac ? `${v / base}.${frac}` : (v / base).toString();
+}
+
+// ── Before you start ─────────────────────────────────────────────────────
+
+/** Where the key command writes the agent's key, and the setup's default key file. */
+export const DEFAULT_KEY_PATH = "~/.cascet/agent.pem";
+
+/**
+ * The Node script of the key command: a new ed25519 key written as a PKCS#8
+ * PEM file with mode 0600 and flag "wx" (it never overwrites a file), then
+ * Casper's form of its public key, "01" + 32 bytes in hex. It holds no ", $,
+ * `, \ or !, so a shell hands it to node unchanged inside double quotes.
+ * casper-js-sdk, which the bridge uses, loads the file as an ed25519 key.
+ */
+export const KEYGEN_SCRIPT =
+  "const c=require('node:crypto'),f=require('node:fs');const{privateKey:k,publicKey:p}=c.generateKeyPairSync('ed25519');f.writeFileSync(process.argv[1],k.export({type:'pkcs8',format:'pem'}),{mode:0o600,flag:'wx'});console.log('public key: 01'+p.export({type:'spki',format:'der'}).subarray(-32).toString('hex'))";
+
+/** Step 1 of "Before you start", the same command as the README's "Try it" block. macOS and Linux; on Windows, WSL. */
+export const KEYGEN_COMMAND = `mkdir -p -m 700 ~/.cascet && node -e "${KEYGEN_SCRIPT}" ${DEFAULT_KEY_PATH}`;
+
+/** What the limits do not do, worded as on the homepage. */
+export const HONEST_LIMITS = [
+  "The bridge on your machine enforces the limits, not a contract.",
+  "The session total starts again when the bridge restarts.",
+  "The hard ceiling is the balance of the key, so fund it with only what you are willing to spend.",
+] as const;
+
+/** Under "Most per session". */
+export const SESSION_LINE = "A session lasts while the bridge runs; restarting it starts a new total.";
+
+// ── Names the page can show ──────────────────────────────────────────────
+
+/** A token this site can name. */
+export interface KnownToken {
+  /** Bare, lower-case 64-hex package hash. */
+  hash: string;
+  /** Its name on this site (TOKEN_LABELS). */
+  label: string;
+  symbol: string;
+  network: CasperNetwork;
+  /** "official": Wrapped CSPR. "cascet-test": CasCet's own test token, which has no value. */
+  issuer: "official" | "cascet-test";
+}
+
+/**
+ * The site's name for a token package (bare or "hash-…"): the official Wrapped
+ * CSPR of either network, or a token a listed gateway accepts. Null for any
+ * other token, which the page shows by its hash only.
+ */
+export function knownToken(hash: string): KnownToken | null {
+  const h = hash.trim().toLowerCase().replace(/^hash-/, "");
+  for (const network of Object.keys(OFFICIAL_WCSPR) as CasperNetwork[]) {
+    if (OFFICIAL_WCSPR[network] !== h) continue;
+    const label = network === "casper:casper" ? TOKEN_LABELS.wcsprMainnet : TOKEN_LABELS.wcsprTestnet;
+    return { hash: h, label, symbol: "WCSPR", network, issuer: "official" };
+  }
+  for (const g of GATEWAYS) {
+    const a = g.assets.find((x) => x.hash === h);
+    if (a) return { hash: h, label: a.label, symbol: a.symbol, network: g.network, issuer: a.issuer };
+  }
+  return null;
+}
+
+/** The name of the listed gateway a seller account ("00" + 64 hex) belongs to, or null. */
+export function listedSellerName(payTo: string): string | null {
+  const p = payTo.trim().toLowerCase();
+  return GATEWAYS.find((g) => g.payTo === p)?.name ?? null;
+}
+
+// ── Where the form starts: reviewed presets and untrusted links ──────────
+
+/** The per-gateway fields of the /connect form, as its inputs hold them: whole tokens, one entry per line. */
+export interface LimitValues {
+  gatewayUrl: string;
+  network: ConnectNetwork;
+  sellers: string;
+  assets: string;
+  decimals: string;
+  perCall: string;
+  session: string;
+}
+
+/** The "Another gateway" tab before anything is typed: testnet, nobody allowed yet. */
+export const EMPTY_LIMITS: Readonly<LimitValues> = {
+  gatewayUrl: "",
+  network: "testnet",
+  sellers: "",
+  assets: "",
+  decimals: "9",
+  perCall: "",
+  session: "",
+};
+
+/** The label of each preset's gateway tab. */
+export const PRESET_TAB_LABELS: Readonly<Record<ConnectPresetId, string>> = { "public-test": "Public test gateway" };
+
+/**
+ * The form values of a reviewed preset (lib/gateways.ts): its gateway, seller
+ * accounts, token and both limits in whole tokens. Null for a preset that is
+ * not on testnet: a preset never selects mainnet.
+ */
+export function presetLimitValues(preset: ConnectPreset): LimitValues | null {
+  if (connectNetworkOf(preset.network) !== "testnet") return null;
+  return {
+    gatewayUrl: preset.gatewayUrl,
+    network: "testnet",
+    sellers: preset.allowedPayTo.join("\n"),
+    assets: preset.allowedAssets.join("\n"),
+    decimals: String(preset.decimals),
+    perCall: rawToTokens(preset.maxPerCallRaw, preset.decimals),
+    session: rawToTokens(preset.maxSessionRaw, preset.decimals),
+  };
+}
+
+/** The form values a link filled in: untrusted, so the page warns until the user has checked them. Always testnet. */
+export function prefillLimitValues(p: ConnectPrefill): LimitValues {
+  return {
+    gatewayUrl: p.gatewayUrl,
+    network: "testnet",
+    sellers: p.sellers.join("\n"),
+    assets: p.assets.join("\n"),
+    decimals: p.decimals ?? EMPTY_LIMITS.decimals,
+    perCall: p.perCall,
+    session: p.session,
+  };
+}
+
+/** The gateway tabs: "listed" is the preset's gateway, "other" any gateway by URL. */
+export type GatewayTab = "listed" | "other";
+
+/** How /connect opens for the query of its URL. */
+export interface ConnectStart {
+  /** The reviewed preset of the first gateway tab. */
+  preset: ConnectPreset;
+  /** Its values, filled in without the "Prefilled from the link you opened" warning. */
+  listed: LimitValues;
+  /** The "Another gateway" tab: what a link filled in (untrusted, shown with the warning), or empty. */
+  other: LimitValues;
+  /** The tab that opens: "other" only when a link filled in fields. */
+  tab: GatewayTab;
+  prefill: ConnectPrefill;
+}
+
+/**
+ * Read /connect's query. `?preset=<id>` names a reviewed preset for the first
+ * tab, which is also what opens without one: the public test gateway with every
+ * limit filled in and no warning. An unknown id is ignored. Every other
+ * parameter is untrusted: it fills in the "Another gateway" tab, which then
+ * opens first, under the warning. Nothing selects mainnet, network=mainnet
+ * included.
+ */
+export function readConnectStart(params: { get(name: string): string | null } | null): ConnectStart {
+  const prefill = readConnectPrefill(params);
+  const requested = getConnectPreset(params?.get("preset"));
+  const requestedValues = requested ? presetLimitValues(requested) : null;
+  const preset = requested && requestedValues ? requested : CONNECT_PRESETS[PUBLIC_TEST_PRESET_ID];
+  const listed = requestedValues ?? presetLimitValues(preset) ?? { ...EMPTY_LIMITS };
+  const fromLink = prefill.applied.length > 0;
+  return {
+    preset,
+    listed,
+    other: fromLink ? prefillLimitValues(prefill) : { ...EMPTY_LIMITS },
+    tab: fromLink ? "other" : "listed",
+    prefill,
+  };
+}
+
+// ── Live prices of a listed gateway (read on the server) ─────────────────
+
+/** One token a quoted gateway accepts. */
+export interface QuotedToken {
+  /** Bare 64-hex package hash, as in the registry. */
+  asset: string;
+  symbol: string;
+  decimals: number;
+  /** Tokens per US dollar that the gateway's prices imply, when every listed tool implies the same rate. */
+  perUsd: string | null;
+  /** The price of every listed tool in this token, raw units; empty unless every listed tool has one. */
+  pricesRaw: string[];
+}
+
+/** What /connect knows about a listed gateway's live prices: read on the server and passed to the builder. */
+export interface GatewayQuote {
+  gatewayId: string;
+  mcpUrl: string;
+  network: CasperNetwork;
+  /** When the gateway produced these prices (ISO 8601). */
+  asOf: string;
+  tokens: QuotedToken[];
+}
+
+/**
+ * Condense getGatewayPrices() (lib/gateway-prices.ts) for /connect. Null when
+ * the prices could not be read or the gateway lists none of its tools now.
+ */
+export function gatewayQuote(gateway: Gateway, prices: GatewayPrices | null): GatewayQuote | null {
+  if (!prices || prices.gatewayId !== gateway.id) return null;
+  const tools = prices.tools.filter((t) => t.listed);
+  if (tools.length === 0) return null;
+  const tokens: QuotedToken[] = [];
+  for (const asset of gateway.assets) {
+    const found = tools.map((t) => t.prices.find((p) => p.asset === asset.hash));
+    const priced = found.filter((p): p is NonNullable<typeof p> => p !== undefined);
+    if (priced.length === 0) continue;
+    const complete = priced.length === tools.length;
+    const rates = new Set(priced.map((p) => p.perUsd));
+    tokens.push({
+      asset: asset.hash,
+      symbol: asset.symbol,
+      decimals: asset.decimals,
+      perUsd: complete && rates.size === 1 ? (priced[0]!.perUsd ?? null) : null,
+      pricesRaw: complete ? priced.map((p) => p.amountRaw) : [],
+    });
+  }
+  return tokens.length > 0 ? { gatewayId: gateway.id, mcpUrl: gateway.mcpUrl, network: gateway.network, asOf: prices.asOf, tokens } : null;
+}
+
+/** Fixed-point scale of approxUsd: 10^-18 dollars. */
+const USD_SCALE = 18;
+
+/**
+ * A raw token amount in US dollars at `perUsd` tokens per dollar, for "≈ $":
+ * two significant digits below $1 ("0.0017", "0.10"), cents from $1 up
+ * ("1.71"). Exact integer math. Null when it cannot be computed or rounds to
+ * nothing.
+ */
+export function approxUsd(raw: string, decimals: number, perUsd: string): string | null {
+  if (!/^\d{1,40}$/.test(raw) || !/^\d{1,12}(\.\d{1,12})?$/.test(perUsd)) return null;
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) return null;
+  const [whole = "0", fraction = ""] = perUsd.split(".");
+  const rate = BigInt(whole + fraction);
+  if (rate === 0n) return null;
+  // usd = raw / 10^decimals / (rate / 10^fraction.length), as an integer count of 10^-USD_SCALE dollars.
+  const value = (BigInt(raw) * 10n ** BigInt(fraction.length + USD_SCALE)) / (10n ** BigInt(decimals) * rate);
+  if (value === 0n) return null;
+  // Digits after the point: 2 from $1 up, else two significant ones, never finer than 10^-USD_SCALE.
+  const keep = value >= 10n ** BigInt(USD_SCALE) ? 2 : Math.min(USD_SCALE, USD_SCALE - value.toString().length + 2);
+  const step = 10n ** BigInt(USD_SCALE - keep);
+  const rounded = (value + step / 2n) / step; // half up, in 10^-keep dollars
+  const text = rounded.toString().padStart(keep + 1, "0");
+  return `${text.slice(0, -keep)}.${text.slice(-keep)}`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+/** "2026-12-11T01:25:06.815Z" → "11 Dec 2026", in UTC so the server and the browser agree; null when unreadable. */
+export function formatQuoteDate(iso: string): string | null {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return null;
+  const d = new Date(t);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/**
+ * What the per-call limit does on a quoted gateway, in one line, or null when
+ * the prices do not say. A limit below every price refuses the first paid
+ * call, which is the point of the public test preset (1 WCSPR against prices
+ * of 5.85 to 11.7): the line then names the whole-token limit that covers
+ * every price. `capRaw` must use the token's decimals.
+ */
+export function perCallHint(capRaw: string, token: QuotedToken, testnet: boolean): string | null {
+  if (token.pricesRaw.length === 0 || !/^\d{1,40}$/.test(capRaw)) return null;
+  const prices = token.pricesRaw.map((p) => BigInt(p));
+  const cap = BigInt(capRaw);
+  const above = prices.filter((p) => p > cap).length;
+  const max = prices.reduce((a, b) => (b > a ? b : a));
+  const unit = 10n ** BigInt(token.decimals);
+  const amount = (raw: bigint) => `${rawToTokens(raw, token.decimals)} ${token.symbol}`;
+  if (above === prices.length) {
+    const enough = (max + unit - 1n) / unit;
+    return (
+      `${amount(cap)} is below every price on this gateway, so your first call is refused. ` +
+      `That is the limit working. ${testnet ? "Got test tokens? " : ""}Set ${enough} and ask again.`
+    );
+  }
+  if (above === 0) return `Every tool on this gateway costs ${amount(max)} or less, so this limit lets each call through.`;
+  return `${above} of the ${prices.length} tools on this gateway ${above === 1 ? "costs" : "cost"} more than ${amount(cap)}, so calls to ${above === 1 ? "it" : "them"} are refused.`;
 }
