@@ -5,8 +5,9 @@ import { INITIAL_ONCHAIN_STATE, parseOnchainPayload, reduceOnchain, type Onchain
 
 /**
  * Polls /api/onchain (the testnet ReceiptRegistry, reconstructed server-side)
- * and keeps the last good read when a refresh fails. Shared by /dashboard,
- * /explorer and the /connect spend panel.
+ * and keeps the last good read when a refresh fails. It served /dashboard,
+ * /explorer and the /connect spend panel, which are retired; no page renders
+ * it now, and it stays until the cleanup PR.
  */
 export function useOnchainReceipts(pollMs = 30_000): OnchainState & { refresh: () => void } {
   const [state, setState] = React.useState<OnchainState>(INITIAL_ONCHAIN_STATE);
