@@ -82,7 +82,10 @@ fund the key with testnet Wrapped CSPR.
 | `timeoutMs` | deadline for one call in ms; default 30000 |
 
 Set both allowlists and both budgets. `cascet connect` refuses to start
-without them; this library only logs a warning when an allowlist is missing.
+without them unless you override it with `--allow-any-seller` (allowlists) or
+`--allow-unlimited-budget` (budgets). This library does not refuse: it logs a
+one-time warning when an allowlist is missing or no budget is set, then pays
+without that limit.
 
 ## What the limits do not cover
 
