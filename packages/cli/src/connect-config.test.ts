@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkGatewayUrl, DEFAULT_CONNECT_TIMEOUT_MS, resolveConnectConfig, type ConnectInputs } from "./connect-config.js";
@@ -234,6 +234,57 @@ describe("parseArgs", () => {
     assert.throws(() => checkArgs(parseArgs(["init", "--constructor"]), {}, 1), /unknown option --constructor/);
     assert.throws(() => checkArgs(parseArgs(["init", "a", "b"]), {}, 1), /unexpected argument "b"/);
     assert.doesNotThrow(() => checkArgs(parseArgs(["connect", "u", `--accept-tool-changes=${DIGEST_A}`]), CONNECT_FLAGS, 1));
+  });
+});
+
+describe("resolveConnectConfig team mode (CASCET_TEAM_*)", () => {
+  const ADMIN = "01" + "ab".repeat(32);
+  const team = (extra: Record<string, string | undefined> = {}) =>
+    inputs({ CASCET_TEAM_URL: "https://cloud.example", CASCET_TEAM_ID: "t1", CASCET_TEAM_KEYS: ADMIN, ...extra });
+
+  it("is off without CASCET_TEAM_*: no gate, the same deadline and summary", () => {
+    const cfg = resolveConnectConfig(inputs());
+    assert.equal(cfg.paying.gates, undefined);
+    assert.equal(cfg.paying.timeoutMs, DEFAULT_CONNECT_TIMEOUT_MS);
+    assert.doesNotMatch(cfg.summary, /team/);
+  });
+
+  it("needs all of CASCET_TEAM_URL, CASCET_TEAM_ID and CASCET_TEAM_KEYS, or none", () => {
+    for (const missing of ["CASCET_TEAM_URL", "CASCET_TEAM_ID", "CASCET_TEAM_KEYS"]) {
+      assert.throws(
+        () => resolveConnectConfig(team({ [missing]: undefined })),
+        /team mode needs all of CASCET_TEAM_URL, CASCET_TEAM_ID and CASCET_TEAM_KEYS/,
+      );
+    }
+    assert.throws(() => resolveConnectConfig(inputs({ CASCET_TEAM_DIR: "/tmp/x" })), /CASCET_TEAM_DIR is set but/);
+  });
+
+  it("validates the panel URL, team id and admin keys", () => {
+    assert.throws(() => resolveConnectConfig(team({ CASCET_TEAM_URL: "http://cloud.example" })), /CASCET_TEAM_URL: refusing insecure http/);
+    assert.throws(() => resolveConnectConfig(team({ CASCET_TEAM_URL: "https://cloud.example/?a=1" })), /query or fragment/);
+    assert.throws(() => resolveConnectConfig(team({ CASCET_TEAM_ID: "bad id" })), /CASCET_TEAM_ID/);
+    assert.throws(() => resolveConnectConfig(team({ CASCET_TEAM_KEYS: "01abc" })), /CASCET_TEAM_KEYS: .* is not a Casper public key/);
+    assert.ok(resolveConnectConfig(team({ CASCET_TEAM_URL: "http://127.0.0.1:4600" })).paying.gates);
+  });
+
+  it("adds the gate, 3 s to the default deadline and the summary line; reads and writes nothing yet", () => {
+    const home = mkdtempSync(join(tmpdir(), "cascet-team-home-"));
+    try {
+      const cfg = resolveConnectConfig({ ...team(), home });
+      assert.equal(cfg.paying.gates?.length, 1);
+      assert.equal(cfg.paying.timeoutMs, DEFAULT_CONNECT_TIMEOUT_MS + 3000);
+      assert.equal(cfg.bridge.timeoutMs, DEFAULT_CONNECT_TIMEOUT_MS + 3000);
+      assert.equal(resolveConnectConfig(team({ CASCET_TIMEOUT_MS: "45000" })).paying.timeoutMs, 45000, "an explicit deadline is kept");
+      assert.match(cfg.summary, /\| team t1 \(policy checked by this bridge; stricter only\)$/);
+      assert.deepEqual(readdirSync(home), [], "no team file until the first payment");
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the local limits mandatory in team mode", () => {
+    assert.throws(() => resolveConnectConfig(team({ CASCET_MAX_PER_CALL: undefined })), /CASCET_MAX_PER_CALL is required/);
+    assert.throws(() => resolveConnectConfig(team({ CASCET_ALLOWED_PAYTO: undefined })), /CASCET_ALLOWED_PAYTO is required/);
   });
 });
 
