@@ -9,7 +9,7 @@ import {
   isLegacyAmountToken,
   usdPriceToTokenUnits,
 } from "@cascet/core";
-import { readConnectPrefill } from "./connect-config";
+import { readConnectPrefill, readConnectStart } from "./connect-config";
 import { readGatewayPrices } from "./gateway-prices";
 import { OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY, TOKEN_LABELS } from "./gateways";
 import {
@@ -189,6 +189,27 @@ test("the buyer link points /connect at the public URL, never at localhost, and 
   assert.equal(prefill.perCall, "11.7");
   assert.equal(prefill.decimals, "9");
   assert.equal(prefill.requestedMainnet, false);
+});
+
+test("/connect opens the buyer link on its Another gateway tab, on testnet, under the link warning", () => {
+  const href = buyerSetupHref({
+    publicUrl: "https://mcp.example.com",
+    payTo: PAY_TO,
+    assetHash: TEST_WCSPR,
+    perCallRaw: 11_700_000_000n,
+    decimals: 9,
+  });
+  assert.ok(href);
+  const start = readConnectStart(new URLSearchParams(href.slice("/connect?".length)));
+  assert.equal(start.tab, "other");
+  assert.deepEqual(start.prefill.applied, ["gateway URL", "seller", "token", "token decimals", "per-call cap"]);
+  assert.equal(start.other.network, "testnet");
+  assert.equal(start.other.gatewayUrl, "https://mcp.example.com/mcp");
+  assert.equal(start.other.sellers, PAY_TO);
+  assert.equal(start.other.assets, TEST_WCSPR);
+  assert.equal(start.other.decimals, "9");
+  assert.equal(start.other.perCall, "11.7");
+  assert.equal(start.other.session, "", "the seller's link leaves the session limit to the buyer");
 });
 
 test("there is no buyer link without a public https URL", () => {

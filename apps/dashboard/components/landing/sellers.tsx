@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PARTNER_CONTACT, PARTNER_COUNT_TEXT } from "@/lib/site";
 
-const SELLER_STEPS = ["Wrap your server", "Price each tool, in dollars or tokens", "Get paid per call. CasCet never holds the money."];
+// Prices are US dollar amounts: @cascet/core's price schema accepts only "$…" (see lib/sell-content.ts).
+const SELLER_STEPS = ["Wrap your server", "Price each tool in US dollars", "Get paid per call. CasCet never holds the money."];
 
 /** Section 4: why agents with a budget are good buyers, the three seller steps and the design-partner offer. */
 export function SellersSection() {
