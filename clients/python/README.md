@@ -43,7 +43,7 @@ A CasCet gateway can sell in two kinds of x402 token, and a 402 may offer both:
 
 | Style | Tokens | The facilitator settles with |
 |---|---|---|
-| `legacy-amount` | CasCet's own x402 token ("CasCet X402 Token", testnet `cb65a928…`, mainnet `8dd4f1aa…`) | `transfer_with_authorization(…, amount, …)`, through CasCet's self-hosted facilitator |
+| `legacy-amount` | CX402, CasCet's own test token (on-chain name "CasCet X402 Token", testnet `cb65a928…`, mainnet `8dd4f1aa…`; not Wrapped CSPR) | `transfer_with_authorization(…, amount, …)`, through CasCet's self-hosted facilitator |
 | `cep3009-value` | CEP-3009 tokens such as the official Wrapped CSPR (testnet `3d80df21…`) | `transfer_with_authorization(…, value, …)`, through the hosted CSPR.cloud facilitator |
 
 Both styles verify the same EIP-712 message, so the client signs them the same
@@ -114,8 +114,8 @@ requires (`requirements-lock.txt` pins 2.8). In an environment with an older
 urllib3 the deadline is only checked between chunks.
 
 `PayingClient.from_env()` reads the same environment variables as
-`npx @cascet/cli connect`, and reports an invalid value with the name of its
-variable:
+`cascet connect` (`npx -y @cascet/cli@0.1.1 connect`), and reports an invalid
+value with the name of its variable:
 
 | Variable | Meaning |
 |---|---|
@@ -151,7 +151,7 @@ a new authorization and can pay twice.
 
 To get a seller's payTo from their public key, run
 `clients/python/venv/bin/python clients/python/cascet_x402.py account-hash <public-key>`.
-It prints the same value as `npx @cascet/cli account-hash`.
+It prints the same value as `npx -y @cascet/cli@0.1.1 account-hash`.
 
 ## Protocol building blocks (no budget)
 
@@ -241,11 +241,14 @@ self-hosted facilitator. That facilitator settles Wrapped CSPR only once its
 package hash is in `CASCET_ALLOWED_ASSETS` (by default it allows only the
 CasCet X402 Token; see `tools/e2e/src/run-facilitator.ts`). A Wrapped CSPR
 payment needs a WCSPR balance on the payer's account (wrap some testnet CSPR
-first). On 2026-11-01 the hosted facilitator's testnet fee payer held less
-CSPR than a settle needs, so hosted testnet settles fail until it is refilled.
+first). On 2026-12-11 the hosted facilitator's testnet fee payer held 675.86
+CSPR (read with a read-only `query_balance` call). It needs at least 2.5 CSPR
+to send a settle, so hosted settles fail if its balance drops below that.
 
-`CASCET_NET=mainnet` moves real funds on mainnet, with the CasCet X402 Token
-only, and there it has no defaults: the script stops unless `CASCET_KEY_PATH`
+`CASCET_NET=mainnet` sends a real transaction on Casper mainnet. It pays in
+the CasCet X402 Token only (CX402, CasCet's own token: on mainnet a retired
+demo token with no value), and the facilitator's fee payer pays the gas in
+CSPR. There it has no defaults: the script stops unless `CASCET_KEY_PATH`
 and `CASCET_SELLER_ACCOUNT_HASH` are set. (The repo's demo key is a throwaway
 key, and the old demo payee was the account of the single hot deployer key.)
 Settings:

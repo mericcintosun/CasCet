@@ -1,7 +1,7 @@
 {
   "name": "@cascet/server-portfolio-analyst",
   "version": "0.1.0",
-  "description": "Paid MCP server that BUYS from other paid servers — CasCet cascading payments flagship",
+  "description": "Example paid MCP server that buys from other paid MCP servers within spending limits (a CasCet cascade)",
   "type": "module",
   "private": true,
   "main": "./dist/index.js",

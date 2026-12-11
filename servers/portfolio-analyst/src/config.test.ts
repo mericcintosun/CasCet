@@ -132,7 +132,7 @@ describe("loadAnalystConfig", () => {
   it("rejects a public key as payTo and points at the account-hash helper (M01)", () => {
     for (const key of [ED25519_PUBLIC_KEY, SECP256K1_PUBLIC_KEY]) {
       const p = problemsOf({ ...BASE, CASCET_ALLOWED_PAYTO: key });
-      assert.ok(p.some(x => x.includes("is a public key") && x.includes("npx @cascet/cli account-hash")), JSON.stringify(p));
+      assert.ok(p.some(x => x.includes("is a public key") && /npx -y @cascet\/cli@\d+\.\d+\.\d+ account-hash/.test(x)), JSON.stringify(p));
     }
   });
 

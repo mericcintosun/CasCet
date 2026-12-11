@@ -1,3 +1,5 @@
+> Historical (July 2026). Kept for the record; it does not describe CasCet today.
+
 # CasCet — Final Round Plan (Jul 21 → 26, 2026)
 
 Casper Agentic Buildathon 2026 · qualified for the final round · deadline **Jul 26**.

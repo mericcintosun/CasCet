@@ -31,7 +31,6 @@ explains the parts and how a paid call flows through them.
 - [CONTRIBUTING.md](../CONTRIBUTING.md): build, test, open a pull request, and the
   maintainer demos.
 - [Testing playbook](testing-playbook.md): step-by-step checks and what each one proves.
-- [Decision log](decisions.md): short records of design decisions.
 
 ## Security
 
@@ -54,13 +53,17 @@ explains the parts and how a paid call flows through them.
 
 ## Archive
 
-Written for the Casper Agentic Buildathon in July 2026 and kept for the record. They are
-not updated and may be out of date.
+Written for the Casper Agentic Buildathon in July 2026 and kept for the record in
+[`archive/buildathon-2026/`](archive/buildathon-2026/). They are not updated and may be out of
+date.
 
-- [BUIDL details](buidl-details.md) and [BUIDL page](buidl-page.md)
-- [Submission pack](submission.md)
-- [Final round plan](final-round-plan.md)
-- [YouTube demo](youtube.md)
-- [Launch kit](launch-kit.md)
-- [Discord setup and MCP handoff](discord-mcp-handoff.md). CasCet has no Discord or Telegram
-  community today.
+- [BUIDL details](archive/buildathon-2026/buidl-details.md) and
+  [BUIDL page](archive/buildathon-2026/buidl-page.md)
+- [Submission pack](archive/buildathon-2026/submission.md)
+- [Final round plan](archive/buildathon-2026/final-round-plan.md)
+- [YouTube demo](archive/buildathon-2026/youtube.md)
+- [Launch kit](archive/buildathon-2026/launch-kit.md)
+- [Discord setup and MCP handoff](archive/buildathon-2026/discord-mcp-handoff.md). CasCet has
+  no Discord or Telegram community.
+- [Decision log](archive/buildathon-2026/decisions.md): the July 2026 design decisions. Its
+  positioning entries are retired.

@@ -435,7 +435,7 @@ def normalize_pay_to(value: str) -> str:
         except ValueError:
             hint = ""
         raise ValueError(
-            f"{value!r} is a Casper public key, not a payTo.{hint} Run `npx @cascet/cli account-hash <public-key>` "
+            f"{value!r} is a Casper public key, not a payTo.{hint} Run `npx -y @cascet/cli@0.1.1 account-hash <public-key>` "
             "(or `python cascet_x402.py account-hash <public-key>`) to get the payTo; "
             "write a contract-package payee as hash-<64 hex>."
         )

@@ -1,3 +1,5 @@
+> Historical (July 2026). Kept for the record; it does not describe CasCet today.
+
 # CasCet
 
 Turn any MCP server into a paid service. Per-tool x402 micropayments, with cascading agent-to-agent payment chains, settled on Casper. Live on mainnet.

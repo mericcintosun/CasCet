@@ -1,3 +1,8 @@
+> Historical (decisions of July 2026; the D-005 stack notes were last edited in November
+> 2026). Kept for the record; it does not describe CasCet today. The positioning in D-002 and D-003 is retired:
+> CasCet now leads with the buyer's spending limits (see the [README](../../../README.md)
+> and [How CasCet works](../../architecture.md)).
+
 # CasCet — Decision Log
 
 > Short-form architecture & product decisions. Newest at the bottom.

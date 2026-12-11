@@ -1,7 +1,7 @@
 {
   "name": "@cascet/server-casper-defi-data",
   "version": "0.1.0",
-  "description": "Flagship paid MCP server: Casper DeFi & RWA market data, sold per call via CasCet",
+  "description": "Example paid MCP server behind CasCet's public test gateway: Casper DeFi & RWA market data, sold per call",
   "type": "module",
   "private": true,
   "main": "./dist/index.js",

@@ -1,18 +1,24 @@
 # CasCet — Mainnet Readiness & Security Checklist
 
-Casper **mainnet handles real money**. This page records where CasCet's security
-review stands, what the code enforces, how the mainnet keys are set up today
-(and how to split them), and what to do when a key leaks. Steps marked
-*ops* are configuration and on-chain actions, not code.
+CasCet is live on Casper testnet, with a public test gateway listed in the
+official MCP Registry. Mainnet is planned for January 2027 with invited design
+partners, paid in official Wrapped CSPR. CasCet's own mainnet contracts are July
+2026 demos: not in the payment path, not audited.
+
+On Casper mainnet, payments and gas cost real money. This page records where
+CasCet's security review stands, what the code enforces, how the mainnet keys
+are set up today (and how to split them), and what to do when a key leaks.
+Steps marked *ops* are configuration and on-chain actions, not code.
 
 ## 1. Security review status
 
-**Internal multi-agent review on 2026-10-20; no external audit yet, and none is
-scheduled.** Nothing in this repository has been audited by a third party. Do
-not describe CasCet as "audited" until an external report exists. Until then,
-mainnet runs the x402 payment path only, and the contracts that hold tokens
-(`RevenueSplit`, `CascadeController`, `PaymentChannel`) carry no real value
-(see [`SECURITY.md`](../SECURITY.md)).
+**Internal multi-agent review on 2026-10-20; no external audit, and none is
+planned.** Nothing in this repository has been audited by a third party. Do not
+describe CasCet as "audited". Mainnet is planned for January 2027 with invited
+design partners, on the x402 payment path only, paid in official Wrapped CSPR.
+`RevenueSplit`, `CascadeController` and `PaymentChannel` are frozen demo
+deployments from July 2026: not audited, not in the payment path, no plan to
+hold value (see [`SECURITY.md`](../SECURITY.md)).
 
 An earlier internal pre-mainnet pass (2026-07-22) covered the Odra contracts, the
 off-chain x402 payment path, key hygiene, and the dashboard. Its fixes landed in
@@ -32,30 +38,38 @@ code:
 
 As of that pass: no command injection or SSRF (stdio spawn is `shell:false`, all
 URLs come from local config); no server-held signing key in the dashboard (wallet
-signs, server relays); DemoToken & Cep18X402 have **no mint** (fixed supply);
+signs, server relays); CasCet's own tokens, DemoToken and CX402 (the
+Cep18X402 build), have **no mint** (fixed supply), though the unlocked CX402
+package could be upgraded (§2); neither is Wrapped CSPR (see
+[`onchain.md`](onchain.md#cascets-own-tokens-on-mainnet-retired-demo-tokens));
 `init` is once-only; U256 panics on overflow.
 
 ## 2. Keys — mainnet runs on ONE key today
 
-The plan below was written before the mainnet launch: separate keys per role.
-**It was not followed.** As of 2026-11-01 one hot key does everything on
-mainnet (checked read-only against the mainnet RPC):
+The plan below was written before the July 2026 mainnet install: separate keys
+per role. **It was not followed.** As of 2026-11-01 one hot key does everything
+on mainnet (checked read-only against the mainnet RPC; a read on 2026-12-11
+found the account still on one key with thresholds of 1, its named keys still
+holding the access tokens of all six packages, and the CX402 package still
+unlocked):
 
 - Key: public key `01c3a787f115de28a0fff3a37d02d345f12f7c74a85408559052c4d36379242826`,
   account hash `b9a38c827771d6bc510dd5f1e24fee61acdd4f97f758f4d68fe1dea13a7a140d`.
 - It **deployed all six mainnet packages** and holds their access tokens in its named
-  keys. Five are locked; the **x402 token package (`8dd4f1aa…`) is unlocked**, so this
-  key can upgrade the token contract that holds every payer's balance.
+  keys. Five are locked; the **CX402 token package (`8dd4f1aa…`, CasCet's test
+  token) is unlocked**, so this key can upgrade the token contract that holds
+  every CX402 balance.
 - It **owns ReceiptRegistry** (`f86bef35…`) and is an authorized recorder (the
   registry's `init` made the deployer both).
-- It is the self-hosted facilitator's **fee payer** (it signed mainnet settles
-  `2c66141c…` and `754224da…`).
-- It is the demo gateway's **seller**: payments go to `payTo = 00b9a38c…`.
+- It was the self-hosted facilitator's **fee payer** in the July 2026 operator
+  test payments (it signed mainnet settles `2c66141c…` and `754224da…`).
+- It was the demo gateway's **seller**: those payments went to
+  `payTo = 00b9a38c…`.
 - The account has one associated key and thresholds of 1 (deployment and key
   management), so this single key alone can do all of the above.
 
 One leak therefore means: fee-payer float drained, revenue redirected, fake
-receipts anchored, and the payment token upgradable by the attacker.
+receipts anchored, and the CX402 token upgradable by the attacker.
 
 What the code now does about it: the facilitator **refuses to start on
 `casper:casper` when its fee-payer key is an owner account or one of the seller
@@ -104,10 +118,11 @@ committed (`.gitignore` covers `*.pem` + `keys/`).
 
 ## 3. Facilitator operations (mainnet)
 
-The self-hosted facilitator is CasCet's settlement path: the hosted
-`x402-facilitator.cspr.cloud` now sends the CEP-3009 arg `value`, while our x402
-token (the earlier reference build) expects `amount`. It settles both styles side
-by side: at start-up it reads every allowlisted token's ABI, `chain_name` and
+The hosted `x402-facilitator.cspr.cloud` cannot settle CX402, CasCet's test
+token: it now sends the CEP-3009 arg `value`, while CX402 (the earlier reference
+build) expects `amount`. The self-hosted facilitator can. Official Wrapped CSPR
+takes `value`, so either facilitator can settle it. The self-hosted one settles
+both styles side by side: at start-up it reads every allowlisted token's ABI, `chain_name` and
 `name` on-chain, refuses to start when they contradict the configuration, and pins
 the style (`amount` or `value`), name and gas limit of each token.
 
@@ -241,8 +256,8 @@ puts settles in wasm lane 5 (40 transactions per block) instead of lane 4 (2 per
 block). Never set the limit below the measured consumption: a settle that runs out
 of gas reverts and **burns the whole limit**. The facilitator refuses limits below
 3 CSPR for `amount` tokens. CEP-3009 (`value`) tokens such as Wrapped CSPR default
-to 2.5 CSPR (CasCet's own Wrapped CSPR settles consumed 1.117–1.118 CSPR on
-testnet on 2026-11-02, the hosted facilitator's 1.13 CSPR), and are refused below
+to 2.5 CSPR (the self-hosted facilitator's Wrapped CSPR settles consumed
+1.117–1.118 CSPR on testnet on 2026-11-02, the hosted facilitator's 1.13 CSPR), and are refused below
 1.5 CSPR; every asset can have its own limit
 (`CASCET_SETTLE_PAYMENT_MOTES_BY_ASSET`), and the daily cap counts each settle at
 its own asset's limit.

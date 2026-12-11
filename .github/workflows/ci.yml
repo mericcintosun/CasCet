@@ -70,6 +70,13 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
+      # Retired or false phrases outside docs/archive/, and @cascet commands
+      # that do not pin the version in packages/*/package.json. No dependencies,
+      # so it also runs when an earlier step failed.
+      - name: Check docs (retired phrases, pinned CLI versions)
+        if: ${{ !cancelled() }}
+        run: node scripts/check-docs.mjs
+
   python:
     name: Python client tests
     runs-on: ubuntu-latest

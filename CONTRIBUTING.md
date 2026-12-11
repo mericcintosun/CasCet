@@ -5,14 +5,20 @@ limits for the agents that buy them.
 This guide covers how to build the project, run the tests, and open a pull
 request.
 
-CasCet runs on Casper mainnet with real funds. Treat changes to the payment
-path (`packages/client`, `packages/gateway`, `tools/e2e/src/real-facilitator.ts`,
-`contracts/`) with extra care, and read [`SECURITY.md`](SECURITY.md) first.
+CasCet is live on Casper testnet, with a public test gateway listed in the
+official MCP Registry. Mainnet is planned for January 2027 with invited design
+partners, paid in official Wrapped CSPR. CasCet's own mainnet contracts are
+July 2026 demos: not in the payment path, not audited.
+
+Treat changes to the payment path (`packages/client`, `packages/gateway`,
+`tools/e2e/src/real-facilitator.ts`) and to `contracts/` with extra care, and
+read [`SECURITY.md`](SECURITY.md) first.
 
 ## Prerequisites
 
 - **Node.js** 22 or newer (Node 20 reached end of life on 2026-04-30). CI and
-  the release workflow build and test on Node 24. On Node 22, `pnpm test` can
+  the release workflow build and test on Node 24, the version in `.nvmrc`
+  (`nvm use` picks it up). On Node 22, `pnpm test` can
   fail a test file with "Unable to deserialize cloned data": Node 22's test
   runner misreads test output that starts with a multi-byte character such as
   an emoji. Run the tests again, or use Node 24.
@@ -33,17 +39,17 @@ This is a pnpm workspace monorepo:
 | `packages/core` | Shared types, config schema and helpers |
 | `packages/gateway` | `cascet wrap` — puts an x402 paywall in front of an MCP server |
 | `packages/client` | `cascet connect` — paying stdio bridge for MCP hosts |
-| `packages/agent` | Autonomous LLM buyer that pays for tools under a budget |
+| `packages/agent` | Demo code, not a product: Claude buys tools within a fixed budget (private, not published on npm, no tests) |
 | `packages/cli` | The `cascet` command-line entry point (`init`, `wrap`, `connect`, `account-hash`) |
 | `clients/python` | Python paying client |
 | `servers/*` | Example paid MCP servers (`casper-defi-data`, `portfolio-analyst`) |
-| `apps/dashboard` | Next.js live dashboard, playground and landing page |
+| `apps/dashboard` | The website, [cascet.vercel.app](https://cascet.vercel.app) (Next.js) |
 | `contracts` | Odra (Rust) smart contracts + deploy CLI |
 | `tools/e2e` | Self-hosted x402 facilitator and the end-to-end demos |
-| `tools/discord` | Optional one-command setup script for a CasCet Discord server (support runs on GitHub issues) |
+| `tools/discord` | Unused July 2026 script that sets up a Discord server. CasCet has no Discord or Telegram; questions go to GitHub issues |
 | `examples` | Wrapping a third-party MCP server, end to end on testnet |
 | `registry` | MCP Registry listing (`server.json`) |
-| `docs` | Spec, on-chain addresses, testing playbook, submission pack |
+| `docs` | Buyer and seller guides, architecture, on-chain record, testing playbook, and the archived July 2026 buildathon docs ([index](docs/README.md)) |
 
 ## Getting started
 
@@ -57,8 +63,8 @@ pnpm test                        # unit tests of every package that has them
 To try the payment flow end to end with your own testnet keys, follow
 [`examples/wrap-third-party`](examples/wrap-third-party/README.md). The demo
 scripts in `tools/e2e` (`demo`, `demo-real`, `demo-real-wcspr`, `agent`,
-`connect-demo`) sign with the maintainers' operator keys by default, which are
-not in the repository, so they run on a maintainer's machine. `fund-token` and
+`connect-demo`) sign with the CasCet operator key by default, which is not in
+the repository, so they run on the maintainer's machine. `fund-token` and
 `wrap-wcspr` default to the operator key too, but sign with your own testnet
 key when you pass `--key /absolute/path/to/key.pem`.
 [`docs/testing-playbook.md`](docs/testing-playbook.md) lists what each check
@@ -69,7 +75,7 @@ proves.
 The scripts in `tools/e2e` make real payments on Casper. Except `demo-real-mainnet`, the
 demos sign with the CasCet operator key (`contracts/keys/deployer_secret_key.pem`) by
 default, as fee payer and receipt recorder. That key is not in the repository, so the demos
-run on a maintainer's machine. The buyer in each demo is `tools/e2e/keys/agent.pem` (in
+run on the maintainer's machine. The buyer in each demo is `tools/e2e/keys/agent.pem` (in
 `demo`, the analyst gateway also pays from `tools/e2e/keys/analyst.pem`). None of the demos
 has a dry run.
 
@@ -88,8 +94,14 @@ Helpers:
 - `fund-token <token package hash> <account hash> <amount>` sends tokens, and
   `wrap-wcspr <cspr>` wraps testnet CSPR into official Wrapped CSPR. Both are dry runs
   unless you add `--send`, refuse mainnet, and sign with the operator key unless you pass
-  `--key /absolute/path/to/key.pem`. To answer a request for test tokens:
+  `--key /absolute/path/to/key.pem`. To answer a
+  [test-token request](https://github.com/mericcintosun/CasCet/issues/new?template=testnet_tokens.yml):
+  if it gives a public key, `npx -y @cascet/cli@0.1.1 account-hash <public key>` prints the
+  account hash. Run `fund-token` once without `--send` to check, then send official testnet
+  Wrapped CSPR (the amount is in whole tokens):
   `fund-token 3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e <their account hash> <amount> --send`.
+  For CX402 (CasCet test token), use its package hash
+  `cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3` instead.
 - `settle-report <tx-hash> …` is read-only. It prints the gas limit, consumed gas, refund
   and net cost of settle transactions (`--network casper:casper` for mainnet).
 - `facilitator` runs CasCet's own facilitator on its own, as the
@@ -136,6 +148,9 @@ Every pull request to `main` runs ([`.github/workflows`](.github/workflows)):
 - `pnpm audit --prod --audit-level=high`;
 - `cargo fmt --check`, `cargo clippy --all-targets`, `cargo test` and
   `cargo audit` for the contracts;
+- `node scripts/check-docs.mjs`: no retired or false phrases outside
+  `docs/archive/`, and every command that runs or installs a `@cascet` package
+  pins the version in that package's `package.json`;
 - CodeQL for TypeScript/JavaScript, Python, Rust and the workflows.
 
 ## Dependencies
@@ -162,7 +177,7 @@ Every pull request to `main` runs ([`.github/workflows`](.github/workflows)):
 
 ## Releases
 
-Maintainers release by pushing a `v*` tag whose version matches all four public
+The maintainer releases by pushing a `v*` tag whose version matches all four public
 packages. The [publish workflow](.github/workflows/publish.yml) builds, tests and
 publishes them with npm trusted publishing and provenance; no npm token is
 involved.

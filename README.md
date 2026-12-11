@@ -27,8 +27,6 @@ audited ([SECURITY.md](SECURITY.md)).
 
 </div>
 
-<a id="point-an-agent-at-it"></a>
-
 ## Try it on testnet
 
 On Casper testnet. See your limit refuse a payment before you fund anything.
@@ -105,8 +103,6 @@ loop. They do not protect you from an agent that can run commands as your OS use
 read the key file or edit its own limits. Keep the key out of its reach, as the
 [buyer guide](docs/buyers.md#keep-the-key-away-from-the-agent) explains.
 
-<a id="monetize-your-own-mcp-server"></a>
-
 ## For sellers
 
 - `cascet wrap` fronts your MCP server, a local process or a Streamable HTTP URL. You set
@@ -154,5 +150,6 @@ on X. There is no CasCet Discord or Telegram.
 
 ---
 
-Background: CasCet won 2nd place in the Casper Agentic Buildathon 2026 and is part of
-[Casper Forward Cohort 1](https://forward.casper.network/teams).
+Background: CasCet took
+[2nd place in the Casper Agentic Buildathon 2026](https://dorahacks.io/hackathon/casper-agentic-buildathon-finals/winner)
+and is part of [Casper Forward Cohort 1](https://forward.casper.network/teams).
