@@ -212,7 +212,7 @@ test("no /tools string uses a banned phrase, a date for mainnet or a promise of 
   const all = [...leaves(en), ...leaves(tr)].map(([, text]) => text).join("\n");
   assert.ok(!/8dd4f1aa|discord|stripe|audited|mainnet is live/i.test(all));
   assert.ok(!/20(2[7-9]|[3-9]\d)|\bsoon\b|\bQ[1-4]\b|yakında|ocak|january/i.test(all), "no date or 'soon' for mainnet");
-  for (const file of ["./tools-page.ts", "./tools-view.ts", "./tools-status.ts", "./tools-health.ts", "./tools-amounts.ts"]) {
+  for (const file of ["./tools-page.ts", "./tools-view.ts", "./tools-status.ts", "./tools-health.ts"]) {
     assert.ok(!readFileSync(new URL(file, import.meta.url), "utf8").includes("2027"), `${file} names 2027`);
   }
 });

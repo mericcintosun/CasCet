@@ -1,7 +1,7 @@
 /**
- * The part of an /api/status report that the live badge shows
- * (components/site/gateway-status-badge.tsx), read defensively: the badge runs in
- * the browser and must never show something the report does not say.
+ * The overall state and check time of an /api/status report, read defensively: the
+ * live panel of /tools (lib/tools-status.ts) runs in the browser and must never show
+ * something the report does not say.
  */
 
 export type GatewayHealth = "operational" | "degraded" | "down";
