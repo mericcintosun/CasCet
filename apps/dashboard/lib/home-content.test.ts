@@ -1,12 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CLI_SPEC } from "./connect-config";
 import { formatUnits, readGatewayPrices } from "./gateway-prices";
 import { CONNECT_PRESETS, OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY as GATEWAY, PUBLIC_TEST_PRESET_ID } from "./gateways";
 import * as home from "./home-content";
 import { toRawUnits } from "./playground/scenario";
-import { centsOf } from "./seller-pricing";
 import { BANNED_PHRASES } from "./site";
 
 /** Copies of the public test gateway's live documents of 2026-12-11. */
@@ -32,7 +30,6 @@ function strings(value: unknown, out: string[] = []): string[] {
 test("the worked example is a real tool of the public test gateway, at its real price", () => {
   assert.ok(GATEWAY.tools.some((t) => t.id === home.EXAMPLE_TOOL.id));
   assert.equal(wcsprPrice(home.EXAMPLE_TOOL.id), home.EXAMPLE_TOOL.price);
-  assert.equal(home.EXAMPLE_NETWORK_LABEL, "Casper testnet");
 });
 
 test("under the raised limit every tool of the gateway is paid, within the session limit", () => {
@@ -54,33 +51,19 @@ test("the session's raw amounts are the example's, as the bridge reads them, wit
   const price = tool?.prices.find((p) => p.asset === OFFICIAL_WCSPR["casper:casper-test"]);
   assert.equal(home.EXAMPLE_TOOL_PRICE_RAW, price?.amountRaw);
   assert.equal(formatUnits(home.EXAMPLE_TOOL_PRICE_RAW, 9), home.EXAMPLE_TOOL.price);
-  assert.equal(home.EXAMPLE_PER_CALL_RAW, toRawUnits(home.EXAMPLE_LIMITS.perCall));
+  const perCallRaw = toRawUnits(home.EXAMPLE_LIMITS.perCall);
   const preset = CONNECT_PRESETS[PUBLIC_TEST_PRESET_ID];
   assert.deepEqual(home.PRESET_LIMITS_RAW, { perCall: preset.maxPerCallRaw, perSession: preset.maxSessionRaw });
   assert.ok(BigInt(home.EXAMPLE_TOOL_PRICE_RAW) > BigInt(home.PRESET_LIMITS_RAW.perCall), "the example price is refused");
-  assert.ok(BigInt(home.EXAMPLE_TOOL_PRICE_RAW) <= BigInt(home.EXAMPLE_PER_CALL_RAW), "and paid after the raise");
-  // The session prints the bridge's reason for a price over the per-call limit (lib/home-session.test.ts pins the line).
+  assert.ok(BigInt(home.EXAMPLE_TOOL_PRICE_RAW) <= BigInt(perCallRaw), "and paid after the raise");
+  // refusalOutput() quotes the bridge's reason for a price over the per-call limit (lib/home-view.test.ts pins the line).
   const policy = readFileSync(new URL("../../../packages/client/src/policy.ts", import.meta.url), "utf8");
   assert.ok(policy.includes("`price ${amount} exceeds the per-call budget ${this.maxPerCall}`"));
 });
 
-test("the seller's command pins the CLI release of the site, and the fallback price is whole cents", () => {
-  assert.equal(home.SELLER_WRAP_COMMAND, `npx ${CLI_SPEC} wrap`);
-  assert.equal(home.SELLER_WRAP_COMMAND, "npx @cascet/cli@0.1.1 wrap");
-  assert.equal(centsOf(home.SELLER_EXAMPLE.usd), 2);
-  assert.match(home.SELLER_EXAMPLE.toolId, /^[a-z_]+$/);
-});
-
-test("the settle times are ordered, and the same ones the /sell FAQ quotes", () => {
-  const s = home.SETTLE_SECONDS;
-  assert.ok(0 < s.min && s.min <= s.median && s.median <= s.max);
-  assert.equal(s.payments, 27);
-  assert.deepEqual([Math.round(s.min), Math.round(s.max), Math.round(s.median)], [4, 14, 11]);
-});
-
 test("no homepage data uses a banned phrase, a timed claim or a 2027 date", () => {
   const texts = strings(home);
-  assert.ok(texts.length > 10, "the scan found the data");
+  assert.ok(texts.length >= 4, "the scan found the data");
   for (const text of texts) {
     for (const phrase of [...BANNED_PHRASES, "audited by"]) {
       assert.ok(!text.toLowerCase().includes(phrase.toLowerCase()), `"${text}" contains "${phrase}"`);

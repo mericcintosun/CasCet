@@ -1,22 +1,21 @@
 import type { PlaygroundDictionary } from "../en/playground";
 
-/** Ana sayfadaki limit deneme alanı (components/pages/home/playground), "sen" diliyle. */
+/** Ana sayfadaki limit deneme alanı (components/pages/home/playground), "sen" diliyle ve sade sözcüklerle. */
 export const playground: PlaygroundDictionary = {
   label: "Limit deneme alanı",
-  simulation: "Simülasyon · ödeme yapılmaz",
-  fidelity: "Gerçek köprünün dört kontrolü: aynı sırayla, aynı ret metniyle.",
-  reset: "Limitleri sıfırla",
+  simulation: "Simülasyon · para hareket etmez",
+  reset: "Sıfırla",
 
   limits: {
     title: "Limitlerin",
     switchLabel: "“{limit}” kontrol edilsin",
     off: {
-      payTo: "Kapalı: köprü her satıcıya öder.",
-      assets: "Kapalı: köprü her token'la öder.",
-      perCall: "Kapalı: tek bir çağrı için hiçbir fiyat fazla sayılmaz.",
-      perSession: "Kapalı: oturum toplamının bir üst sınırı yok.",
+      payTo: "Kapalı: her satıcıya öder.",
+      assets: "Kapalı: her token'la öder.",
+      perCall: "Kapalı: hiçbir fiyat fazla sayılmaz.",
+      perSession: "Kapalı: toplam limit yok.",
     },
-    emptyList: "Hiçbiri seçili değil: her çağrı reddedilir.",
+    emptyList: "Hiçbiri seçili değil: her çağrı engellenir.",
     unit: "token",
     fieldLabel: "{limit}, {unit} cinsinden",
     invalidAmount: "Sıfırdan büyük bir miktar gir.",
@@ -28,30 +27,40 @@ export const playground: PlaygroundDictionary = {
     lookalike: "Taklitçi",
   },
 
+  tokens: {
+    wcspr: "WCSPR",
+    cx402: "test token",
+  },
+
+  tools: {
+    get_cspr_market_data: "CSPR fiyatı",
+    get_rwa_price: "Altın fiyatı",
+    get_defi_yields: "Staking getirileri",
+    deep_research_report: "Araştırma raporu",
+  },
+
   track: {
     agent: "Ajanın",
-    bridge: "CasCet köprüsü",
     tool: "Ücretli araç",
   },
 
   session: {
-    title: "Ajan oturumu (simülasyon)",
+    title: "Ajanın (simülasyon)",
     callsTitle: "Bir çağrı yap",
-    callLabel: "{seller} satıcısından {tool} aracını {price} karşılığında çağır",
-    logTitle: "Köprünün kararları",
-    logEmpty: "Henüz çağrı yok. Bir tane yap, köprünün nasıl karar verdiğini gör.",
+    callLabel: "{seller} satıcısından {tool} çağır, {price}",
+    logTitle: "Ne oldu",
+    logEmpty: "Henüz çağrı yok. Yukarıdan bir tane yap.",
     paid: "{price} ödendi",
-    refused: "“{limit}” limitine takıldı",
-    budgetTitle: "Oturum bütçesi",
-    budgetHint: "Token başına kalan",
+    blocked: {
+      payTo: "Engellendi: izin verdiğin bir satıcı değil",
+      assets: "Engellendi: izin verdiğin bir token değil",
+      perCall: "Engellendi: çağrı başına limitini aşıyor",
+      perSession: "Engellendi: oturum limitine ulaşıldı",
+    },
+    budgetTitle: "Bu oturumda kalan",
     budgetLeft: "{total} içinden {left} kaldı",
-    budgetOff: "Oturum sınırı yok",
+    budgetOff: "Oturum limiti yok",
     spent: "{amount} harcandı",
-    newSession: "Yeni oturum başlat",
-  },
-
-  prices: {
-    live: "Test araçlarının fiyatları, herkese açık test gateway'inden {time} itibarıyla okundu.",
-    fallback: "Test araçlarının son kontroldeki fiyatları: gateway şu anda okunamadı.",
+    newSession: "Yeni oturum",
   },
 };

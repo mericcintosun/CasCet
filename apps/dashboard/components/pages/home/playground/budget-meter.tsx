@@ -14,7 +14,6 @@ import { cn } from "@/lib/utils";
 export interface BudgetMeterProps {
   t: {
     budgetTitle: string;
-    budgetHint: string;
     budgetLeft: string;
     budgetOff: string;
     spent: string;
@@ -40,7 +39,7 @@ export function BudgetMeter({ t, rows, lang, onNewSession, exhausted, className 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p className="text-xs font-medium text-muted-foreground">
           {t.budgetTitle}
-          <span className="font-normal"> · {capped ? t.budgetHint : t.budgetOff}</span>
+          {!capped && <span className="font-normal"> · {t.budgetOff}</span>}
         </p>
         <Button
           type="button"
@@ -55,8 +54,8 @@ export function BudgetMeter({ t, rows, lang, onNewSession, exhausted, className 
       </div>
       <dl className="mt-3 grid gap-2.5">
         {rows.map((row) => (
-          <div key={row.tokenId} className="grid grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-x-3">
-            <dt className="font-mono text-xs text-muted-foreground">{row.symbol}</dt>
+          <div key={row.tokenId} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-x-3">
+            <dt className="truncate text-xs text-muted-foreground">{row.symbol}</dt>
             <dd>
               {row.cap !== null && row.left !== null ? (
                 <Progress

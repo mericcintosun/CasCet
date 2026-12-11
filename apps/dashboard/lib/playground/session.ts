@@ -33,14 +33,6 @@ import {
 export const LIMIT_IDS = ["payTo", "assets", "perCall", "perSession"] as const;
 export type LimitId = (typeof LIMIT_IDS)[number];
 
-/** Each limit's environment variable in the bridge (homeView's limit items carry the same names). */
-export const LIMIT_ENV: Readonly<Record<LimitId, string>> = {
-  payTo: "CASCET_ALLOWED_PAYTO",
-  assets: "CASCET_ALLOWED_ASSETS",
-  perCall: "CASCET_MAX_PER_CALL",
-  perSession: "CASCET_MAX_SESSION",
-};
-
 const FROM_SIM: Readonly<Record<SimLimitId, LimitId>> = {
   payTo: "payTo",
   asset: "assets",
@@ -51,11 +43,6 @@ const FROM_SIM: Readonly<Record<SimLimitId, LimitId>> = {
 /** The playground's name of the limit the simulator reports ("asset" → "assets", "session" → "perSession"). */
 export function limitOf(id: SimLimitId): LimitId {
   return FROM_SIM[id];
-}
-
-/** The limit an environment variable sets, or null for any other name. */
-export function limitOfEnv(env: string): LimitId | null {
-  return LIMIT_IDS.find((id) => LIMIT_ENV[id] === env) ?? null;
 }
 
 /** The controls of the "Your limits" column. A switched-off limit keeps its value for when it is switched back on. */

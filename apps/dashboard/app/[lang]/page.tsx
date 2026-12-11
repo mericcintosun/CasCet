@@ -4,8 +4,7 @@ import { FaqSection } from "@/components/pages/home/faq";
 import { HowItWorks } from "@/components/pages/home/how-it-works";
 import { HomeIntro } from "@/components/pages/home/intro";
 import { Limits } from "@/components/pages/home/limits";
-import { SellerBento } from "@/components/pages/home/seller-bento";
-import { TrySession } from "@/components/pages/home/try-session";
+import { Sellers } from "@/components/pages/home/sellers";
 import { getGatewayPrices } from "@/lib/gateway-prices";
 import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways";
 import { homeView } from "@/lib/home-view";
@@ -15,11 +14,11 @@ import { pageMetadata } from "@/lib/i18n/metadata";
 import { playgroundScenario } from "@/lib/playground/scenario";
 
 /**
- * Home ("/" and "/tr"): the cinematic intro with beat 1 as the hero, then how it works (the flow diagram), the
- * limits playground, a first try on testnet, the seller bento, the FAQ and the closing band, all from
- * lib/home-view.ts in the page's language. Live data: the public test gateway's prices, read here on the server
- * (rebuilt every `revalidate` seconds, the same as PRICES_REVALIDATE_SECONDS; null when the gateway cannot be
- * read), and its state, which the price panel's badge asks /api/status for in the browser.
+ * Home ("/" and "/tr"), kept very simple (owner rule of 2026-12-11): the cinematic intro with beat 1 as the hero,
+ * how it works (the flow diagram), the limits playground, the seller section, five questions and the closing band
+ * (#try-it), all from lib/home-view.ts in the page's language. The playground's three test tools use the public
+ * test gateway's live prices, read here on the server (rebuilt every `revalidate` seconds, the same as
+ * PRICES_REVALIDATE_SECONDS; the pinned fallback prices when the gateway cannot be read).
  */
 export const dynamicParams = false;
 export const revalidate = 120;
@@ -35,15 +34,14 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
 export default async function HomePage({ params }: PageParams) {
   const lang = await readLang(params);
   const prices = await getGatewayPrices(PUBLIC_TEST_GATEWAY);
-  const view = homeView(lang, prices);
+  const view = homeView(lang);
   const d = getDictionary(lang);
   return (
     <>
       <HomeIntro view={view} />
       <HowItWorks view={view} flow={d.flow} />
       <Limits view={view} playground={d.playground} scenario={playgroundScenario(prices)} />
-      <TrySession view={view} />
-      <SellerBento view={view} />
+      <Sellers view={view} />
       <FaqSection view={view} />
       <ClosingBand view={view} />
     </>

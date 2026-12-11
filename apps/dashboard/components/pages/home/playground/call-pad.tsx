@@ -9,12 +9,12 @@ import { cn } from "@/lib/utils";
 
 export interface CallPadItem {
   id: string;
-  /** The MCP tool id (program text, English). */
+  /** The tool, in plain words ("CSPR price"). */
   tool: string;
   seller: string;
   /** "5.85 WCSPR", in the page language's number format. */
   price: string;
-  /** The button's accessible name ("Call get_rwa_price from Data tools for 11.7 WCSPR"). */
+  /** The button's accessible name ("Call Gold price from Data tools for 11.7 WCSPR"). */
   label: string;
   /** Its newest outcome this session, shown as a small mark. */
   outcome?: "paid" | "refused";
@@ -41,8 +41,7 @@ export function CallPad({ title, calls, flyingId, onCall, className }: CallPadPr
       <p id={titleId} className="text-xs font-medium text-muted-foreground">
         {title}
       </p>
-      {/* Three across only where a whole tool id fits (md, full width); two in the lg column. */}
-      <ul aria-labelledby={titleId} className="mt-2.5 grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2">
+      <ul aria-labelledby={titleId} className="mt-2.5 grid grid-cols-2 gap-2 md:grid-cols-3">
         {calls.map((call) => {
           const flying = call.id === flyingId;
           return (
@@ -61,9 +60,7 @@ export function CallPad({ title, calls, flyingId, onCall, className }: CallPadPr
                 )}
               >
                 <span className="flex items-center justify-between gap-2">
-                  <code lang="en" className="truncate font-mono text-[12.5px] leading-5 text-foreground">
-                    {call.tool}
-                  </code>
+                  <span className="truncate text-[13.5px] font-medium leading-5 text-foreground">{call.tool}</span>
                   <CallMark flying={flying} outcome={call.outcome} />
                 </span>
                 <span className="flex items-baseline justify-between gap-2 text-xs">

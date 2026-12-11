@@ -6,7 +6,6 @@ import { PLAYGROUND_DEFAULTS, SIM_SELLERS, SIM_TOKENS, playgroundScenario, toRaw
 import {
   BUDGET_RANGES,
   EMPTY_SESSION,
-  LIMIT_ENV,
   LIMIT_IDS,
   MAX_LOG,
   budgetRows,
@@ -18,7 +17,6 @@ import {
   lastOutcomes,
   latestEntry,
   limitOf,
-  limitOfEnv,
   restingGates,
   sessionReducer,
   setAllowed,
@@ -69,14 +67,14 @@ const refusedBy = (state: SessionState) => {
 };
 const wcsprLeft = (state: SessionState, limits: SimLimits) => budgetRows(limits, state.spent).find((r) => r.tokenId === "wcspr")!;
 
-test("the four limits keep the bridge's order and env names, and homeView lists them the same way", () => {
+test("the four limits keep the bridge's order, and homeView lists them the same way", () => {
   assert.deepEqual(LIMIT_IDS, ["payTo", "assets", "perCall", "perSession"]);
-  assert.deepEqual(
-    homeView("en", null).limits.items.map((item) => limitOfEnv(item.env)),
-    LIMIT_IDS,
-  );
-  for (const id of LIMIT_IDS) assert.equal(limitOfEnv(LIMIT_ENV[id]), id);
-  assert.equal(limitOfEnv("CASCET_SOMETHING_ELSE"), null);
+  for (const lang of ["en", "tr"] as const) {
+    assert.deepEqual(
+      homeView(lang).limits.items.map((item) => item.id),
+      LIMIT_IDS,
+    );
+  }
   assert.deepEqual(
     (["payTo", "asset", "perCall", "session"] as const).map(limitOf),
     ["payTo", "assets", "perCall", "perSession"],
