@@ -12,6 +12,7 @@ import {
 } from "./assets.js";
 import { DEFAULT_FACILITATOR_URL, DEFAULT_GATEWAY_PORT, isHostedFacilitatorUrl, NETWORK_CASPER_TESTNET } from "./constants.js";
 import { payToSchema } from "./payto.js";
+import { DEFAULT_BUYER_HELP_URL, isBuyerHelpUrl, MAX_BUYER_HELP_URL_LENGTH } from "./price-suffix.js";
 
 /** Upstream MCP server the gateway wraps: a local stdio process or a remote HTTP endpoint. */
 export const upstreamSchema = z.discriminatedUnion("type", [
@@ -343,6 +344,23 @@ const rawConfigSchema = z.object({
    * TLS proxy is http://.
    */
   publicUrl: publicUrlSchema.optional(),
+  /**
+   * Where a caller without a paying client learns how to pay: named in the
+   * "[PAID …]" note of every priced tool's description and in the message of
+   * an unpaid call's 402. Defaults to CasCet's buyer setup page.
+   */
+  buyerHelpUrl: z
+    .string()
+    .superRefine((value, ctx) => {
+      if (isBuyerHelpUrl(value)) return;
+      ctx.addIssue({
+        code: "custom",
+        message:
+          `${JSON.stringify(value.slice(0, 80))} is not a buyer help URL: use https://, a lower-case host and an optional ` +
+          `path of letters, digits, ".", "_", "~", "-" and "/", with no query or fragment, at most ${MAX_BUYER_HELP_URL_LENGTH} characters`,
+      });
+    })
+    .default(DEFAULT_BUYER_HELP_URL),
   cors: corsSchema,
   timeouts: timeoutsSchema,
   settlement: settlementSchema,
