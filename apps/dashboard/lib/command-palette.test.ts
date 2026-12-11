@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import {
   KEY_CAPS,
   buildPalette,
+  foldForSearch,
   isApplePlatform,
   isTypingTarget,
+  paletteFilter,
   paletteKeyAction,
   shortcutCap,
   type KeyLike,
@@ -137,4 +139,21 @@ test("every value is unique on every page and in every language, so cmdk can tel
       assert.ok(groups.every((g) => g.heading.trim() && g.items.every((i) => i.label.trim())));
     }
   }
+});
+
+test("the search matches whole words of the label and hint, ignoring case, accents and the Turkish i", () => {
+  assert.equal(foldForSearch("Switch to Türkçe"), "switch to turkce");
+  assert.equal(foldForSearch("Dili değiştir: İletişim, ışık"), "dili degistir: iletisim, isik");
+  assert.equal(paletteFilter("Home /", ""), 1, "an empty search shows everything");
+  assert.equal(paletteFilter("Use the light theme", "use the"), 1, "the start of the entry ranks first");
+  assert.equal(paletteFilter("Use the light theme", "theme"), 0.75);
+  assert.equal(paletteFilter("Paid tools /tools", "/tools"), 0.75, "a path hint is found");
+  assert.equal(paletteFilter("Does CasCet hold my money? Is there a fee? #faq-fee", "faq"), 0.75, "an anchor hint is found");
+  assert.equal(paletteFilter("Paid tools /tools", "ools"), 0.5, "inside a word still matches, ranked lower");
+  assert.equal(paletteFilter("Switch to Türkçe", "turkce"), 0.75);
+  assert.equal(paletteFilter("Dili değiştir: English", "DEGISTIR"), 0.75);
+  assert.equal(paletteFilter("Ajanım neyle ödeme yapar? #faq-pay-with", "odeme yapar"), 0.75, "every word must appear");
+  assert.equal(paletteFilter("Can my agent spend more than I allow? #faq-spend-more", "theme"), 0, "no letters-in-order match");
+  assert.equal(paletteFilter("Paid tools /tools", "paid sell"), 0, "one missing word is no match");
+  assert.equal(paletteFilter("Copy the test gateway's MCP URL cascet.mericcintosun.com/mcp", "(mcp"), 0, "regex characters are plain text");
 });

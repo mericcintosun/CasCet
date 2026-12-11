@@ -9,7 +9,7 @@ import { LogoMark } from "@/components/logo";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
-import { KEY_CAPS, buildPalette, isTypingTarget, paletteKeyAction, type PaletteItem } from "@/lib/command-palette";
+import { KEY_CAPS, buildPalette, isTypingTarget, paletteFilter, paletteKeyAction, type PaletteItem } from "@/lib/command-palette";
 import type { CommonDictionary } from "@/lib/i18n/en/common";
 import { format } from "@/lib/i18n/format";
 import { languageHref } from "@/lib/i18n/language-href";
@@ -200,7 +200,7 @@ export function CommandPalette({ t }: { t: CommonDictionary["palette"] }) {
         >
           <DialogTitle className="sr-only">{t.title}</DialogTitle>
           <DialogDescription className="sr-only">{t.description}</DialogDescription>
-          <Command label={t.title} loop>
+          <Command label={t.title} loop filter={paletteFilter}>
             <CommandInput value={query} onValueChange={setQuery} placeholder={t.placeholder} />
             <CommandList className="max-h-[min(56vh,440px)] scroll-py-2">
               <CommandEmpty>{format(t.empty, { query: query.trim() })}</CommandEmpty>

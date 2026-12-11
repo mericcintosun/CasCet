@@ -166,3 +166,26 @@ export function buildPalette({ t, lang, path, theme, present, questions }: Palet
   ];
   return groups.filter((group) => group.items.length > 0);
 }
+
+/** Lowercase, accents stripped and the Turkish ı/İ folded to "i": "Türkçe" and "turkce", "değiştir" and "degistir" meet. */
+export function foldForSearch(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/ı/g, "i");
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * cmdk's filter for the palette (instead of its fuzzy default, which lets "theme" match a question that only holds
+ * t…h…e…m…e): every word of the search must appear in the entry's value (label plus hint), ignoring case and
+ * accents. The score orders the matches: 1 when the entry starts with the search, 0.75 when every word starts a word
+ * of the entry ("tools" in "Paid tools", "faq" in "#faq-fee"), 0.5 inside a word, 0 for no match.
+ */
+export function paletteFilter(value: string, search: string): number {
+  const words = foldForSearch(search).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 1;
+  const text = foldForSearch(value);
+  if (!words.every((word) => text.includes(word))) return 0;
+  if (text.startsWith(words.join(" "))) return 1;
+  const startsWords = words.every((word) => new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(word)}`, "u").test(text));
+  return startsWords ? 0.75 : 0.5;
+}

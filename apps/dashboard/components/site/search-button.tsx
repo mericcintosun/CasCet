@@ -49,7 +49,14 @@ export function SearchButton({ textClassName, long = false, className, onPress }
     >
       <Search aria-hidden className="h-4 w-4 shrink-0 transition-colors group-hover:text-primary" />
       <span className={cn("pr-4 text-left", textClassName)}>{long ? ui.search.label : ui.search.text}</span>
-      <Kbd aria-hidden className={cn("ml-auto min-w-[2.75rem] transition-opacity duration-short", cap ? "opacity-100" : "opacity-0")}>
+      {/* No key cap on touch screens, where there is no keyboard to press it on. */}
+      <Kbd
+        aria-hidden
+        className={cn(
+          "ml-auto min-w-[2.75rem] transition-opacity duration-short [@media(pointer:coarse)]:hidden",
+          cap ? "opacity-100" : "opacity-0",
+        )}
+      >
         {cap ?? shortcutCap(true)}
       </Kbd>
     </button>
