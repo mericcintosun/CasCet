@@ -10,27 +10,31 @@ version = "0.1.0"
 # `transfer_from` that writes the decremented allowance to (owner, recipient)
 # instead of (owner, spender), and DemoToken re-exposes that entry point
 # (finding M33).
-# 2.11.0 is the version the repo tools need: odra-cli pulls in
+# The repo tools need 2.11.0 or later: odra-cli pulls in
 # odra-casper-rpc-client, and from 2.11.0 on that crate carries the 41 KB proxy
 # caller (184 KB up to 2.10.x), the session wasm that
 # tools/e2e/src/odra-proxy.ts pins by size and SHA-256 for payable calls such
-# as wrap-wcspr's WCSPR `deposit`. Moving these crates means moving that pin.
+# as wrap-wcspr's WCSPR `deposit`. The pin names one exact version, today
+# 2.12.0 (40,824 bytes), so moving these crates means moving that pin: a test
+# in tools/e2e fails while Cargo.lock and the pin disagree.
+# PaymentChannel's tests need 2.12.0 or later: from that version on,
+# `verify_signature` rejects a voucher signature with bytes after it.
 [dependencies]
-odra = { version = "2.11.0", features = [], default-features = false }
+odra = { version = "2.12.0", features = [], default-features = false }
 # CEP-18 reference token: deployed alongside RevenueSplit as the demo payment
 # token, and used in tests to exercise real token transfers. RevenueSplit's own
 # wasm still talks to CEP-18 via a lean self-declared external interface.
-odra-modules = { version = "2.11.0", default-features = false }
+odra-modules = { version = "2.12.0", default-features = false }
 
 [dev-dependencies]
-odra-test = { version = "2.11.0", features = [], default-features = false }
+odra-test = { version = "2.12.0", features = [], default-features = false }
 
 [build-dependencies]
-odra-build = { version = "2.11.0", features = [], default-features = false }
+odra-build = { version = "2.12.0", features = [], default-features = false }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-odra-build = { version = "2.11.0", features = [], default-features = false }
-odra-cli = { version = "2.11.0", features = [], default-features = false }
+odra-build = { version = "2.12.0", features = [], default-features = false }
+odra-cli = { version = "2.12.0", features = [], default-features = false }
 
 [[bin]]
 name = "cascet_contracts_build_contract"
