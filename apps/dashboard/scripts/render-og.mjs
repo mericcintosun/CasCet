@@ -2,8 +2,9 @@
 //
 //   pnpm --filter @cascet/dashboard exec node scripts/render-og.mjs
 //
-// Keep the text in step with the hero of app/page.tsx. The output is committed, so the site serves a
-// plain static file and the build never depends on this script.
+// Keep the numbers in step with the refusal card in components/landing/limits.tsx (1 per call, 5 per
+// session, a price of 2 refused). The output is committed, so the site serves a plain static file and the
+// build never depends on this script.
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

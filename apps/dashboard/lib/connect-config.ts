@@ -241,8 +241,8 @@ export function sanitizeServerName(name: string): string {
 }
 
 /**
- * What a /connect link may prefill (/build hands its seller, token and highest
- * price over this way). A link is untrusted input: the page shows which fields
+ * What a /connect link may prefill (the setup form on /sell hands its seller,
+ * token and highest price over this way). A link is untrusted input: the page shows which fields
  * it filled in until the user has looked at them. The network is never taken
  * from a link: the page always starts on testnet, and mainnet takes a click.
  */
