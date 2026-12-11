@@ -1,0 +1,35 @@
+name: Question
+description: Ask how to use CasCet, or about its status
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Questions are public. Never post a private key, a seed phrase or an
+        access token. For a security problem, follow
+        [SECURITY.md](https://github.com/mericcintosun/CasCet/security/policy)
+        and report it privately instead.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What you want to do, and where you are stuck.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried
+      description: Commands, config or docs you used. Redact any keys or secrets.
+    validations:
+      required: false
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network
+      options:
+        - Casper testnet
+        - Casper mainnet
+        - No chain (local only)
+    validations:
+      required: false
