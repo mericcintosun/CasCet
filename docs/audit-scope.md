@@ -7,10 +7,13 @@ teams.
 
 Contact: Meriç Cintosun (solo builder), on Telegram.
 
-**Status (2026-11-18): no audit is scheduled.** This document stays as the
-specification for a future audit. Until one happens, mainnet opens on the x402
-payment path only, and `RevenueSplit`, `CascadeController` and `PaymentChannel`
-stay out of production.
+**Status (2026-12-11): no external audit is scheduled, and none is planned.**
+This document stays as the specification of the contracts, in case an audit
+happens later. Mainnet is planned for January 2027 with invited design
+partners, on the x402 payment path only, paid in official Wrapped CSPR; those
+payments do not go through the contracts in this scope. `RevenueSplit`,
+`CascadeController` and `PaymentChannel` are frozen demo deployments from July
+2026: not audited, not in the payment path, no plan to hold value.
 
 ## 1. What CasCet is, in one paragraph
 
@@ -147,9 +150,9 @@ parent hop's payee.
 trusted up to the whole budget. The owner can close at any time, including
 just before a charge for work already done.
 
-**Status.** It ran end to end on mainnet with DemoToken (open, two hops,
-over-budget revert, close; transactions in `docs/onchain.md`). It is not yet
-wired into the live payment flow.
+**Status.** It ran end to end on mainnet with DemoToken in July 2026, as a demo
+with CasCet's own accounts (open, two hops, over-budget revert, close;
+transactions in `docs/onchain.md`). It is not part of the payment path.
 
 ### 4.4 PaymentChannel
 
@@ -184,8 +187,10 @@ It has not run on a live network yet.
 | Casper `verify_signature` (through Odra) | PaymentChannel | voucher signatures |
 | Facilitator (off-chain) | none of these contracts | submits `transfer_with_authorization` on the payment token; out of scope here |
 
-The payment tokens in use are CasCet's x402 token (`Cep18X402.wasm`, third party)
-and the official Wrapped CSPR. DemoToken is only for demos.
+The payment tokens in use on testnet are CX402, CasCet's test token
+(`Cep18X402.wasm`, third party), and the official Wrapped CSPR. The January
+2027 mainnet plan pays in official Wrapped CSPR only. DemoToken is only for
+demos.
 
 ## 6. Deployment status
 
@@ -193,8 +198,8 @@ and the official Wrapped CSPR. DemoToken is only for demos.
   - the two-step ownership and saturating counters in ReceiptRegistry;
   - Odra 2.9.1;
   - the `overflow-checks` profile.
-- **After the audit** we will install fresh packages from the audited commit and point the gateway at them. No fix is applied to the locked packages.
-- **Keys:** today one mainnet key holds every role. Splitting it into least-privilege keys comes before external sellers (`docs/mainnet-readiness.md` §2).
+- No fix is applied to the locked packages. They pick up the fixes only through a fresh install, after which gateways and docs must point at the new hashes (`contracts/CHANGELOG.md`).
+- **Keys:** today one mainnet key holds every role. Splitting it into least-privilege keys (`docs/mainnet-readiness.md` §2) is needed only before CasCet's own facilitator, receipt anchoring or token is used on mainnet. The January 2027 plan pays in official Wrapped CSPR, which this key does not control.
 
 ## 7. What worries us
 
@@ -214,6 +219,8 @@ Please look hardest at these:
 
 ## 8. Timeline
 
-- Target: open mainnet to outside sellers in January 2027.
-- We will freeze the in-scope files from the audited commit until fixes are reviewed.
+- No audit is scheduled. Mainnet is planned for January 2027 with invited
+  design partners, paid in official Wrapped CSPR; those payments do not go
+  through the contracts in this scope.
+- If an audit is booked, we will freeze the in-scope files from the audited commit until fixes are reviewed.
 - Single contact for questions: Meriç, on Telegram.

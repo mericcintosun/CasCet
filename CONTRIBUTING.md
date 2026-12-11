@@ -5,9 +5,11 @@ limits for the agents that buy them.
 This guide covers how to build the project, run the tests, and open a pull
 request.
 
-CasCet runs on Casper mainnet with real funds. Treat changes to the payment
-path (`packages/client`, `packages/gateway`, `tools/e2e/src/real-facilitator.ts`,
-`contracts/`) with extra care, and read [`SECURITY.md`](SECURITY.md) first.
+CasCet is live on Casper testnet, and mainnet is planned for January 2027 with
+invited design partners, paid in official Wrapped CSPR. Treat changes to the
+payment path (`packages/client`, `packages/gateway`,
+`tools/e2e/src/real-facilitator.ts`, `contracts/`) with extra care, and read
+[`SECURITY.md`](SECURITY.md) first.
 
 ## Prerequisites
 
