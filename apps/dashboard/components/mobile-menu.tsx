@@ -3,6 +3,7 @@
 import * as React from "react";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -10,15 +11,15 @@ import { cn } from "@/lib/utils";
  * Mobile navigation as a WAI-ARIA disclosure, built from shadcn/ui Buttons: an
  * icon Button (aria-expanded / aria-controls) toggles a panel under the header
  * row whose links are Buttons too (asChild). Escape closes it and returns focus
- * to the toggle; a click outside, a route change or growing past the
+ * to the toggle; a click or focus outside, a route change or growing past the
  * breakpoint closes it. A disclosure needs no focus trap, so no dialog
  * dependency is added.
  */
-type Breakpoint = "md" | "lg";
+type Breakpoint = "md" | "lg" | "xl";
 
 // Literal class names so Tailwind's scanner generates them.
-const HIDE_FROM: Record<Breakpoint, string> = { md: "md:hidden", lg: "lg:hidden" };
-const MIN_WIDTH: Record<Breakpoint, string> = { md: "(min-width: 768px)", lg: "(min-width: 1024px)" };
+const HIDE_FROM: Record<Breakpoint, string> = { md: "md:hidden", lg: "lg:hidden", xl: "xl:hidden" };
+const MIN_WIDTH: Record<Breakpoint, string> = { md: "(min-width: 768px)", lg: "(min-width: 1024px)", xl: "(min-width: 1280px)" };
 
 export interface MobileMenu {
   open: boolean;
@@ -49,9 +50,14 @@ export function useMobileMenu(breakpoint: Breakpoint = "md"): MobileMenu {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close(true);
     };
+    const outside = (t: EventTarget | null) =>
+      t instanceof Node && !panelRef.current?.contains(t) && !buttonRef.current?.contains(t);
     const onPointer = (e: PointerEvent) => {
-      const t = e.target as Node | null;
-      if (t && !panelRef.current?.contains(t) && !buttonRef.current?.contains(t)) close(false);
+      if (outside(e.target)) close(false);
+    };
+    // Tabbing out of the panel closes it too, so the open panel never covers the focused element.
+    const onFocusIn = (e: FocusEvent) => {
+      if (outside(e.target)) close(false);
     };
     const mq = window.matchMedia(MIN_WIDTH[breakpoint]);
     const onResize = () => {
@@ -59,10 +65,12 @@ export function useMobileMenu(breakpoint: Breakpoint = "md"): MobileMenu {
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("focusin", onFocusIn);
     mq.addEventListener("change", onResize);
     return () => {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("focusin", onFocusIn);
       mq.removeEventListener("change", onResize);
     };
   }, [open, breakpoint]);
@@ -71,6 +79,7 @@ export function useMobileMenu(breakpoint: Breakpoint = "md"): MobileMenu {
 }
 
 export function MobileMenuButton({ menu, className }: { menu: MobileMenu; className?: string }) {
+  const { ui } = useI18n();
   return (
     <Button
       ref={menu.buttonRef}
@@ -80,10 +89,11 @@ export function MobileMenuButton({ menu, className }: { menu: MobileMenu; classN
       className={cn(menu.hideClass, className)}
       aria-expanded={menu.open}
       aria-controls={menu.id}
-      aria-label={menu.open ? "Close menu" : "Open menu"}
+      // A fixed name ("Menu" / "Menü"): aria-expanded says whether it is open.
+      aria-label={ui.menu.label}
       onClick={() => menu.setOpen((o) => !o)}
     >
-      {menu.open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+      {menu.open ? <X aria-hidden className="h-4 w-4" /> : <Menu aria-hidden className="h-4 w-4" />}
     </Button>
   );
 }

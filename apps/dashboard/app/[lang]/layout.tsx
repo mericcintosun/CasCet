@@ -1,0 +1,66 @@
+import type { Metadata, Viewport } from "next";
+import { notFound } from "next/navigation";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
+import { I18nProvider } from "@/components/i18n/i18n-provider";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
+import { ThemeProvider } from "@/components/theme-provider";
+import { LANGS, isLang, readLang } from "@/lib/i18n/config";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { rootMetadata } from "@/lib/i18n/metadata";
+import "../globals.css";
+
+/**
+ * The root layout of every page, once per language: <html lang>, the Geist fonts, the dark-first theme (the
+ * toggle stays), the skip link, the header, the one <main id="main"> and the footer. English is served at
+ * unprefixed URLs through middleware.ts; Turkish lives under /tr. There is no app/layout.tsx.
+ */
+export function generateStaticParams() {
+  return LANGS.map((lang) => ({ lang }));
+}
+// No `dynamicParams = false` here: Next ANDs it over every segment. Each page sets it instead
+// (lib/i18n/routes.test.ts checks that).
+
+// params is { lang: string } on purpose: Next 15.5's route validator checks layouts against
+// LayoutProps<"/[lang]">, whose lang is a string; { lang: Lang } fails `next build` (TS2344).
+type LayoutParams = { params: Promise<{ lang: string }> };
+
+export async function generateMetadata({ params }: LayoutParams): Promise<Metadata> {
+  return rootMetadata(await readLang(params));
+}
+
+export const viewport: Viewport = {
+  colorScheme: "dark light",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0b0d12" },
+    { media: "(prefers-color-scheme: light)", color: "#faf9f2" },
+  ],
+};
+
+export default async function LangLayout({ children, params }: LayoutParams & { children: React.ReactNode }) {
+  const { lang } = await params;
+  if (!isLang(lang)) notFound(); // unreachable for pages: the middleware only lets "en" and "tr" through
+  const t = getDictionary(lang).common;
+  return (
+    <html lang={lang} suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <body className="font-sans">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
+        >
+          {t.ui.skipToContent}
+        </a>
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
+          <I18nProvider lang={lang} ui={t.ui}>
+            <SiteHeader t={{ nav: t.nav, cta: t.cta }} />
+            <main id="main" tabIndex={-1} className="focus:outline-none">
+              {children}
+            </main>
+            <SiteFooter lang={lang} t={t} />
+          </I18nProvider>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}
