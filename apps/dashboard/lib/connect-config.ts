@@ -297,10 +297,31 @@ export function readConnectPrefill(params: { get(name: string): string | null } 
   };
 }
 
+/** What a warning is about, for a page that words it in its own language (lib/i18n/{en,tr}/connect.ts warnings). */
+export type ConnectWarningCode =
+  | "noSellers"
+  | "noSellersOptedOut"
+  | "noTokens"
+  | "noTokensOptedOut"
+  | "noLimit"
+  | "noLimitOptedOut"
+  | "perCallOverSession"
+  | "sessionPerToken"
+  | "sessionAnyToken"
+  | "mainnet"
+  | "localHttp"
+  | "jsonKeyPath"
+  | "keyPathRelative"
+  | "pinPathRelative";
+
 export interface ConnectWarning {
   level: "danger" | "warning" | "info";
   field: "sellers" | "assets" | "budget" | "network" | "gateway" | "key";
+  /** The English wording (tests and the docs quote it). */
   message: string;
+  code: ConnectWarningCode;
+  /** Values the wording needs: noLimit* "missing" ("perCall", "session" or both, comma-joined); sessionPerToken "raw" and "count". */
+  params?: Readonly<Record<string, string>>;
   /** Set when only that output is affected; the page shows the warning next to it. */
   output?: "json";
 }
@@ -312,6 +333,7 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
       level: "danger",
       field: "sellers",
       // Worded with the page's labels: "Seller accounts", "Tokens", "Most per call", "Most per session", "Advanced".
+      code: s.allowAnySeller ? "noSellersOptedOut" : "noSellers",
       message: s.allowAnySeller
         ? "No seller accounts: with CASCET_ALLOW_ANY_SELLER=1 the bridge pays any seller that a gateway, or anyone in between, names in a payment request."
         : "No seller accounts: cascet connect refuses to start without CASCET_ALLOWED_PAYTO. Add the seller's account hash, or opt out under Advanced.",
@@ -321,6 +343,7 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
     out.push({
       level: "danger",
       field: "assets",
+      code: s.allowAnySeller ? "noTokensOptedOut" : "noTokens",
       message: s.allowAnySeller
         ? "No tokens: a hostile gateway can ask to be paid in a more valuable token that this key holds, and the bridge signs it."
         : "No tokens: cascet connect refuses to start without CASCET_ALLOWED_ASSETS. Add the token's package hash, or opt out under Advanced.",
@@ -331,6 +354,8 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
     out.push({
       level: "danger",
       field: "budget",
+      code: s.allowUnlimitedBudget ? "noLimitOptedOut" : "noLimit",
+      params: { missing: [!s.maxPerCallRaw && "perCall", !s.maxSessionRaw && "session"].filter(Boolean).join(",") },
       message: s.allowUnlimitedBudget
         ? `No ${missing} limit: with CASCET_ALLOW_UNLIMITED_BUDGET=1 the bridge keeps paying until the key's balance is gone.`
         : `No ${missing} limit: cascet connect refuses to start without CASCET_MAX_PER_CALL and CASCET_MAX_SESSION. Set both, or opt out under Advanced.`,
@@ -340,6 +365,7 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
     out.push({
       level: "warning",
       field: "budget",
+      code: "perCallOverSession",
       message: "Most per call is larger than most per session, so the session limit applies first.",
     });
   }
@@ -350,6 +376,8 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
     out.push({
       level: "warning",
       field: "budget",
+      code: "sessionPerToken",
+      params: { raw: s.maxSessionRaw, count: String(n) },
       message:
         `The session limit applies to each token on its own, as ${s.maxSessionRaw} raw units: with ${n} tokens allowlisted, one running ` +
         "bridge can pay up to that in every one of them in a session, and for a token with fewer decimals it is more whole tokens. " +
@@ -359,6 +387,7 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
     out.push({
       level: "warning",
       field: "budget",
+      code: "sessionAnyToken",
       message: "The session limit applies to each token on its own, and with no tokens listed the bridge pays in any token: the limit bounds no total.",
     });
   }
@@ -366,6 +395,7 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
     out.push({
       level: "warning",
       field: "network",
+      code: "mainnet",
       message: "Mainnet: every paid call spends tokens that have value from this key. Start with small limits and a key that holds only what you are willing to spend.",
     });
   }
@@ -373,16 +403,18 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
     out.push({
       level: "info",
       field: "gateway",
+      code: "localHttp",
       message: "Local gateway: plain http is accepted on this machine only. A remote gateway must use https.",
     });
   }
   if (s.keyPath.startsWith("~/")) {
     // The two commands write a leading ~/ as "$HOME/…" (shellPath): only the JSON config cannot use it.
-    out.push({ level: "warning", field: "key", message: jsonKeyPathNote(s.keyPath)!, output: "json" });
+    out.push({ level: "warning", field: "key", code: "jsonKeyPath", message: jsonKeyPathNote(s.keyPath)!, output: "json" });
   } else if (!isAbsolutePath(s.keyPath)) {
     out.push({
       level: "info",
       field: "key",
+      code: "keyPathRelative",
       message: "The key file path is relative, so it depends on the folder the bridge starts in. Use the full path, starting with /.",
     });
   }
@@ -390,6 +422,7 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
     out.push({
       level: "info",
       field: "key",
+      code: "pinPathRelative",
       message:
         "The tool pin file path is relative, so it depends on the folder the MCP host starts the bridge in. Use a full path or ~/…, or leave it empty for the default (~/.cascet/tool-pins.json).",
     });
@@ -712,7 +745,14 @@ export function approxUsd(raw: string, decimals: number, perUsd: string): string
  * of 5.85 to 11.7): the line then names the whole-token limit that covers
  * every price. `capRaw` must use the token's decimals.
  */
-export function perCallHint(capRaw: string, token: QuotedToken, testnet: boolean): string | null {
+/** What the per-call limit does on a quoted gateway, as data (perCallHint words it in English). */
+export type PerCallHintData =
+  | { kind: "belowAll"; cap: string; enough: string; enoughAmount: string; testnet: boolean }
+  | { kind: "allPass"; max: string }
+  | { kind: "someAbove"; above: number; total: number; cap: string };
+
+/** perCallHint's facts: amounts as "<tokens> <symbol>" ("1 WCSPR"), `enough` as a whole-token count ("12"). */
+export function perCallHintData(capRaw: string, token: QuotedToken, testnet: boolean): PerCallHintData | null {
   if (token.pricesRaw.length === 0 || !/^\d{1,40}$/.test(capRaw)) return null;
   const prices = token.pricesRaw.map((p) => BigInt(p));
   const cap = BigInt(capRaw);
@@ -722,14 +762,24 @@ export function perCallHint(capRaw: string, token: QuotedToken, testnet: boolean
   const amount = (raw: bigint) => `${rawToTokens(raw, token.decimals)} ${token.symbol}`;
   if (above === prices.length) {
     const enough = (max + unit - 1n) / unit;
+    return { kind: "belowAll", cap: amount(cap), enough: enough.toString(), enoughAmount: `${enough} ${token.symbol}`, testnet };
+  }
+  if (above === 0) return { kind: "allPass", max: amount(max) };
+  return { kind: "someAbove", above, total: prices.length, cap: amount(cap) };
+}
+
+export function perCallHint(capRaw: string, token: QuotedToken, testnet: boolean): string | null {
+  const d = perCallHintData(capRaw, token, testnet);
+  if (!d) return null;
+  if (d.kind === "belowAll") {
     // The limit lives in the MCP host's config: a new value needs the new setup line, not just this field.
     return (
-      `${amount(cap)} is below every price on this gateway, so your first call is refused. ` +
-      `That is the limit working. ${testnet ? "Got test tokens? " : ""}Set ${enough}, replace your setup with the new line, and ask again.`
+      `${d.cap} is below every price on this gateway, so your first call is refused. ` +
+      `That is the limit working. ${d.testnet ? "Got test tokens? " : ""}Set ${d.enough}, replace your setup with the new line, and ask again.`
     );
   }
-  if (above === 0) return `Every tool on this gateway costs ${amount(max)} or less, so this limit lets each call through.`;
-  return `${above} of the ${prices.length} tools on this gateway ${above === 1 ? "costs" : "cost"} more than ${amount(cap)}, so calls to ${above === 1 ? "it" : "them"} are refused.`;
+  if (d.kind === "allPass") return `Every tool on this gateway costs ${d.max} or less, so this limit lets each call through.`;
+  return `${d.above} of the ${d.total} tools on this gateway ${d.above === 1 ? "costs" : "cost"} more than ${d.cap}, so calls to ${d.above === 1 ? "it" : "them"} are refused.`;
 }
 
 /** The hints under "Most per call" and "Most per session" for one gateway. */
