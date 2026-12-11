@@ -50,7 +50,9 @@ export function WrapPanel({ t, command, output, replayLabel, cue: initialCue }: 
       label={t.wrap.sceneLabel}
       footer={
         <>
-          <TypedTerminal title={t.wrap.terminalTitle} lines={lines} replayLabel={replayLabel} onLine={onLine} cps={34} />
+          {/* No window title: the Replay button sits over the header's right side, and on a narrow screen a title
+              would run under it (the step's own title already names what runs here). */}
+          <TypedTerminal title="" lines={lines} replayLabel={replayLabel} onLine={onLine} cps={34} />
           <div className="mt-3 flex items-center justify-end gap-2.5">
             <span aria-hidden className="text-xs text-stage-muted">
               {t.copyHint}

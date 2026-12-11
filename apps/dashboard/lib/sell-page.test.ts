@@ -111,7 +111,7 @@ test("the steps show the pinned wrap command, its output and the config excerpt"
 
 test("the Price step converts $0.02 at the public test gateway's live rate, or says the rate is an example", () => {
   assert.deepEqual(priceConversion(live()), {
-    usd: "$0.02",
+    usd: 0.02,
     amount: 11.7,
     amountDigits: 1,
     rate: 585,

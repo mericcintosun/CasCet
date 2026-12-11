@@ -4,6 +4,7 @@ import * as React from "react";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Lang } from "@/lib/i18n/config";
+import { useReducedMotionAfterMount } from "@/lib/motion/use-reduced-motion";
 import type { SellDictionary } from "@/lib/i18n/en/sell";
 import type { SETTLE_TIMES } from "@/lib/sell-content";
 import type { PriceConversion } from "@/lib/sell-page";
@@ -37,7 +38,9 @@ export function SellWalkthrough({ t, wrap, price, paid, lang, className }: SellW
   const [step, setStep] = React.useState<Step>("wrap");
   // Bumped when the visitor picks a step, so the scene of the step that opens plays from its start.
   const [run, setRun] = React.useState(0);
-  const cue = run === 0 ? "done" : run;
+  // With reduced motion every step opens in its end state: nothing enters, counts or travels.
+  const reduce = useReducedMotionAfterMount();
+  const cue = run === 0 || reduce ? "done" : run;
 
   // The sliding bar on the rail follows the chosen trigger.
   const listRef = React.useRef<HTMLDivElement>(null);

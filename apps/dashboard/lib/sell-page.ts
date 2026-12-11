@@ -56,8 +56,8 @@ export const EXAMPLE_TOKENS_PER_USD = "585";
 
 /** The Price step's priced row: the example tool's dollar price as a token amount. */
 export interface PriceConversion {
-  /** "$0.02" */
-  usd: string;
+  /** The example tool's price per call in US dollars (0.02), for the page to write in its own language. */
+  usd: number;
   /** The token amount, exact: 11.7 at 585 tokens per dollar. */
   amount: number;
   /** Its fraction digits (11.7 → 1), so the page writes it exactly in either language. */
@@ -82,7 +82,7 @@ export function priceConversion(prices: GatewayPrices | null): PriceConversion {
   const decimals = Number(token.decimals);
   const amount = rawToTokens(usdPriceToTokenUnits(`$${EXAMPLE_PRICE_USD}`, { decimals, tokensPerUsd: Number(rate) }), decimals);
   return {
-    usd: `$${EXAMPLE_PRICE_USD}`,
+    usd: Number(EXAMPLE_PRICE_USD),
     amount: Number(amount),
     amountDigits: digitsOf(amount),
     rate: Number(rate),

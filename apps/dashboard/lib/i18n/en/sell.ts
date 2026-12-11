@@ -42,7 +42,6 @@ export const sell = {
     wrap: {
       title: "Wrap",
       body: "One command in front of your MCP server, local (stdio) or remote (Streamable HTTP). Tools you neither price nor list as free stay hidden.",
-      terminalTitle: "Run the paid gateway",
       sceneLabel: "An agent pays the gateway, and the gateway passes the call on to your MCP server.",
       nodes: {
         agent: {

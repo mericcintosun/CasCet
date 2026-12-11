@@ -54,14 +54,15 @@ export function SellHeader({ view }: SellHeaderProps) {
             framed="always"
             parallax={16}
             priority
-            className="aspect-[16/10] w-full lg:ml-auto lg:w-[88%]"
+            className="aspect-[16/10] w-full sm:aspect-[2/1] lg:ml-auto lg:aspect-[16/10] lg:w-[88%]"
           />
+          {/* From sm the card keeps a readable width and leaves the image's right side open, as on lg. */}
           <EarningsEstimator
             t={estimator.t}
             livePrices={estimator.livePrices}
             feeLine={estimator.feeLine}
             lang={lang}
-            className="relative mx-3 -mt-14 sm:mx-8 lg:mx-0 lg:-mt-24 lg:mr-auto lg:w-[88%]"
+            className="relative mx-3 -mt-14 sm:mx-8 sm:-mt-24 sm:max-w-md lg:mx-0 lg:mr-auto lg:w-[88%] lg:max-w-none"
           />
         </div>
       }

@@ -38,7 +38,6 @@ export const sell: SellDictionary = {
     wrap: {
       title: "Bağla",
       body: "MCP sunucunun önüne tek bir komut: yerel (stdio) ya da uzak (Streamable HTTP). Fiyat vermediğin ve ücret alınmayanlar listesine eklemediğin araçlar gizli kalır.",
-      terminalTitle: "Ücretli gateway'i çalıştır",
       sceneLabel: "Ajan gateway'e öder; gateway de çağrıyı MCP sunucuna iletir.",
       nodes: {
         agent: {

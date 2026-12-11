@@ -7,6 +7,7 @@ import { HoverPopover } from "@/components/shared/hover-popover";
 import type { Lang } from "@/lib/i18n/config";
 import type { SellDictionary } from "@/lib/i18n/en/sell";
 import { format } from "@/lib/i18n/format";
+import { usdDigits } from "@/lib/sell-estimator";
 import type { PriceConversion } from "@/lib/sell-page";
 import { cn } from "@/lib/utils";
 import { SceneRow, type SceneCue } from "./scene-parts";
@@ -43,6 +44,8 @@ export function PriceScene({ t, tools, conversion, lang, cue }: PriceSceneProps)
 
   const number = (value: number, digits: number) => formatTickerNumber(value, { locale: lang, decimals: digits });
   const rate = number(conversion.rate, conversion.rateDigits);
+  // In the page's language ($0,02 in Turkish), like the token amount beside it; the excerpt keeps the config's "$0.02".
+  const usd = formatTickerNumber(conversion.usd, { locale: lang, decimals: usdDigits(conversion.usd), prefix: "$" });
 
   return (
     <div>
@@ -52,7 +55,7 @@ export function PriceScene({ t, tools, conversion, lang, cue }: PriceSceneProps)
             {tools.priced}
           </code>
           <span className="order-3 col-span-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-sm tabular-nums sm:order-none sm:col-span-1">
-            <span className="text-stage-foreground">{conversion.usd}</span>
+            <span className="text-stage-foreground">{usd}</span>
             <ArrowRight aria-hidden className="h-3.5 w-3.5 text-primary" />
             <span className="text-primary">
               <NumberTicker value={step >= 2 ? conversion.amount : 0} format={(n) => number(n, conversion.amountDigits)} duration={700} />
