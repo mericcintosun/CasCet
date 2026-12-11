@@ -11,7 +11,7 @@ import {
   fundingHint,
   HOSTED_FACILITATOR_URL,
   HOSTED_MIN_FEE_PAYER_MOTES,
-  hostedFeePayer,
+  hostedFeePayerCandidates,
   hostedFeePayerProblem,
   hostedPreflight,
   HostedPreflightError,
@@ -22,23 +22,17 @@ import {
   type SupportedFetch,
 } from "./demo-matrix.js";
 import { NETWORKS, readFacilitatorEnv } from "./facilitator-env.js";
+import {
+  HOSTED_MAINNET_SIGNER,
+  HOSTED_SUPPORTED_2026_11_01,
+  HOSTED_SUPPORTED_2026_12_11,
+  HOSTED_TESTNET_SIGNER,
+} from "./hosted-supported-fixtures.js";
 import { SETTLEABLE_STYLES } from "./settlement.js";
 import { replayFetch, rpcError, rpcResult, type Replay } from "./test-helpers.js";
 
-/** GET https://x402-facilitator.cspr.cloud/supported, recorded 2026-11-01 (no authentication needed). */
-const hostedSupported = {
-  kinds: [
-    { x402Version: 2, scheme: "exact", network: "casper:casper", extra: { feePayer: "d8af1dc245e14a56157c171c614eb099d8aa7ea69f485fe6d48719123c90b033" } },
-    { x402Version: 2, scheme: "exact", network: "casper:casper-test", extra: { feePayer: "81d557c9dcaadea97c34d79bf7b6af07aa9d760e5dd1aabf78a45fb39e072c3a" } },
-  ],
-  extensions: [],
-  signers: {
-    "casper:*": [
-      "d8af1dc245e14a56157c171c614eb099d8aa7ea69f485fe6d48719123c90b033",
-      "81d557c9dcaadea97c34d79bf7b6af07aa9d760e5dd1aabf78a45fb39e072c3a",
-    ],
-  },
-};
+/** GET https://x402-facilitator.cspr.cloud/supported as it answers today (no authentication needed). */
+const hostedSupported = HOSTED_SUPPORTED_2026_12_11;
 
 const KEY = "00000000-0000-4000-8000-000000000000"; // shaped like a CSPR.cloud access key; not a real one
 
@@ -192,16 +186,51 @@ describe("demo-real: seller and self-hosted facilitator environment", () => {
 });
 
 describe("demo-real: hosted facilitator preflight", () => {
-  test("finds the testnet fee payer in /supported", () => {
-    assert.equal(hostedFeePayer(hostedSupported, "casper:casper-test"), "81d557c9dcaadea97c34d79bf7b6af07aa9d760e5dd1aabf78a45fb39e072c3a");
-    assert.equal(hostedFeePayer(hostedSupported, "casper:casper"), "d8af1dc245e14a56157c171c614eb099d8aa7ea69f485fe6d48719123c90b033");
-    assert.equal(hostedFeePayer({ kinds: [{ scheme: "upto", network: "casper:casper-test", extra: { feePayer: "aa".repeat(32) } }] }, "casper:casper-test"), undefined);
-    assert.equal(hostedFeePayer({ kinds: [{ scheme: "exact", network: "casper:casper-test", extra: { feePayer: "short" } }] }, "casper:casper-test"), undefined);
-    assert.equal(hostedFeePayer(null, "casper:casper-test"), undefined);
+  const TESTNET = "casper:casper-test";
+
+  test("the fee payer candidates of a network: its signers first, kinds[].extra.feePayer as the fallback", () => {
+    // 2026-12-11: no `extra`; both networks' signers under "casper:*", mainnet's first.
+    assert.deepEqual(hostedFeePayerCandidates(HOSTED_SUPPORTED_2026_12_11, TESTNET), {
+      signers: [HOSTED_MAINNET_SIGNER, HOSTED_TESTNET_SIGNER],
+      feePayers: [],
+    });
+    // 2026-11-01: the same signers, and each kind named its own fee payer.
+    assert.deepEqual(hostedFeePayerCandidates(HOSTED_SUPPORTED_2026_11_01, TESTNET), {
+      signers: [HOSTED_MAINNET_SIGNER, HOSTED_TESTNET_SIGNER],
+      feePayers: [HOSTED_TESTNET_SIGNER],
+    });
+    assert.deepEqual(hostedFeePayerCandidates(HOSTED_SUPPORTED_2026_11_01, "casper:casper").feePayers, [HOSTED_MAINNET_SIGNER]);
+    // A network's own entry comes before the family's; each account once, prefixes and case normalized.
+    const a = "aa".repeat(32);
+    const b = "bb".repeat(32);
+    assert.deepEqual(
+      hostedFeePayerCandidates({ signers: { "casper:*": [b, `account-hash-${a.toUpperCase()}`], [TESTNET]: [`00${a}`] } }, TESTNET).signers,
+      [a, b],
+    );
+    // Malformed entries, other schemes and other networks name nobody.
+    assert.deepEqual(
+      hostedFeePayerCandidates(
+        {
+          kinds: [
+            { scheme: "upto", network: TESTNET, extra: { feePayer: a } },
+            { scheme: "exact", network: "casper:casper", extra: { feePayer: a } },
+            { scheme: "exact", network: TESTNET, extra: { feePayer: "short" } },
+            { scheme: "exact", network: TESTNET, extra: null },
+            null,
+          ],
+          signers: { "casper:*": ["short", 42, null, `01${a}`], "casper:casper": [b], "*": [b] },
+        },
+        TESTNET,
+      ),
+      { signers: [], feePayers: [] },
+    );
+    assert.deepEqual(hostedFeePayerCandidates({ signers: { "casper:*": a } }, TESTNET).signers, [], "a list, not a string");
+    assert.deepEqual(hostedFeePayerCandidates(null, TESTNET), { signers: [], feePayers: [] });
+    assert.deepEqual(hostedFeePayerCandidates("casper:*", TESTNET), { signers: [], feePayers: [] });
   });
 
   test("an underfunded fee payer (2.145 CSPR on 2026-11-01) means hosted testnet settles fail", () => {
-    const problem = hostedFeePayerProblem("81d557c9dcaadea97c34d79bf7b6af07aa9d760e5dd1aabf78a45fb39e072c3a", 2_145_235_542n);
+    const problem = hostedFeePayerProblem(HOSTED_TESTNET_SIGNER, 2_145_235_542n);
     assert.match(problem!, /holds 2\.145 CSPR, less than the 2\.500 CSPR a settle needs, so hosted testnet settles fail until MAKE refills it/);
     assert.equal(hostedFeePayerProblem("81d5", HOSTED_MIN_FEE_PAYER_MOTES), undefined);
     assert.equal(hostedFeePayerProblem("81d5", 100_000_000_000n), undefined);
@@ -218,7 +247,7 @@ describe("demo-real: hosted facilitator preflight", () => {
       },
     });
     assert.deepEqual(seen, ["https://x402-facilitator.cspr.cloud/supported"]);
-    assert.equal(hostedFeePayer(supported, "casper:casper-test")?.slice(0, 8), "81d557c9");
+    assert.ok(hostedFeePayerCandidates(supported, TESTNET).signers.includes(HOSTED_TESTNET_SIGNER));
     await assert.rejects(
       fetchHostedSupported(HOSTED_FACILITATOR_URL, { fetchImpl: async () => ({ ok: false, status: 503, json: async () => ({}) }) }),
       /HTTP 503/,
@@ -226,68 +255,155 @@ describe("demo-real: hosted facilitator preflight", () => {
   });
 
   describe("hostedPreflight: fails closed before anyone signs", () => {
-    const feePayer = "81d557c9dcaadea97c34d79bf7b6af07aa9d760e5dd1aabf78a45fb39e072c3a";
-    const supportedOk: SupportedFetch = async () => ({ ok: true, status: 200, json: async () => hostedSupported });
-    const node = (balance: Replay, calls: string[] = []) =>
-      createCasperRpc("http://node.test/rpc", { fetchImpl: replayFetch({ query_balance: balance }, calls) });
+    const answer = (supported: unknown): SupportedFetch => async () => ({ ok: true, status: 200, json: async () => supported });
+    const supportedOk = answer(hostedSupported);
+    /** The answer of node.testnet.casper.network's query_balance for an account it does not have (2026-12-11). */
+    const purseNotFound = rpcError(-32026, "Purse not found", "request for balance has failed: purse was not found for given identifier");
+    /**
+     * A testnet node: `balances` answers query_balance per account (a balance, an error or a
+     * transport failure); any other account has no testnet purse. `read` records the accounts read.
+     */
+    const node = (balances: Record<string, Replay>, read: string[] = []) =>
+      createCasperRpc("http://node.test/rpc", {
+        fetchImpl: replayFetch({
+          query_balance: (params: Record<string, unknown>) => {
+            const purse = params["purse_identifier"] as { main_purse_under_account_hash: string };
+            const account = purse.main_purse_under_account_hash.replace(/^account-hash-/, "");
+            read.push(account);
+            return Object.hasOwn(balances, account) ? balances[account] : purseNotFound;
+          },
+        }),
+      });
+    const funded = (motes: string) => rpcResult({ api_version: "2.0.0", balance: motes });
 
-    test("a funded fee payer passes, read from /supported and query_balance", async () => {
-      const calls: string[] = [];
+    test("the answer of 2026-12-11: the signer with a testnet main purse is the fee payer", async () => {
+      const read: string[] = [];
       const seen: string[] = [];
       const check = await hostedPreflight({
-        rpc: node(rpcResult({ api_version: "2.0.0", balance: "9976860000000" }), calls),
+        rpc: node({ [HOSTED_TESTNET_SIGNER]: funded("675858234596") }, read),
         fetchImpl: async url => {
           seen.push(url);
           return { ok: true, status: 200, json: async () => hostedSupported };
         },
       });
-      assert.deepEqual(check, { feePayer, balanceMotes: 9_976_860_000_000n });
+      assert.deepEqual(check, { feePayer: HOSTED_TESTNET_SIGNER, balanceMotes: 675_858_234_596n, source: "signers" });
       assert.deepEqual(seen, ["https://x402-facilitator.cspr.cloud/supported"]);
-      assert.deepEqual(calls, ["query_balance"]);
-      const exactly = await hostedPreflight({ rpc: node(rpcResult({ balance: String(HOSTED_MIN_FEE_PAYER_MOTES) })), fetchImpl: supportedOk });
+      assert.deepEqual(read, [HOSTED_MAINNET_SIGNER, HOSTED_TESTNET_SIGNER], "every listed signer, in order");
+      const exactly = await hostedPreflight({ rpc: node({ [HOSTED_TESTNET_SIGNER]: funded(String(HOSTED_MIN_FEE_PAYER_MOTES)) }), fetchImpl: supportedOk });
       assert.equal(exactly.balanceMotes, HOSTED_MIN_FEE_PAYER_MOTES);
+    });
+
+    test("the answer of 2026-11-01 gives the same fee payer, from its signers", async () => {
+      const check = await hostedPreflight({
+        rpc: node({ [HOSTED_TESTNET_SIGNER]: funded("675858234596") }),
+        fetchImpl: answer(HOSTED_SUPPORTED_2026_11_01),
+      });
+      assert.deepEqual(check, { feePayer: HOSTED_TESTNET_SIGNER, balanceMotes: 675_858_234_596n, source: "signers" });
+    });
+
+    test("kinds[].extra.feePayer is the fallback: without signers, or when no signer has a testnet purse", async () => {
+      const kindsOnly = { kinds: HOSTED_SUPPORTED_2026_11_01.kinds, extensions: [] };
+      const read: string[] = [];
+      const check = await hostedPreflight({ rpc: node({ [HOSTED_TESTNET_SIGNER]: funded("675858234596") }, read), fetchImpl: answer(kindsOnly) });
+      assert.deepEqual(check, { feePayer: HOSTED_TESTNET_SIGNER, balanceMotes: 675_858_234_596n, source: "kinds[].extra.feePayer" });
+      assert.deepEqual(read, [HOSTED_TESTNET_SIGNER]);
+
+      const mainnetSignerOnly = { ...kindsOnly, signers: { "casper:*": [HOSTED_MAINNET_SIGNER] } };
+      const readAgain: string[] = [];
+      const fallback = await hostedPreflight({ rpc: node({ [HOSTED_TESTNET_SIGNER]: funded("675858234596") }, readAgain), fetchImpl: answer(mainnetSignerOnly) });
+      assert.equal(fallback.source, "kinds[].extra.feePayer");
+      assert.deepEqual(readAgain, [HOSTED_MAINNET_SIGNER, HOSTED_TESTNET_SIGNER]);
+    });
+
+    test("several signers with a testnet purse: the poorest must cover a settle", async () => {
+      const rich = "aa".repeat(32);
+      const poor = "bb".repeat(32);
+      const both = answer({ ...hostedSupported, signers: { "casper:*": [rich, poor] } });
+      const check = await hostedPreflight({ rpc: node({ [rich]: funded("900000000000"), [poor]: funded("3000000000") }), fetchImpl: both });
+      assert.deepEqual(check, { feePayer: poor, balanceMotes: 3_000_000_000n, source: "signers" });
+      await assert.rejects(
+        hostedPreflight({ rpc: node({ [rich]: funded("900000000000"), [poor]: funded("2000000000") }), fetchImpl: both }),
+        (err: unknown) => err instanceof HostedPreflightError && /\(account-hash-bbbbbbbb…\) holds 2\.000 CSPR, less than the 2\.500 CSPR/.test(err.message),
+      );
     });
 
     test("an underfunded fee payer (2.145 CSPR on 2026-11-01) stops the run", async () => {
       await assert.rejects(
-        hostedPreflight({ rpc: node(rpcResult({ balance: "2145235542" })), fetchImpl: supportedOk }),
+        hostedPreflight({ rpc: node({ [HOSTED_TESTNET_SIGNER]: funded("2145235542") }), fetchImpl: supportedOk }),
         (err: unknown) =>
           err instanceof HostedPreflightError &&
-          /holds 2\.145 CSPR, less than the 2\.500 CSPR a settle needs, so hosted testnet settles fail until MAKE refills it/.test(err.message),
+          /^the hosted facilitator's testnet fee payer \(account-hash-81d557c9…\) holds 2\.145 CSPR, less than the 2\.500 CSPR a settle needs, so hosted testnet settles fail until MAKE refills it$/.test(
+            err.message,
+          ),
       );
     });
 
     test("an unreadable /supported stops the run (no fee-payer check is skipped)", async () => {
-      const calls: string[] = [];
+      const read: string[] = [];
       for (const fetchImpl of [
         (async () => ({ ok: false, status: 503, json: async () => ({}) })) as SupportedFetch,
         (async () => Promise.reject(new Error("getaddrinfo ENOTFOUND x402-facilitator.cspr.cloud"))) as SupportedFetch,
         (async () => ({ ok: true, status: 200, json: async () => Promise.reject(new SyntaxError("Unexpected token <")) })) as SupportedFetch,
       ]) {
         await assert.rejects(
-          hostedPreflight({ rpc: node(rpcResult({ balance: "9976860000000" }), calls), fetchImpl }),
+          hostedPreflight({ rpc: node({ [HOSTED_TESTNET_SIGNER]: funded("675858234596") }, read), fetchImpl }),
           (err: unknown) => err instanceof HostedPreflightError && /^cannot read the hosted facilitator's \/supported \(.+\), so its testnet fee payer is unchecked; not paying$/.test(err.message),
         );
       }
-      assert.deepEqual(calls, [], "no balance read without a fee payer");
+      assert.deepEqual(read, [], "no balance read without a fee payer");
     });
 
-    test("a /supported without a testnet fee payer stops the run", async () => {
-      const mainnetOnly = { kinds: hostedSupported.kinds.filter(k => k.network === "casper:casper") };
-      await assert.rejects(
-        hostedPreflight({ rpc: node(rpcResult({ balance: "1" })), fetchImpl: async () => ({ ok: true, status: 200, json: async () => mainnetOnly }) }),
-        (err: unknown) => err instanceof HostedPreflightError && /lists no fee payer for casper:casper-test/.test(err.message),
-      );
-    });
-
-    test("an unreadable balance stops the run (RPC error, transport failure, malformed answer)", async () => {
-      for (const balance of [rpcError(-32003, "Query failed", "purse not found"), new Error("socket hang up"), rpcResult({})] as Replay[]) {
+    test("a /supported that names nobody for the testnet stops the run", async () => {
+      for (const supported of [
+        { kinds: HOSTED_SUPPORTED_2026_11_01.kinds.filter(k => k.network === "casper:casper") },
+        { ...hostedSupported, signers: {} },
+        { ...hostedSupported, signers: { "casper:casper": [HOSTED_MAINNET_SIGNER] } },
+        { kinds: "exact" },
+      ]) {
+        const read: string[] = [];
         await assert.rejects(
-          hostedPreflight({ rpc: node(balance), fetchImpl: supportedOk }),
+          hostedPreflight({ rpc: node({}, read), fetchImpl: answer(supported) }),
           (err: unknown) =>
             err instanceof HostedPreflightError &&
-            /^cannot read the CSPR balance of the hosted facilitator's testnet fee payer \(account-hash-81d557c9…\): .+; not paying$/.test(err.message),
+            /^the hosted facilitator lists no signer or fee payer for casper:casper-test in \/supported; not paying \(use CASCET_FACILITATOR=self until it lists one\)$/.test(
+              err.message,
+            ),
+          JSON.stringify(supported),
         );
+        assert.deepEqual(read, []);
+      }
+    });
+
+    test("no listed account with a testnet purse stops the run, naming every account tried", async () => {
+      const read: string[] = [];
+      await assert.rejects(
+        hostedPreflight({ rpc: node({}, read), fetchImpl: answer(HOSTED_SUPPORTED_2026_11_01) }),
+        (err: unknown) =>
+          err instanceof HostedPreflightError &&
+          /^none of the 2 accounts the hosted facilitator lists in \/supported \(account-hash-d8af1dc2…, account-hash-81d557c9…\) has a testnet main purse, so its testnet fee payer is unknown; not paying \(use CASCET_FACILITATOR=self until it lists one\)$/.test(
+            err.message,
+          ),
+      );
+      assert.deepEqual(read, [HOSTED_MAINNET_SIGNER, HOSTED_TESTNET_SIGNER], "extra.feePayer repeats a signer: read once");
+    });
+
+    test("an unreadable balance stops the run (RPC error, transport failure, malformed answer), whichever account it is", async () => {
+      for (const failure of [rpcError(-32003, "Query failed", "purse not found"), new Error("socket hang up"), rpcResult({})] as Replay[]) {
+        // The first signer listed (mainnet's), and the testnet one after it.
+        for (const [balances, named] of [
+          [{ [HOSTED_MAINNET_SIGNER]: failure }, "d8af1dc2"],
+          [{ [HOSTED_TESTNET_SIGNER]: failure }, "81d557c9"],
+        ] as const) {
+          await assert.rejects(
+            hostedPreflight({ rpc: node(balances), fetchImpl: supportedOk }),
+            (err: unknown) =>
+              err instanceof HostedPreflightError &&
+              new RegExp(
+                `^cannot read the testnet CSPR balance of account-hash-${named}…, listed in the hosted facilitator's /supported \\(.+\\); not paying, retry later$`,
+              ).test(err.message),
+            `${named}: ${JSON.stringify(failure instanceof Error ? failure.message : failure)}`,
+          );
+        }
       }
     });
   });

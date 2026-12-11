@@ -10,7 +10,7 @@ import { NETWORKS } from "./facilitator-env.js";
 import { normalizePayTo } from "./facilitator-core.js";
 import type { TransactionKind } from "./gas-report.js";
 import { SETTLEABLE_STYLES } from "./settlement.js";
-import { parseCli, readCsprBalance, UsageError } from "./testnet-tx.js";
+import { parseCli, readCsprBalanceIfAccount, UsageError } from "./testnet-tx.js";
 import { TESTNET_WCSPR } from "./wcspr.js";
 
 /**
@@ -96,7 +96,8 @@ export const HOSTED_FACILITATOR_URL = DEFAULT_FACILITATOR_URL;
  * A hosted settle cannot be submitted when the hosted fee payer holds less
  * than its gas limit: @x402/casper's default of 2.5 CSPR, which is also the
  * chainspec's minimum balance (`baseline_motes_amount`). On 2026-11-01 the
- * hosted TESTNET fee payer (account-hash-81d557c9…) held 2.145 CSPR.
+ * hosted TESTNET fee payer (account-hash-81d557c9…) held 2.145 CSPR; MAKE has
+ * refilled it since (675.858 CSPR on 2026-12-11).
  */
 export const HOSTED_MIN_FEE_PAYER_MOTES = 2_500_000_000n;
 
@@ -220,19 +221,62 @@ export function assertAssetAllowed(allowedAssets: readonly string[], asset: Demo
   }
 }
 
-/** The fee payer the hosted facilitator names for `network` in GET /supported (`kinds[].extra.feePayer`), if any. */
-export function hostedFeePayer(supported: unknown, network: string): string | undefined {
-  if (typeof supported !== "object" || supported === null) return undefined;
-  const kinds = (supported as { kinds?: unknown }).kinds;
-  if (!Array.isArray(kinds)) return undefined;
-  for (const kind of kinds) {
-    if (typeof kind !== "object" || kind === null) continue;
-    const k = kind as { scheme?: unknown; network?: unknown; extra?: { feePayer?: unknown } };
-    if (k.scheme !== "exact" || k.network !== network) continue;
-    const feePayer = typeof k.extra?.feePayer === "string" ? k.extra.feePayer.toLowerCase().replace(/^account-hash-/, "") : "";
-    if (/^[0-9a-f]{64}$/.test(feePayer)) return feePayer;
+/** The key x402 v2 facilitators list their Casper signers under in GET /supported: the CAIP family. */
+export const CASPER_SIGNER_FAMILY = "casper:*";
+
+/** The part of GET /supported a fee payer was found in. */
+export type HostedFeePayerSource = "signers" | "kinds[].extra.feePayer";
+
+/** A bare lower-case account hash ("account-hash-" and "00" prefixes accepted), or undefined. */
+function accountHashOf(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const hash = value.trim().toLowerCase().replace(/^account-hash-/, "").replace(/^00(?=[0-9a-f]{64}$)/, "");
+  return /^[0-9a-f]{64}$/.test(hash) ? hash : undefined;
+}
+
+/** The accounts that may pay a hosted settle's gas on a network, as GET /supported names them ({@link hostedFeePayerCandidates}). */
+export interface HostedFeePayerCandidates {
+  /** From `signers[network]`, then `signers["casper:*"]`. */
+  signers: string[];
+  /** From `kinds[].extra.feePayer` of the network's `exact` kind. */
+  feePayers: string[];
+}
+
+/**
+ * The accounts that may pay the gas of a hosted settle on `network`, from GET
+ * /supported. `signers` lists them under the network or under its CAIP family
+ * ("casper:*"), where x402 v2 merges the signers of every network, so the
+ * answer does not say which one pays on which network: the caller tells them
+ * apart on-chain ({@link hostedPreflight}). `kinds[].extra.feePayer` of the
+ * network's `exact` kind named exactly one per network until November 2026
+ * (the answer of 2026-12-11 has no `extra`); it is the fallback. Bare
+ * lower-case account hashes, each listed once, in the answer's order; both
+ * lists are empty when the answer names none.
+ */
+export function hostedFeePayerCandidates(supported: unknown, network: string): HostedFeePayerCandidates {
+  const out: HostedFeePayerCandidates = { signers: [], feePayers: [] };
+  if (typeof supported !== "object" || supported === null) return out;
+  const add = (list: string[], value: unknown) => {
+    const hash = accountHashOf(value);
+    if (hash !== undefined && !list.includes(hash)) list.push(hash);
+  };
+  const signers = (supported as { signers?: unknown }).signers;
+  if (typeof signers === "object" && signers !== null) {
+    for (const key of [network, CASPER_SIGNER_FAMILY]) {
+      const listed = Object.hasOwn(signers, key) ? (signers as Record<string, unknown>)[key] : undefined;
+      if (Array.isArray(listed)) for (const signer of listed) add(out.signers, signer);
+    }
   }
-  return undefined;
+  const kinds = (supported as { kinds?: unknown }).kinds;
+  if (Array.isArray(kinds)) {
+    for (const kind of kinds) {
+      if (typeof kind !== "object" || kind === null) continue;
+      const k = kind as { scheme?: unknown; network?: unknown; extra?: unknown };
+      if (k.scheme !== "exact" || k.network !== network || typeof k.extra !== "object" || k.extra === null) continue;
+      add(out.feePayers, (k.extra as { feePayer?: unknown }).feePayer);
+    }
+  }
+  return out;
 }
 
 /** Why the hosted facilitator cannot settle now, judged by its fee payer's balance; undefined when it can. */
@@ -264,7 +308,7 @@ export class HostedPreflightError extends Error {
 }
 
 export interface HostedPreflightDeps {
-  /** Read-only node RPC: the fee payer's CSPR balance. */
+  /** Read-only testnet node RPC: the CSPR balances of the accounts /supported lists. */
   rpc: CasperRpc;
   /** The hosted facilitator. Default {@link HOSTED_FACILITATOR_URL}. */
   url?: string;
@@ -278,6 +322,8 @@ export interface HostedPreflightDeps {
 export interface HostedFeePayerCheck {
   feePayer: string;
   balanceMotes: bigint;
+  /** Where GET /supported named it. */
+  source: HostedFeePayerSource;
 }
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -285,11 +331,18 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 /**
  * Read-only, before anyone signs: the hosted facilitator names a testnet fee
  * payer in GET /supported, and that fee payer holds enough CSPR to submit a
- * settle ({@link hostedFeePayerProblem}). Fails closed: it throws
- * {@link HostedPreflightError} when /supported or the balance cannot be read,
- * when no testnet fee payer is listed, and when the balance is short. A buyer
- * who signs anyway would only get "payment settlement failed", with an
- * authorization that stays valid until it expires.
+ * settle ({@link hostedFeePayerProblem}).
+ *
+ * The testnet fee payer is the listed signer that has a testnet main purse
+ * (`query_balance`): `signers` mixes the mainnet and testnet ones
+ * ({@link hostedFeePayerCandidates}). `kinds[].extra.feePayer` counts only
+ * when no listed signer has one. When several have one, the facilitator may
+ * settle with any of them, so the poorest is checked.
+ *
+ * Fails closed: it throws {@link HostedPreflightError} when /supported or a
+ * balance cannot be read, when no listed account has a testnet purse, and when
+ * the balance is short. A buyer who signs anyway would only get "payment
+ * settlement failed", with an authorization that stays valid until it expires.
  */
 export async function hostedPreflight(deps: HostedPreflightDeps): Promise<HostedFeePayerCheck> {
   const network = "casper:casper-test";
@@ -304,20 +357,43 @@ export async function hostedPreflight(deps: HostedPreflightDeps): Promise<Hosted
       `cannot read the hosted facilitator's /supported (${errorText(err)}), so its testnet fee payer is unchecked; not paying`,
     );
   }
-  const feePayer = hostedFeePayer(supported, network);
-  if (!feePayer) throw new HostedPreflightError(`the hosted facilitator lists no fee payer for ${network} in /supported; not paying`);
-  let balanceMotes: bigint;
-  try {
-    balanceMotes = await readCsprBalance(deps.rpc, feePayer);
-  } catch (err) {
+  const { signers, feePayers } = hostedFeePayerCandidates(supported, network);
+  if (signers.length + feePayers.length === 0) {
     throw new HostedPreflightError(
-      `cannot read the CSPR balance of the hosted facilitator's testnet fee payer (account-hash-${feePayer.slice(0, 8)}…): ` +
-        `${errorText(err)}; not paying`,
+      `the hosted facilitator lists no signer or fee payer for ${network} in /supported; not paying (use CASCET_FACILITATOR=self until it lists one)`,
     );
   }
-  const problem = hostedFeePayerProblem(feePayer, balanceMotes);
-  if (problem) throw new HostedPreflightError(problem);
-  return { feePayer, balanceMotes };
+  const fallback = feePayers.filter(hash => !signers.includes(hash));
+  const tiers: ReadonlyArray<readonly [HostedFeePayerSource, readonly string[]]> = [
+    ["signers", signers],
+    ["kinds[].extra.feePayer", fallback],
+  ];
+  for (const [source, candidates] of tiers) {
+    const onTestnet: Array<{ feePayer: string; balanceMotes: bigint }> = [];
+    for (const feePayer of candidates) {
+      let balanceMotes: bigint | undefined;
+      try {
+        balanceMotes = await readCsprBalanceIfAccount(deps.rpc, feePayer);
+      } catch (err) {
+        throw new HostedPreflightError(
+          `cannot read the testnet CSPR balance of account-hash-${feePayer.slice(0, 8)}…, listed in the hosted facilitator's /supported ` +
+            `(${errorText(err)}); not paying, retry later`,
+        );
+      }
+      if (balanceMotes !== undefined) onTestnet.push({ feePayer, balanceMotes });
+    }
+    if (onTestnet.length === 0) continue;
+    const poorest = onTestnet.reduce((a, b) => (b.balanceMotes < a.balanceMotes ? b : a));
+    const problem = hostedFeePayerProblem(poorest.feePayer, poorest.balanceMotes);
+    if (problem) throw new HostedPreflightError(problem);
+    return { ...poorest, source };
+  }
+  const listed = [...signers, ...fallback];
+  throw new HostedPreflightError(
+    `none of the ${listed.length} account${listed.length === 1 ? "" : "s"} the hosted facilitator lists in /supported ` +
+      `(${listed.map(hash => `account-hash-${hash.slice(0, 8)}…`).join(", ")}) has a testnet main purse, so its testnet fee payer is unknown; ` +
+      "not paying (use CASCET_FACILITATOR=self until it lists one)",
+  );
 }
 
 /**
