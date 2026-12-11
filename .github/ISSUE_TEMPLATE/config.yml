@@ -7,5 +7,5 @@ contact_links:
     url: https://github.com/mericcintosun/CasCet/security/policy
     about: Report a vulnerability privately as described in SECURITY.md (never in a public issue).
   - name: Documentation
-    url: https://github.com/mericcintosun/CasCet/blob/main/docs/README.md
+    url: https://github.com/mericcintosun/CasCet/tree/main/docs
     about: Guides, on-chain addresses and the testing playbook.
