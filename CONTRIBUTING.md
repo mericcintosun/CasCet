@@ -64,6 +64,41 @@ key when you pass `--key /absolute/path/to/key.pem`.
 [`docs/testing-playbook.md`](docs/testing-playbook.md) lists what each check
 proves.
 
+## Maintainer demos
+
+The scripts in `tools/e2e` make real payments on Casper. Except `demo-real-mainnet`, the
+demos sign with the CasCet operator key (`contracts/keys/deployer_secret_key.pem`) by
+default, as fee payer and receipt recorder. That key is not in the repository, so the demos
+run on a maintainer's machine. The buyer in each demo is `tools/e2e/keys/agent.pem` (in
+`demo`, the analyst gateway also pays from `tools/e2e/keys/analyst.pem`). None of the demos
+has a dry run.
+
+| Command (`pnpm --filter @cascet/e2e …`) | What it does | Network |
+|---|---|---|
+| `gen-keys` | writes throwaway ed25519 keys (`agent`, `analyst`, `seller-data`, `seller-analyst`) to `tools/e2e/keys/`, mode 600, and skips any that exist | none |
+| `demo` | a cascade: the agent pays $0.10 for `analyze_portfolio`, which buys data tools from a second gateway. Every hop settles in CX402 (CasCet test token) through CasCet's own facilitator and is recorded in the testnet `ReceiptRegistry`. The run fails unless at least three downstream payments link to the root payment | testnet |
+| `demo-real` | one paid call in CX402, settled by CasCet's own facilitator; prints the gas, refund and net cost of each transaction | testnet |
+| `demo-real-wcspr` | the same in official Wrapped CSPR. With `CASCET_FACILITATOR=hosted` and `CSPR_CLOUD_TOKEN` it settles through the hosted CSPR.cloud facilitator instead | testnet |
+| `agent` | Claude buys data tools within a fixed budget, through the Anthropic API (`ANTHROPIC_API_KEY`) | testnet |
+| `connect-demo` | Claude Code (`claude -p`, logged in on a Max or Pro plan) buys the same tools through `cascet connect` | testnet |
+| `demo-real-mainnet` | one payment on Casper mainnet in CasCet's own token, not Wrapped CSPR. It does not read `contracts/keys/`: it takes `CASCET_FACILITATOR_KEY`, `CASCET_FACILITATOR_TOKEN`, `CASCET_FACILITATOR_STATE_FILE` and, for receipts on chain, `CASCET_RECORDER_KEY` from the environment. See [`docs/mainnet-readiness.md`](docs/mainnet-readiness.md) | mainnet |
+
+Helpers:
+
+- `fund-token <token package hash> <account hash> <amount>` sends tokens, and
+  `wrap-wcspr <cspr>` wraps testnet CSPR into official Wrapped CSPR. Both are dry runs
+  unless you add `--send`, refuse mainnet, and sign with the operator key unless you pass
+  `--key /absolute/path/to/key.pem`. To answer a request for test tokens:
+  `fund-token 3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e <their account hash> <amount> --send`.
+- `settle-report <tx-hash> …` is read-only. It prints the gas limit, consumed gas, refund
+  and net cost of settle transactions (`--network casper:casper` for mainnet).
+- `facilitator` runs CasCet's own facilitator on its own, as the
+  [seller guide](docs/sellers.md#run-the-self-hosted-facilitator) describes.
+
+`pnpm --filter @cascet/dashboard dev` serves the website at http://localhost:3939; the
+demos' gateways push their receipts to it while it runs. Its on-chain views need a
+CSPR.cloud access token in `CSPR_CLOUD_TOKEN`.
+
 ## Tests
 
 TypeScript tests use Node's built-in test runner through `tsx`; no other test
