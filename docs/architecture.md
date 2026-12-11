@@ -173,7 +173,7 @@ Every folder and what it holds is listed once, in
 
 Built with TypeScript on Node.js (pnpm workspaces), `@x402/core` and `@x402/casper` 2.33,
 the MCP TypeScript SDK, Next.js 15 for the website, Python for the second client, and Rust
-with Odra 2.11.0 for the contracts.
+with Odra 2.12.0 for the contracts.
 
 ## Roadmap
 
