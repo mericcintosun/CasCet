@@ -12,6 +12,25 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 
+/** docs/onchain.md on GitHub (the repository is GITHUB_URL in lib/site.ts). */
+const ONCHAIN_DOC_URL = "https://github.com/mericcintosun/CasCet/blob/main/docs/onchain.md";
+
+/**
+ * Routes the simplified site retired (design of 2026-12-11), answered with
+ * 308 Permanent Redirect so links from the README, DoraHacks, X and search
+ * engines keep working. The targets' anchors are part of the page contract:
+ * /tools renders id="public-test-gateway" and /sell renders id="do-it-yourself".
+ * The /playground anchor is the heading "Cascade primitive, proven on mainnet".
+ */
+const retiredRoutes = [
+  { source: "/status", destination: "/tools#public-test-gateway" },
+  { source: "/build", destination: "/sell#do-it-yourself" },
+  { source: "/dashboard", destination: "/tools" },
+  { source: "/explorer", destination: "/tools" },
+  { source: "/playground", destination: `${ONCHAIN_DOC_URL}#cascade-primitive-proven-on-mainnet` },
+  { source: "/withdraw", destination: ONCHAIN_DOC_URL },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ["@cascet/core"],
@@ -20,6 +39,9 @@ const nextConfig = {
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
+  },
+  async redirects() {
+    return retiredRoutes.map((route) => ({ ...route, permanent: true }));
   },
 };
 
