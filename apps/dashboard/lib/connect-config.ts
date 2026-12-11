@@ -33,11 +33,10 @@ export const CLI_PACKAGE = "@cascet/cli";
  * The exact @cascet/cli release every command on this site runs: the first
  * one that enforces CASCET_NETWORK, the payee and token allowlists, the
  * budgets and tool pins, and has `account-hash` (SECURITY.md: 0.1.0 is
- * unsupported). Never "latest" or an open range: npm's latest is 0.1.0, which
- * silently ignores those settings, and an MCP host runs this command with the
- * wallet key at every start, so it must not float to whatever is published
- * next. Until this version is on npm, npx stops with ETARGET instead of
- * running 0.1.0. Raise it on purpose, together with README.md and SECURITY.md.
+ * unsupported, and npm marks it deprecated). Never "latest" or an open range:
+ * 0.1.0 silently ignores those settings, and an MCP host runs this command with
+ * the wallet key at every start, so it must not float to whatever is published
+ * next. Raise it on purpose, together with README.md and SECURITY.md.
  */
 export const CLI_VERSION = "0.1.1";
 export const CLI_SPEC = `${CLI_PACKAGE}@${CLI_VERSION}`;
@@ -311,9 +310,10 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
     out.push({
       level: "danger",
       field: "sellers",
+      // Worded with the page's labels: "Seller accounts", "Tokens", "Most per call", "Most per session", "Advanced".
       message: s.allowAnySeller
-        ? "No seller allowlist: with CASCET_ALLOW_ANY_SELLER=1 the bridge signs a payment to whatever payTo a gateway (or a man-in-the-middle) puts in its 402 challenge."
-        : "No seller allowlist: cascet connect refuses to start without CASCET_ALLOWED_PAYTO. Add the seller's account hash, or explicitly allow any seller.",
+        ? "No seller accounts: with CASCET_ALLOW_ANY_SELLER=1 the bridge pays any seller that a gateway, or anyone in between, names in a payment request."
+        : "No seller accounts: cascet connect refuses to start without CASCET_ALLOWED_PAYTO. Add the seller's account hash, or opt out under Advanced.",
     });
   }
   if (s.allowedAssets.length === 0) {
@@ -321,8 +321,8 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
       level: "danger",
       field: "assets",
       message: s.allowAnySeller
-        ? "No asset allowlist: a hostile 402 can switch the payment to a more valuable token that also supports transfer_with_authorization."
-        : "No asset allowlist: cascet connect refuses to start without CASCET_ALLOWED_ASSETS. Add the token's package hash, or explicitly allow any seller.",
+        ? "No tokens: a hostile gateway can ask to be paid in a more valuable token that this key holds, and the bridge signs it."
+        : "No tokens: cascet connect refuses to start without CASCET_ALLOWED_ASSETS. Add the token's package hash, or opt out under Advanced.",
     });
   }
   if (!s.maxPerCallRaw || !s.maxSessionRaw) {
@@ -331,15 +331,15 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
       level: "danger",
       field: "budget",
       message: s.allowUnlimitedBudget
-        ? `No ${missing} cap: with CASCET_ALLOW_UNLIMITED_BUDGET=1 the bridge keeps paying until the key's balance is gone.`
-        : `No ${missing} cap: cascet connect refuses to start without CASCET_MAX_PER_CALL and CASCET_MAX_SESSION. Set both, or explicitly allow an unlimited budget.`,
+        ? `No ${missing} limit: with CASCET_ALLOW_UNLIMITED_BUDGET=1 the bridge keeps paying until the key's balance is gone.`
+        : `No ${missing} limit: cascet connect refuses to start without CASCET_MAX_PER_CALL and CASCET_MAX_SESSION. Set both, or opt out under Advanced.`,
     });
   }
   if (s.maxPerCallRaw && s.maxSessionRaw && BigInt(s.maxPerCallRaw) > BigInt(s.maxSessionRaw)) {
     out.push({
       level: "warning",
       field: "budget",
-      message: "The per-call cap is larger than the session cap; the session cap binds first.",
+      message: "Most per call is larger than most per session, so the session limit applies first.",
     });
   }
   // The CLI keeps one session budget per token, and once a token's budget is spent it pays in the next
@@ -350,22 +350,22 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
       level: "warning",
       field: "budget",
       message:
-        `The session cap applies to each token on its own, as ${s.maxSessionRaw} raw units: with ${n} tokens allowlisted, one running ` +
+        `The session limit applies to each token on its own, as ${s.maxSessionRaw} raw units: with ${n} tokens allowlisted, one running ` +
         "bridge can pay up to that in every one of them in a session, and for a token with fewer decimals it is more whole tokens. " +
-        "Allowlist one token to keep the total within the cap.",
+        "Allow one token to keep the total within the limit.",
     });
   } else if (s.maxSessionRaw && s.allowedAssets.length === 0 && s.allowAnySeller) {
     out.push({
       level: "warning",
       field: "budget",
-      message: "The session cap applies to each token on its own, and without a token allowlist the bridge pays in any token: the cap bounds no total.",
+      message: "The session limit applies to each token on its own, and with no tokens listed the bridge pays in any token: the limit bounds no total.",
     });
   }
   if (s.network === "mainnet") {
     out.push({
       level: "warning",
       field: "network",
-      message: "Mainnet: every call spends real tokens from this key. Start with small caps and a key that holds only what you are willing to spend.",
+      message: "Mainnet: every paid call spends tokens that have value from this key. Start with small limits and a key that holds only what you are willing to spend.",
     });
   }
   if (gatewayIsLocal) {
@@ -389,7 +389,7 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
       level: "info",
       field: "key",
       message:
-        "The tool pin file path is relative, so it depends on the directory the MCP client starts the bridge in. Use an absolute path or ~/…, or leave it empty for the CLI default (~/.cascet/tool-pins.json).",
+        "The tool pin file path is relative, so it depends on the folder the MCP host starts the bridge in. Use a full path or ~/…, or leave it empty for the default (~/.cascet/tool-pins.json).",
     });
   }
   return out;
@@ -698,4 +698,74 @@ export function perCallHint(capRaw: string, token: QuotedToken, testnet: boolean
   }
   if (above === 0) return `Every tool on this gateway costs ${amount(max)} or less, so this limit lets each call through.`;
   return `${above} of the ${prices.length} tools on this gateway ${above === 1 ? "costs" : "cost"} more than ${amount(cap)}, so calls to ${above === 1 ? "it" : "them"} are refused.`;
+}
+
+/** The hints under "Most per call" and "Most per session" for one gateway. */
+export interface LimitHints {
+  /** "≈ $" of each limit at the seller's rate, as "0.0017"; null without a rate. */
+  perCallUsd: string | null;
+  sessionUsd: string | null;
+  /** The rate and the date it was read, for the line under both limits. */
+  rate: string | null;
+  /** perCallHint for the one allowed token this gateway prices. */
+  perCall: string | null;
+  /** Set when that token's decimals differ from the form's; the other hints are null then. */
+  decimals: string | null;
+  /** Set when this gateway accepts none of the allowed tokens. */
+  tokens: string | null;
+}
+
+const NO_HINTS: LimitHints = { perCallUsd: null, sessionUsd: null, rate: null, perCall: null, decimals: null, tokens: null };
+
+/**
+ * What the limits mean on a quoted gateway. Hints need exactly one allowed
+ * token that the gateway prices: with several, the per-token session totals
+ * and the gateway's choice of token make one line misleading (the setup's
+ * warnings cover that case). "≈ $" is only shown for the official token, at
+ * the seller's rate: CasCet's test token has no value.
+ */
+export function limitHints(
+  quote: GatewayQuote | null,
+  allowedAssets: readonly string[],
+  decimals: number,
+  perCallRaw: string | null,
+  sessionRaw: string | null,
+): LimitHints {
+  if (!quote) return NO_HINTS;
+  const quoted = quote.tokens.filter((t) => allowedAssets.includes(t.asset));
+  if (quoted.length === 0) {
+    return allowedAssets.length > 0
+      ? { ...NO_HINTS, tokens: "This gateway accepts none of these tokens, so every paid call is refused." }
+      : NO_HINTS;
+  }
+  if (quoted.length > 1) return NO_HINTS;
+  const t = quoted[0]!;
+  const known = knownToken(t.asset);
+  if (t.decimals !== decimals) {
+    return {
+      ...NO_HINTS,
+      decimals: `${known?.label ?? t.symbol} has ${t.decimals} decimals, but the limits are converted with ${decimals}. Set Token decimals under Advanced to ${t.decimals}.`,
+    };
+  }
+  const perUsd = known?.issuer === "official" ? t.perUsd : null;
+  const date = formatQuoteDate(quote.asOf);
+  return {
+    perCallUsd: perUsd && perCallRaw ? approxUsd(perCallRaw, t.decimals, perUsd) : null,
+    sessionUsd: perUsd && sessionRaw ? approxUsd(sessionRaw, t.decimals, perUsd) : null,
+    rate: perUsd ? `Dollar amounts use the seller's rate of ${perUsd} ${t.symbol} per US dollar${date ? `, read ${date}` : ""}.` : null,
+    perCall: perCallRaw ? perCallHint(perCallRaw, t, connectNetworkOf(quote.network) === "testnet") : null,
+    decimals: null,
+    tokens: null,
+  };
+}
+
+/** "3 paid tools, 5.85 to 11.7 WCSPR a call": the gateway's preferred token with a price for every tool, or null. */
+export function priceSummary(quote: GatewayQuote): string | null {
+  const t = quote.tokens.find((x) => x.pricesRaw.length > 0);
+  if (!t) return null;
+  const prices = t.pricesRaw.map((p) => BigInt(p));
+  const min = prices.reduce((a, b) => (b < a ? b : a));
+  const max = prices.reduce((a, b) => (b > a ? b : a));
+  const range = min === max ? rawToTokens(min, t.decimals) : `${rawToTokens(min, t.decimals)} to ${rawToTokens(max, t.decimals)}`;
+  return `${prices.length} paid ${prices.length === 1 ? "tool" : "tools"}, ${range} ${t.symbol} a call`;
 }

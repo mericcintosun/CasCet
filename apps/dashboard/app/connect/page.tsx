@@ -1,29 +1,59 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
+import { BeforeYouStart } from "@/components/connect/before-you-start";
 import { ConnectBuilder } from "@/components/connect/connect-builder";
+import { gatewayQuote, type GatewayQuote } from "@/lib/connect-config";
+import { tokenSuggestions } from "@/lib/connect-tokens";
+import { getGatewayPrices } from "@/lib/gateway-prices";
+import { CONNECT_PRESETS, getGateway } from "@/lib/gateways";
 
-export const metadata = {
-  alternates: { canonical: "/connect" },
-  title: "Connect",
+// The live prices behind "≈ $" and the per-call hint: rebuilt as often as lib/gateway-prices.ts reads them.
+export const revalidate = 120;
+
+const TITLE = "Set your agent's spending limits";
+
+export const metadata: Metadata = {
+  title: TITLE,
   description:
-    "Set a buyer's budget and policy for paid MCP tools: seller and token allowlists, per-call and session caps, as a cascet connect command or an MCP client config.",
+    "Choose who your AI agent may pay, in which token and how much, then copy one line into Claude Code, Cursor or any MCP host.",
+  alternates: { canonical: "/connect" },
 };
 
-export default function ConnectPage() {
-  // The root layout puts this inside the shared header, <main id="main"> and the footer,
-  // and stretches <main> to fill the screen.
+/** The live prices of every preset's gateway, condensed for the builder. A gateway that cannot be read is left out. */
+async function presetQuotes(): Promise<GatewayQuote[]> {
+  const ids = [...new Set(Object.values(CONNECT_PRESETS).map((p) => p.gatewayId))];
+  const quotes = await Promise.all(
+    ids.map(async (id) => {
+      const gateway = getGateway(id);
+      return gateway ? gatewayQuote(gateway, await getGatewayPrices(gateway)) : null;
+    }),
+  );
+  return quotes.filter((q): q is GatewayQuote => q !== null);
+}
+
+export default async function ConnectPage() {
+  const quotes = await presetQuotes();
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Connect an agent, with a budget</h1>
-        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-          <code className="text-xs">cascet connect</code> lets Claude, Cursor or any MCP host call paid tools: it answers each
-          x402 challenge by signing a payment from your agent&apos;s key. Decide here who it may pay, in which token, and how much
-          per call and per session, then copy the command or the MCP client config.
+    <div className="mx-auto max-w-4xl space-y-12 px-4 py-10 sm:px-6 sm:py-14">
+      <div className="space-y-3">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{TITLE}</h1>
+        <p className="text-pretty text-muted-foreground">
+          Pick a gateway, decide who your agent may pay, in which token and how much, then copy one line into Claude Code, Cursor or
+          any MCP host. Everything runs in your browser; nothing is sent anywhere.
         </p>
       </div>
 
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-        <ConnectBuilder />
+      <BeforeYouStart />
+
+      {/* useSearchParams: the form is rendered in the browser, from the link's ?preset= and other parameters. */}
+      <Suspense
+        fallback={
+          <p role="status" className="min-h-[40rem] text-sm text-muted-foreground">
+            Loading the form…
+          </p>
+        }
+      >
+        <ConnectBuilder quotes={quotes} suggestions={tokenSuggestions()} />
       </Suspense>
     </div>
   );

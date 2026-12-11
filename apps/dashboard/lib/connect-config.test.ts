@@ -30,10 +30,12 @@ import {
   KEYGEN_COMMAND,
   KEYGEN_SCRIPT,
   knownToken,
+  limitHints,
   listedSellerName,
   perCallHint,
   presetLimitValues,
   PRESET_TAB_LABELS,
+  priceSummary,
   rawToTokens,
   readConnectPrefill,
   readConnectStart,
@@ -638,6 +640,58 @@ test("the per-call hint: below every price the first call is refused, and it nam
   );
   assert.equal(perCallHint(rawOf("1"), { ...t, pricesRaw: [] }, true), null, "no prices, no claim");
   assert.equal(perCallHint("1.5", t, true), null);
+});
+
+test("the limit hints of the test preset: ≈ $ at the seller's dated rate, and the refused first call", () => {
+  assert.deepEqual(limitHints(QUOTE, PRESET.allowedAssets, PRESET.decimals, PRESET.maxPerCallRaw, PRESET.maxSessionRaw), {
+    perCallUsd: "0.0017",
+    sessionUsd: "0.10",
+    rate: "Dollar amounts use the seller's rate of 585 WCSPR per US dollar, read 11 Dec 2026.",
+    perCall:
+      "1 WCSPR is below every price on this gateway, so your first call is refused. That is the limit working. Got test tokens? Set 12 and ask again.",
+    decimals: null,
+    tokens: null,
+  });
+  const twelve = limitHints(QUOTE, PRESET.allowedAssets, 9, rawOf("12"), null);
+  assert.equal(twelve.perCallUsd, "0.021");
+  assert.equal(twelve.sessionUsd, null, "no session limit, no ≈ $");
+  assert.match(twelve.perCall!, /^Every tool on this gateway costs 11\.7 WCSPR or less/);
+});
+
+test("the limit hints stay quiet when one line would mislead", () => {
+  const none = { perCallUsd: null, sessionUsd: null, rate: null, perCall: null, decimals: null, tokens: null };
+  const cap = PRESET.maxPerCallRaw;
+  assert.deepEqual(limitHints(null, PRESET.allowedAssets, 9, cap, cap), none, "prices not read");
+  assert.deepEqual(limitHints(QUOTE, [], 9, cap, cap), none, "no token allowed yet");
+  assert.deepEqual(limitHints(QUOTE, [WCSPR_TESTNET, CX402], 9, cap, cap), none, "two tokens: the setup warns instead");
+  assert.deepEqual(
+    limitHints(QUOTE, [OFFICIAL_WCSPR["casper:casper"]], 9, cap, cap),
+    { ...none, tokens: "This gateway accepts none of these tokens, so every paid call is refused." },
+  );
+  assert.deepEqual(limitHints(QUOTE, [WCSPR_TESTNET], 6, cap, cap), {
+    ...none,
+    decimals: "Wrapped CSPR (official, testnet) has 9 decimals, but the limits are converted with 6. Set Token decimals under Advanced to 9.",
+  });
+  // CasCet's test token: the refusal hint, but no dollar amount for a token with no value.
+  const cx = limitHints(QUOTE, [CX402], 9, rawOf("0.25"), rawOf("5"));
+  assert.equal(cx.perCallUsd, null);
+  assert.equal(cx.sessionUsd, null);
+  assert.equal(cx.rate, null);
+  assert.equal(cx.perCall, "0.25 CX402 is below every price on this gateway, so your first call is refused. That is the limit working. Got test tokens? Set 1 and ask again.");
+  // A quote without dollar prices (/pricing could not be read): no ≈ $, the refusal hint still holds.
+  const noUsd = { ...QUOTE!, tokens: QUOTE!.tokens.map((t) => ({ ...t, perUsd: null })) };
+  const h = limitHints(noUsd, PRESET.allowedAssets, 9, cap, cap);
+  assert.equal(h.rate, null);
+  assert.equal(h.perCallUsd, null);
+  assert.match(h.perCall!, /^1 WCSPR is below every price/);
+  assert.equal(limitHints({ ...QUOTE!, asOf: "garbage" }, PRESET.allowedAssets, 9, cap, cap).rate, "Dollar amounts use the seller's rate of 585 WCSPR per US dollar.");
+});
+
+test("the price summary names the preferred token's range, or nothing without full prices", () => {
+  assert.equal(priceSummary(QUOTE!), "3 paid tools, 5.85 to 11.7 WCSPR a call");
+  const one = { ...QUOTE!, tokens: [{ ...wcsprQuote(), pricesRaw: ["5850000000"] }] };
+  assert.equal(priceSummary(one), "1 paid tool, 5.85 WCSPR a call");
+  assert.equal(priceSummary({ ...QUOTE!, tokens: QUOTE!.tokens.map((t) => ({ ...t, pricesRaw: [] })) }), null);
 });
 
 test("tokens and sellers are named from the registry: official Wrapped CSPR, CX402 as CasCet's test token", () => {
