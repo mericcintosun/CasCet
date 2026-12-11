@@ -1,10 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import { canonicalJson, grantText, policySha256, sha256Hex, teamPolicyText, verifyCasperText, type GrantV1, type TeamPolicyV1 } from "@cascet/client";
-import { Router, type NextFunction, type Request, type Response } from "express";
+import { Router, type NextFunction, type Request, type RequestHandler, type Response } from "express";
 import { z } from "zod";
 import { normalizePublicKey } from "../auth.js";
 import { CloudHttpError, sendError, type CloudContext, type CloudModule } from "../context.js";
-import { byIp, rateLimit } from "../rate-limit.js";
+import { byAccount, byAgent, byIp, rateLimit } from "../rate-limit.js";
 import { ACCOUNT_HASH_RE, AMOUNT_RE, ASSET_RE, checkTeamPolicy, MAX_POLICY_DAYS, NETWORK_RE } from "./policy-check.js";
 
 /**
@@ -78,6 +78,20 @@ export const MAX_GRANT_USES = 10;
 export const MAX_GRANT_MINUTES = 60;
 export const MAX_REPORT_ITEMS = 50;
 export const MAX_REPORT_ROWS = 5000;
+/** Spend reports one agent may send in 24 h, and pending approvals it may hold. */
+export const MAX_REPORTS_PER_DAY = 2000;
+export const MAX_PENDING_APPROVALS = 10;
+/** After a revocation, payments whose authorization ran out within this long may still be reported. */
+export const REVOKED_REPORT_WINDOW_MS = 60 * 60_000;
+/** Spend reports older than this are deleted (daily). */
+export const REPORT_RETENTION_DAYS = 400;
+
+/** validBefore of a report item (unix seconds, as a number or digits) in ms; undefined when absent or odd. */
+function validBeforeMs(value: unknown): number | undefined {
+  const n = typeof value === "number" ? value : typeof value === "string" && /^\d{1,13}$/.test(value) ? Number(value) : Number.NaN;
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  return n > 1e12 ? n : n * 1000;
+}
 const SIGNATURE_RE = /^[0-9a-f]{128,130}$/;
 const TEAM_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const PLAN_OK = new Set(["active", "pilot", "grace"]);
@@ -269,17 +283,26 @@ export function createTeamsRouter(ctx: CloudContext): Router {
     if (named !== undefined && named !== agent.team) throw bad("team_mismatch", "the team does not match the signed team header");
     const team = teamById(agent.team);
     if (!team) throw new CloudHttpError(404, "not_found", "no such team");
-    const row = sql.prepare("SELECT state FROM team_agents WHERE team_id = ? AND public_key = ?").get(team.id, agent.publicKey) as
-      | { state: "active" | "revoked" }
+    const row = sql.prepare("SELECT state, revoked_at FROM team_agents WHERE team_id = ? AND public_key = ?").get(team.id, agent.publicKey) as
+      | { state: "active" | "revoked"; revoked_at: string | null }
       | undefined;
     if (!row) throw new CloudHttpError(403, "not_enrolled", "this agent key is not enrolled in the team");
     if (opts.active && row.state !== "active") throw new CloudHttpError(403, "agent_revoked", "this agent key was revoked by a team admin");
     sql.prepare("UPDATE team_agents SET last_seen_at = ? WHERE team_id = ? AND public_key = ?").run(nowIso(), team.id, agent.publicKey);
-    return { team, state: row.state };
+    return { team, state: row.state, revokedAt: row.state === "revoked" ? (row.revoked_at ?? nowIso()) : undefined };
   }
 
-  const session = ctx.auth.requireSession();
-  const agentAuth = ctx.auth.requireAgent();
+  const chain =
+    (first: RequestHandler, second: RequestHandler): RequestHandler =>
+    (req, res, next) =>
+      first(req, res, err => (err ? next(err) : second(req, res, next)));
+  const sessionAuth = ctx.auth.requireSession();
+  const accountLimit = rateLimit({ perMinute: 60, key: byAccount });
+  /** Session, then a per-account limit (an attacker rotating IPs still has one account). */
+  const session = chain(sessionAuth, accountLimit);
+  const agentLimit = rateLimit({ perMinute: 60, key: byAgent });
+  const agentAuth = chain(ctx.auth.requireAgent(), agentLimit);
+  const joinAuth = chain(ctx.auth.requireAgent({ enrolled: false }), agentLimit);
 
   // ---------- teams (bearer) ----------
 
@@ -292,6 +315,11 @@ export function createTeamsRouter(ctx: CloudContext): Router {
     const id = `team_${randomBytes(8).toString("hex")}`;
     const at = nowIso();
     db.tx(() => {
+      // The team plan is priced per team.
+      const owned = sql.prepare("SELECT COUNT(*) AS n FROM teams WHERE account_id = ?").get(info.accountId) as { n: number };
+      if (Number(owned.n) >= config.teams.maxTeamsPerAccount) {
+        throw new CloudHttpError(403, "plan_limit", `your team plan covers ${config.teams.maxTeamsPerAccount} team(s); each team needs its own plan`);
+      }
       sql.prepare("INSERT INTO teams(id, account_id, name, frozen, created_at) VALUES (?,?,?,0,?)").run(id, info.accountId, name, at);
       sql.prepare("INSERT INTO team_members(team_id, public_key, role, added_at) VALUES (?,?,'admin',?)").run(id, info.publicKey, at);
     });
@@ -413,7 +441,9 @@ export function createTeamsRouter(ctx: CloudContext): Router {
   r.post("/v1/teams/:id/agents/:key/revoke", session, (req, res) => {
     const team = access(req, "admin");
     const publicKey = normalizePublicKey(req.params.key);
-    const out = sql.prepare("UPDATE team_agents SET state = 'revoked' WHERE team_id = ? AND public_key = ?").run(team.id, publicKey);
+    const out = sql
+      .prepare("UPDATE team_agents SET state = 'revoked', revoked_at = COALESCE(revoked_at, ?) WHERE team_id = ? AND public_key = ?")
+      .run(nowIso(), team.id, publicKey);
     if (Number(out.changes) === 0) throw new CloudHttpError(404, "not_found", "no such agent in this team");
     ctx.audit(req.cloud!.publicKey, "team.agent.revoke", team.id, { publicKey });
     res.json({ agent: publicKey, state: "revoked" });
@@ -602,7 +632,7 @@ export function createTeamsRouter(ctx: CloudContext): Router {
 
   // ---------- agents (agent-signed) ----------
 
-  r.post("/v1/agents/join", agentAuth, (req, res) => {
+  r.post("/v1/agents/join", joinAuth, (req, res) => {
     const agent = req.agent!;
     const body = parse(z.strictObject({ team: z.string(), invite: z.string().regex(/^[A-Za-z0-9_-]{10,64}$/), label: label.optional() }), bodyOf(req), "bad_join");
     if (body.team !== agent.team) throw bad("team_mismatch", "the team does not match the signed team header");
@@ -672,6 +702,12 @@ export function createTeamsRouter(ctx: CloudContext): Router {
         )
         .get(team.id, requestSha, agentKey, at) as ApprovalRow | undefined;
       if (reusable) return { row: reusable, created: false };
+      const pending = sql
+        .prepare("SELECT COUNT(*) AS n FROM approvals WHERE team_id = ? AND agent_key = ? AND status = 'pending'")
+        .get(team.id, agentKey) as { n: number };
+      if (Number(pending.n) >= MAX_PENDING_APPROVALS) {
+        throw new CloudHttpError(429, "too_many_pending", `this agent already has ${MAX_PENDING_APPROVALS} approvals waiting; wait for an answer`);
+      }
       const id = `A-${randomBytes(8).toString("hex")}`;
       const expiresAt = new Date(ctx.now().getTime() + config.teams.approvalTtlMinutes * 60_000).toISOString();
       sql
@@ -713,8 +749,17 @@ export function createTeamsRouter(ctx: CloudContext): Router {
       bodyOf(req),
       "bad_report",
     );
-    const { team } = agentTeam(req, body.team, { active: false });
+    const { team, revokedAt } = agentTeam(req, body.team, { active: false });
     const agent = req.agent!;
+    const since = new Date(ctx.now().getTime() - 86_400_000).toISOString();
+    const recent = sql
+      .prepare("SELECT COUNT(*) AS n FROM spend_reports WHERE team_id = ? AND agent_key = ? AND created_at > ?")
+      .get(team.id, agent.publicKey, since) as { n: number };
+    if (Number(recent.n) + body.items.length > MAX_REPORTS_PER_DAY) {
+      throw new CloudHttpError(429, "report_cap", `at most ${MAX_REPORTS_PER_DAY} spend reports per agent per 24 hours`);
+    }
+    // A revoked agent may still report payments it signed before the revocation, nothing later.
+    const reportDeadlineMs = revokedAt ? Date.parse(revokedAt) + REVOKED_REPORT_WINDOW_MS : undefined;
     const items = body.items.map((raw, i) => {
       const parsed = reportItemSchema.safeParse(raw);
       if (!parsed.success) throw bad("bad_report", `items.${i}.${zodReason(parsed.error)}`);
@@ -723,6 +768,12 @@ export function createTeamsRouter(ctx: CloudContext): Router {
       const payTo = normalizeAccountHash(item.payTo);
       if (!payer || !payTo) throw bad("bad_report", `items.${i}: payer and payTo are account hashes`);
       if (payer !== agent.accountHash) throw new CloudHttpError(403, "payer_mismatch", `items.${i}: an agent reports only its own payments`);
+      if (reportDeadlineMs !== undefined) {
+        const beforeMs = validBeforeMs(item.validBefore);
+        if (beforeMs === undefined || beforeMs > reportDeadlineMs) {
+          throw new CloudHttpError(403, "agent_revoked", `items.${i}: this agent key was revoked; only payments signed before that can be reported`);
+        }
+      }
       return { ...item, payer, payTo, nonce: item.nonce.toLowerCase().replace(/^0x/, "") };
     });
     const insert = sql.prepare(
@@ -759,4 +810,26 @@ export function createTeamsRouter(ctx: CloudContext): Router {
   return r;
 }
 
-export const module: CloudModule = { routes: createTeamsRouter };
+/** Delete spend reports older than REPORT_RETENTION_DAYS; returns how many went. */
+export function pruneSpendReports(ctx: Pick<CloudContext, "db" | "now">): number {
+  const cutoff = new Date(ctx.now().getTime() - REPORT_RETENTION_DAYS * 86_400_000).toISOString();
+  return Number(ctx.db.sql.prepare("DELETE FROM spend_reports WHERE created_at < ?").run(cutoff).changes);
+}
+
+export const module: CloudModule = {
+  routes: createTeamsRouter,
+  async start(ctx) {
+    const prune = () => {
+      try {
+        const n = pruneSpendReports(ctx);
+        if (n > 0) ctx.log.info(`teams: deleted ${n} spend reports older than ${REPORT_RETENTION_DAYS} days`);
+      } catch (err) {
+        ctx.log.error(`teams: pruning spend reports failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    };
+    prune();
+    const timer = setInterval(prune, 86_400_000);
+    timer.unref();
+    return { close: async () => clearInterval(timer) };
+  },
+};

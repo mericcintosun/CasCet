@@ -151,6 +151,10 @@ describe("teams: create and members", () => {
     team1 = a.body.id;
     const b = await api(owner2Token, "POST", "/v1/teams", { name: "Team two" });
     team2 = b.body.id;
+    // The team plan is per team: a second team needs a second plan.
+    const extra = await api(ownerToken, "POST", "/v1/teams", { name: "Team three" });
+    assert.equal(extra.status, 403);
+    assert.equal(extra.body.error.code, "plan_limit");
     assert.equal((await api(ownerToken, "POST", `/v1/teams/${team1}/members`, { publicKey: approver.publicKey, role: "approver" })).status, 200);
     assert.equal((await api(ownerToken, "POST", `/v1/teams/${team1}/members`, { publicKey: viewer.publicKey, role: "viewer" })).status, 200);
     const down = await api(ownerToken, "POST", `/v1/teams/${team1}/members`, { publicKey: owner.publicKey, role: "approver" });
@@ -362,10 +366,34 @@ describe("teams: approvals and grants", () => {
     const status = await agent(agentB, team1, "GET", `/v1/agents/me/policy?team=${team1}`);
     assert.equal(status.body.status.state, "revoked");
     assert.equal((await agent(agentB, team1, "POST", "/v1/agents/me/approvals", approvalRequest(team1))).body.error.code, "agent_revoked");
+    // A revoked agent may report payments signed before the revocation, never later ones.
+    const report = (validBefore: string) => ({
+      team: team1,
+      items: [{ nonce: randomBytes(32).toString("hex"), payer: agentB.accountHash, payTo: SELLER, asset: TEST_WCSPR, network: "casper:casper-test", amountRaw: "1", validBefore }],
+    });
+    const nowS = Math.floor(clock / 1000);
+    assert.equal((await agent(agentB, team1, "POST", "/v1/agents/me/reports", report(String(nowS + 60)))).status, 200);
+    const late = await agent(agentB, team1, "POST", "/v1/agents/me/reports", report(String(nowS + 7200)));
+    assert.equal(late.status, 403);
+    assert.equal(late.body.error.code, "agent_revoked");
+    cloud.ctx.db.sql.prepare("DELETE FROM spend_reports WHERE agent_key = ?").run(agentB.publicKey);
     assert.equal((await api(ownerToken, "POST", `/v1/teams/${team1}/freeze`, {})).body.frozen, true);
     assert.equal((await agent(agentA, team1, "POST", "/v1/agents/me/approvals", approvalRequest(team1, "1"))).body.error.code, "team_frozen");
     assert.equal((await agent(agentA, team1, "GET", `/v1/agents/me/policy?team=${team1}`)).body.status.frozen, true);
     assert.equal((await api(ownerToken, "POST", `/v1/teams/${team1}/freeze`, { frozen: false })).body.frozen, false);
+  });
+});
+
+describe("teams: caps", () => {
+  it("an agent holds at most 10 pending approvals", async () => {
+    const codes: number[] = [];
+    for (let i = 0; i < 12; i++) codes.push((await agent(agentA, team1, "POST", "/v1/agents/me/approvals", approvalRequest(team1, String(3000 + i)))).status);
+    assert.ok(codes.includes(429), JSON.stringify(codes));
+    const pending = cloud.ctx.db.sql
+      .prepare("SELECT COUNT(*) AS n FROM approvals WHERE team_id = ? AND agent_key = ? AND status = 'pending'")
+      .get(team1, agentA.publicKey) as { n: number };
+    assert.equal(Number(pending.n), 10);
+    cloud.ctx.db.sql.prepare("UPDATE approvals SET status = 'denied' WHERE team_id = ? AND agent_key = ? AND status = 'pending'").run(team1, agentA.publicKey);
   });
 });
 
