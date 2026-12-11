@@ -19,6 +19,11 @@ export interface HoverPopoverProps {
   openDelay?: number;
   /** Milliseconds before it closes once the mouse has left trigger and popover. Default 140. */
   closeDelay?: number;
+  /**
+   * Also open when the trigger gets keyboard focus, as a hover card does, without moving focus (Tab away or Escape
+   * closes it). For triggers a keyboard reads by tabbing through them, such as the nodes of a diagram.
+   */
+  openOnFocus?: boolean;
 }
 
 /**
@@ -39,11 +44,14 @@ export function HoverPopover({
   align = "center",
   openDelay = 160,
   closeDelay = 140,
+  openOnFocus = false,
 }: HoverPopoverProps) {
   const [open, setOpen] = React.useState(false);
   // Opened by a press (focus moves in and goes back on close), not by hover. A ref: the close-focus handler
   // runs after the state update and must still see how the popover was opened.
   const pinned = React.useRef(false);
+  // When focus was last handed back to the trigger by a closing popover: that focus must not open it again.
+  const returnedAt = React.useRef(0);
   const timer = React.useRef<number | undefined>(undefined);
 
   const clear = () => window.clearTimeout(timer.current);
@@ -72,6 +80,12 @@ export function HoverPopover({
         aria-label={triggerLabel}
         onPointerEnter={hoverOpen}
         onPointerLeave={hoverClose}
+        onFocus={(event) => {
+          if (!openOnFocus || pinned.current || performance.now() - returnedAt.current < 200) return;
+          if (!event.currentTarget.matches(":focus-visible")) return;
+          clear();
+          setOpen(true);
+        }}
         onClick={(event) => {
           // Radix toggles on click; a click on a hover-opened popover pins it instead of closing it.
           event.preventDefault();
@@ -100,6 +114,7 @@ export function HoverPopover({
         }}
         onCloseAutoFocus={(event) => {
           if (!pinned.current) event.preventDefault();
+          else returnedAt.current = performance.now();
           pinned.current = false;
         }}
         className={contentClassName}

@@ -1,52 +1,60 @@
 /**
  * Strings of the home page's payment flow diagram (components/pages/home/flow, section #how-it-works) in English:
- * the source of FlowDictionary. The section's title and the three step captions come from home.how (homeView);
- * the refusal line under the canvas is program output (refusalOutput in lib/home-view.ts) and stays English.
- * The Casper rail is labelled "Casper" by the component (a name, the same in every language); the replay button
- * reads common.ui.replay (useI18n()).
+ * the source of FlowDictionary. Plain words for a first-time visitor: no protocol names, no amounts. The section's
+ * title and the three step captions come from home.how (homeView); the replay button reads common.ui.replay.
  */
 export const flow = {
   /** Accessible name of the diagram. */
-  label: "How a paid tool call travels",
+  label: "How a paid call works",
+  /** Accessible name of the list of the three steps beside the diagram (each one plays the diagram from there). */
+  stepsLabel: "Three steps",
+  /** One line under the canvas until a run has an outcome. */
+  hint: "Tap or point at any part to see what it does.",
   controls: {
-    /** Accessible name of the paid/refused toggle. */
+    /** Accessible name of the paid/blocked toggle. */
     label: "Show a call",
     paid: "Paid call",
-    refused: "Refused call",
+    refused: "Blocked call",
+    /** The pause button of the auto-playing diagram. */
+    pause: "Pause",
+    play: "Play",
   },
-  /** The nodes, left to right. `note` is the one sentence of the node's popover. */
+  /** The four parts of the diagram. `note` is the one line of the part's popover; CasCet's label is its name. */
   nodes: {
     agent: {
-      label: "Your agent",
-      note: "Claude Code, Cursor or any MCP client. It calls a tool and gets a price back.",
+      label: "Your AI agent",
+      note: "It uses tools as usual. Some of them cost a little per use.",
     },
-    bridge: {
-      label: "CasCet bridge",
-      note: "Runs on your computer. It checks the price against your four limits and signs only what fits.",
+    cascet: {
+      note: "Runs on your computer and checks every price against your limits before it pays.",
     },
-    gateway: {
-      label: "Gateway",
-      note: "Stands in front of the seller's tools. It names the price and lets the call through once it is paid.",
-    },
-    seller: {
-      label: "Seller",
-      note: "The MCP server with the paid tools. The payment goes straight to the seller's account.",
+    tool: {
+      label: "The paid tool",
+      note: "A tool someone else runs, with a small price per use.",
     },
     casper: {
-      note: "Each payment settles on Casper in seconds. The facilitator pays the network fee.",
+      label: "Casper test network",
+      note: "Every payment is recorded here, in public. Today it is a test network; mainnet is not open yet.",
     },
   },
-  /** The four rings of the bridge node. */
+  /** The four limits on CasCet, in the order it checks them. */
   limits: {
-    payTo: "Who it pays",
+    payTo: "Who it can pay",
     asset: "Which token",
-    perCall: "Per call",
-    perSession: "Per session",
+    perCall: "Most per call",
+    perSession: "Most per session",
+  },
+  /** What a checklist row's mark means, for screen readers (the mark itself is ✓, ✗ or a dash). */
+  check: {
+    waiting: "not checked yet",
+    pass: "OK",
+    fail: "blocked",
+    skip: "not checked",
   },
   /** The line under the canvas when a run ends. */
   outcome: {
-    paid: "Paid. The seller answers, and the payment settles on Casper.",
-    refused: "Refused at your per-call limit. Nothing was signed.",
+    paid: "Paid. The tool answers, and the payment is recorded on Casper.",
+    refused: "Blocked: over your per-call limit. Nothing was paid.",
   },
 };
 
