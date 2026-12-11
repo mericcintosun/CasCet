@@ -14,17 +14,36 @@ updates:
     commit-message:
       prefix: "deps"
     groups:
-      # Minor and patch bumps travel together; every major bump gets its own PR,
-      # so one breaking release no longer blocks all the others.
+      # The x402 payment SDK (@x402/*) is on the path of every payment, so its
+      # minor and patch releases get one pull request of their own instead of
+      # riding along with routine bumps. Treat each one as a planned
+      # migration: read the release notes and run the payment tests before
+      # merging. Keep this group first: a dependency joins the first group it
+      # matches.
+      payment-sdk:
+        update-types: ["minor", "patch"]
+        patterns: ["@x402/*"]
+      # Other minor and patch bumps travel together; every major bump gets its
+      # own PR, so one breaking release no longer blocks all the others.
       js-minor-and-patch:
         update-types: ["minor", "patch"]
         patterns: ["*"]
     ignore:
-      # @x402/core and @x402/fetch are held on ~2.17 on purpose: the move to
-      # 2.29 (CEP-3009 `value`, @x402/casper) is a planned migration, not a
-      # routine bump.
-      - dependency-name: "@x402/*"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # Framework majors need code changes in the dashboard; revisit in
+      # February 2027, after the design-partner pilot opens.
+      - dependency-name: "next"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "tailwindcss"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "lucide-react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "tailwind-merge"
+        update-types: ["version-update:semver-major"]
+      # @types/node stays on the major of the oldest supported Node: the code
+      # targets Node 22 and later (CI runs on 24), and newer types would offer
+      # APIs that Node 22 lacks.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions used by the workflows (pinned by commit SHA; Dependabot
   # updates the SHA and the version comment together)
@@ -50,3 +69,12 @@ updates:
       default-days: 7
     commit-message:
       prefix: "deps"
+    groups:
+      # The odra crates (odra, odra-modules, odra-test, odra-build, odra-cli)
+      # must move together (see contracts/Cargo.toml), so they come in one PR.
+      odra:
+        patterns: ["odra*"]
+      # The same for casper-* crates, should one become a direct dependency;
+      # today they all come in through odra.
+      casper:
+        patterns: ["casper-*"]
