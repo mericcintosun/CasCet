@@ -25,6 +25,9 @@ export function SellHeader({ view }: SellHeaderProps) {
   return (
     <PageHeader
       id="sell-title"
+      // The aside (image and estimator) is taller than the title block: centre the two columns from lg, so the
+      // title does not sink to the bottom under an empty band (PageHeader aligns them at the end).
+      className="lg:[&_.site-grid]:items-center"
       kicker={<p className="font-mono text-label text-muted-foreground">{header.kicker}</p>}
       title={rich(header.title, { em: (s) => <span className="text-muted-foreground">{s}</span> })}
       lead={rich(header.lead, { term: renderTerm })}
@@ -50,6 +53,7 @@ export function SellHeader({ view }: SellHeaderProps) {
             position="72% 50%"
             framed="always"
             parallax={16}
+            priority
             className="aspect-[16/10] w-full lg:ml-auto lg:w-[88%]"
           />
           <EarningsEstimator
@@ -57,7 +61,7 @@ export function SellHeader({ view }: SellHeaderProps) {
             livePrices={estimator.livePrices}
             feeLine={estimator.feeLine}
             lang={lang}
-            className="relative mx-3 -mt-14 sm:mx-8 lg:mx-0 lg:-mt-32 lg:mr-auto lg:w-[88%]"
+            className="relative mx-3 -mt-14 sm:mx-8 lg:mx-0 lg:-mt-24 lg:mr-auto lg:w-[88%]"
           />
         </div>
       }

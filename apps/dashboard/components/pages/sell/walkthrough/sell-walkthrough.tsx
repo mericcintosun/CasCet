@@ -9,12 +9,11 @@ import type { SETTLE_TIMES } from "@/lib/sell-content";
 import type { PriceConversion } from "@/lib/sell-page";
 import { cn } from "@/lib/utils";
 import { PaidPanel, PricePanel, WrapPanel } from "./step-panels";
+import { useActiveBar, useMeasuredHeight } from "./use-layout";
 
 const STEPS = ["wrap", "price", "paid"] as const;
 type Step = (typeof STEPS)[number];
 const isStep = (value: string): value is Step => (STEPS as readonly string[]).includes(value);
-
-const useIsoLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
 
 export interface SellWalkthroughProps {
   /** sell.steps */
@@ -40,21 +39,12 @@ export function SellWalkthrough({ t, wrap, price, paid, lang, className }: SellW
   const [run, setRun] = React.useState(0);
   const cue = run === 0 ? "done" : run;
 
-  // The sliding bar: the chosen trigger's offset and height, measured (and kept up to date when text rewraps).
+  // The sliding bar on the rail follows the chosen trigger.
   const listRef = React.useRef<HTMLDivElement>(null);
-  const [bar, setBar] = React.useState<{ top: number; height: number; ready: boolean } | null>(null);
-  useIsoLayoutEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-    const measure = () => {
-      const active = list.querySelector<HTMLElement>(`[data-step="${step}"]`);
-      if (active) setBar((b) => ({ top: active.offsetTop, height: active.offsetHeight, ready: b !== null }));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [step]);
+  const bar = useActiveBar(listRef, step);
+  // The stage takes the height of the chosen step's panel with a transition, so the page under it glides. (Until
+  // it is measured the height is auto, and CSS does not animate from auto: the first measure applies at once.)
+  const [panelsRef, panelsHeight] = useMeasuredHeight<HTMLDivElement>();
 
   const choose = (value: string) => {
     if (!isStep(value)) return;
@@ -87,12 +77,16 @@ export function SellWalkthrough({ t, wrap, price, paid, lang, className }: SellW
               data-step={s}
               aria-labelledby={`${id}-${s}-title`}
               aria-describedby={`${id}-${s}-body`}
-              className="group flex-col items-start gap-0 whitespace-normal rounded-none py-5 pl-6 pr-2 text-left font-normal transition-colors duration-short hover:bg-muted/40 data-[state=active]:bg-transparent data-[state=active]:text-foreground"
+              className="group flex-col items-start gap-0 whitespace-normal rounded-none py-3.5 pl-6 pr-2 text-left font-normal transition-colors duration-short hover:bg-muted/40 data-[state=active]:bg-transparent data-[state=active]:text-foreground lg:py-5"
             >
               <span id={`${id}-${s}-title`} className="text-heading text-muted-foreground transition-colors duration-short group-hover:text-foreground group-data-[state=active]:text-foreground">
                 {t[s].title}
               </span>
-              <span id={`${id}-${s}-body`} className="mt-2 max-w-[42ch] text-pretty text-sm leading-relaxed text-muted-foreground">
+              {/* Below lg the stage sits under the list: only the chosen step keeps its text, so the stage stays near. */}
+              <span
+                id={`${id}-${s}-body`}
+                className="mt-2 hidden max-w-[42ch] text-pretty text-sm leading-relaxed text-muted-foreground group-data-[state=active]:block lg:block"
+              >
                 {t[s].body}
               </span>
             </TabsTrigger>
@@ -100,16 +94,22 @@ export function SellWalkthrough({ t, wrap, price, paid, lang, className }: SellW
         </TabsList>
       </div>
 
-      <div className="col-span-4 md:col-span-6 lg:col-span-8">
-        <TabsContent value="wrap" className="mt-0">
-          <WrapPanel t={t} command={wrap.command} output={wrap.output} replayLabel={ui.replay} cue={cue} />
-        </TabsContent>
-        <TabsContent value="price" className="mt-0">
-          <PricePanel t={t} excerpt={price.excerpt} tools={price.tools} conversion={price.conversion} lang={lang} cue={cue} />
-        </TabsContent>
-        <TabsContent value="paid" className="mt-0">
-          <PaidPanel t={t} settle={paid.settle} cue={cue} />
-        </TabsContent>
+      {/* p-1 -m-1: room inside the clipping box for the panel's focus ring and the stage's hairline ring. */}
+      <div
+        className="col-span-4 -m-1 overflow-hidden p-1 transition-[height] duration-base ease-out-expo motion-reduce:transition-none md:col-span-6 lg:col-span-8"
+        style={panelsHeight === null ? undefined : { height: panelsHeight + 8 }}
+      >
+        <div ref={panelsRef}>
+          <TabsContent value="wrap" className="mt-0">
+            <WrapPanel t={t} command={wrap.command} output={wrap.output} replayLabel={ui.replay} cue={cue} />
+          </TabsContent>
+          <TabsContent value="price" className="mt-0">
+            <PricePanel t={t} excerpt={price.excerpt} tools={price.tools} conversion={price.conversion} lang={lang} cue={cue} />
+          </TabsContent>
+          <TabsContent value="paid" className="mt-0">
+            <PaidPanel t={t} settle={paid.settle} cue={cue} />
+          </TabsContent>
+        </div>
       </div>
     </Tabs>
   );

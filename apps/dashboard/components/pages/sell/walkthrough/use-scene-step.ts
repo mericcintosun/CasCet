@@ -3,8 +3,7 @@
 import * as React from "react";
 import { useReducedMotion } from "motion/react";
 import type { SceneCue } from "./scene-parts";
-
-const useIsoLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
+import { useIsoLayoutEffect } from "./use-layout";
 
 /** The step a cue starts a scene at. */
 const startOf = (cue: SceneCue, last: number) => (cue === "done" ? last : cue === "idle" ? 0 : 1);

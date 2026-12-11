@@ -17,7 +17,6 @@ export const sell: SellDictionary = {
   },
 
   estimator: {
-    label: "Kazanç tahmini",
     title: "Tek bir araç ne kazandırabilir?",
     badge: "Tahmin",
     price: "Çağrı başına fiyat",
@@ -92,7 +91,7 @@ export const sell: SellDictionary = {
   apply: {
     title: "Üç tasarım ortağımızdan biri ol. <em>Başlarken yanındayız.</em>",
     lead: "Araçlarını ajanlara satmaya başlayacak üç ekibe destek oluyor, onlardan öğreniyoruz.",
-    seats: "{count} kişilik kontenjan",
+    seats: "{count} ekiplik kontenjan",
     offerLabel: "Teklif",
     offer: {
       for: { term: "Kimler için", detail: "Ajanların tekrar tekrar çağırdığı veri ya da yapay zekâ araçlarına sahip ekipler." },

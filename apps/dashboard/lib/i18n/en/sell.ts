@@ -21,7 +21,6 @@ export const sell = {
 
   /** The earnings estimator beside the title (lib/sell-estimator.ts). */
   estimator: {
-    label: "Earnings estimate",
     title: "What could one tool earn?",
     badge: "Estimate",
     price: "Price per call",
