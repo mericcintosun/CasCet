@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "CasCet seller dashboard — live revenue, receipts, and cascading payment graph",
+  "description": "The CasCet website: home, spending limits, paid tools and the seller page, in English and Turkish",
   "scripts": {
     "dev": "next dev -p 3939",
     "build": "next build",
