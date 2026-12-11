@@ -138,6 +138,9 @@ export async function run(args: ParsedArgs): Promise<void> {
   }
 }
 
+/** Default policy lifetime when the file sets no expiresAt (the protocol allows at most 30 days). */
+export const DEFAULT_POLICY_DAYS = 7;
+
 /** Fill the fixed fields, take the next version from the server, sign the policy text locally, upload. */
 async function publishPolicy(env: CloudEnv, team: string, file: string): Promise<void> {
   let doc: Record<string, unknown>;
@@ -152,10 +155,13 @@ async function publishPolicy(env: CloudEnv, team: string, file: string): Promise
   const pem = readPem(env);
   const signerKey = publicKeyFromPem(pem, env.keyAlgorithm);
   const info = await cloudFetch<{ policyVersion?: number }>(env, "GET", `/v1/teams/${encodeURIComponent(team)}`);
+  const issuedAt = typeof doc.issuedAt === "string" ? doc.issuedAt : new Date().toISOString();
   const policy = {
     statusMaxAgeSeconds: 300,
     maxStalenessSeconds: 1800,
-    issuedAt: new Date().toISOString(),
+    issuedAt,
+    // Short by default: a leaked admin key or a rolled-back policy stays usable for at most this long.
+    expiresAt: new Date(Date.parse(issuedAt) + DEFAULT_POLICY_DAYS * 86_400_000).toISOString(),
     ...doc,
     type: "cascet.team-policy",
     v: 1,
@@ -166,7 +172,9 @@ async function publishPolicy(env: CloudEnv, team: string, file: string): Promise
   if (!Array.isArray(policy.admins) || !policy.admins.includes(signerKey)) {
     throw new CliError(`your key ${signerKey} is not listed in the policy's admins; the server would refuse it`);
   }
-  if (typeof policy.expiresAt !== "string") throw new CliError("the policy needs expiresAt (ISO date, at most 30 days after issuedAt)");
+  if (typeof policy.expiresAt !== "string" || !Number.isFinite(Date.parse(policy.expiresAt))) {
+    throw new CliError("expiresAt must be an ISO date, at most 30 days after issuedAt (default: 7 days)");
+  }
   const text = teamPolicyText({ origin: env.url, team, version: policy.version, expires: policy.expiresAt, policySha256: policySha256(policy) });
   const signature = signCasperText(pem, env.keyAlgorithm, text);
   const out = await cloudFetch(env, "POST", `/v1/teams/${encodeURIComponent(team)}/policies`, { policy, signature, signerKey });

@@ -28,6 +28,10 @@ export interface TeamGateOptions {
   keyAlgorithm: CloudKeyAlgorithm;
   /** The buyer's mandatory local limits; the team can only make them stricter. */
   local?: LocalLimits;
+  /** Lowest policy version to accept, even with an empty cache (CASCET_TEAM_MIN_VERSION): blocks a rollback on a fresh install. */
+  minVersion?: number;
+  /** Only pinned keys may sign a policy; admins listed in an earlier policy may not (CASCET_TEAM_STRICT=1). */
+  strict?: boolean;
   log?: (message: string) => void;
   /** For tests. */
   now?: () => Date;
@@ -117,7 +121,10 @@ export function createTeamGate(opts: TeamGateOptions): TeamGate {
 
   let started = false;
   let closed = false;
-  let cache: CacheFile = { v: 1, chain: [], highestVersion: 0 };
+  const floorVersion = Math.max(opts.minVersion ?? 0, 0);
+  let cache: CacheFile = { v: 1, chain: [], highestVersion: floorVersion };
+  /** The accepted policy whose admins may sign the next one; none in strict mode (pinned keys only). */
+  const chainedFrom = (p: TeamPolicyV1 | undefined) => (p && !opts.strict ? { current: p } : {});
   let policy: TeamPolicyV1 | undefined;
   let refreshTimer: NodeJS.Timeout | undefined;
   let uploadTimer: NodeJS.Timeout | undefined;
@@ -141,7 +148,7 @@ export function createTeamGate(opts: TeamGateOptions): TeamGate {
   function verifyChain(chain: SignedTeamPolicy[], minVersion: number): TeamPolicyV1 | undefined {
     let current: TeamPolicyV1 | undefined;
     for (const signed of chain) {
-      const result = acceptPolicy(signed, { pinnedKeys: opts.pinnedKeys, team, origin, minVersion: current?.version ?? 0, now: now(), ...(current ? { current } : {}) });
+      const result = acceptPolicy(signed, { pinnedKeys: opts.pinnedKeys, team, origin, minVersion: current?.version ?? 0, now: now(), ...chainedFrom(current) });
       if (!result.ok) return undefined;
       current = result.policy;
     }
@@ -158,11 +165,12 @@ export function createTeamGate(opts: TeamGateOptions): TeamGate {
     try {
       const parsed = JSON.parse(raw) as CacheFile;
       if (parsed?.v !== 1 || !Array.isArray(parsed.chain) || !Number.isSafeInteger(parsed.highestVersion)) return;
-      cache = parsed;
-      policy = verifyChain(parsed.chain, parsed.highestVersion);
+      const highest = Math.max(parsed.highestVersion, floorVersion);
+      cache = { ...parsed, highestVersion: highest };
+      policy = verifyChain(parsed.chain, highest);
       if (!policy) {
         // Keep the rollback guard, drop what no longer verifies (expired or tampered).
-        cache = { v: 1, chain: [], highestVersion: parsed.highestVersion };
+        cache = { v: 1, chain: [], highestVersion: highest };
       }
     } catch {
       logOnce(`[cascet] team: ignoring an unreadable cache file ${cachePath}`);
@@ -204,7 +212,7 @@ export function createTeamGate(opts: TeamGateOptions): TeamGate {
     const sameAsCurrent =
       policy !== undefined && JSON.stringify(signed.policy) === JSON.stringify(policy) && cache.chain.at(-1)?.signature === signed.signature;
     if (!sameAsCurrent) {
-      const result = acceptPolicy(signed, { pinnedKeys: opts.pinnedKeys, team, origin, minVersion: cache.highestVersion, now: now(), ...(policy ? { current: policy } : {}) });
+      const result = acceptPolicy(signed, { pinnedKeys: opts.pinnedKeys, team, origin, minVersion: cache.highestVersion, now: now(), ...chainedFrom(policy) });
       if (!result.ok) {
         // A policy this bridge does not accept: its status is not trusted either.
         throw new PanelUnavailableError(`team policy refused: ${result.reason}`);

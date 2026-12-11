@@ -53,7 +53,9 @@ beforeEach(() => {
   panel.reports.length = 0;
 });
 
-function gate(opts: { now?: () => Date; key?: TestKey; local?: Parameters<typeof createTeamGate>[0]["local"]; dir?: string } = {}): TeamGate {
+function gate(
+  opts: { now?: () => Date; key?: TestKey; local?: Parameters<typeof createTeamGate>[0]["local"]; dir?: string; minVersion?: number; strict?: boolean } = {},
+): TeamGate {
   const g = createTeamGate({
     url: panel.url,
     team: TEAM,
@@ -64,6 +66,8 @@ function gate(opts: { now?: () => Date; key?: TestKey; local?: Parameters<typeof
     log: () => undefined,
     ...(opts.local ? { local: opts.local } : {}),
     ...(opts.now ? { now: opts.now } : {}),
+    ...(opts.minVersion !== undefined ? { minVersion: opts.minVersion } : {}),
+    ...(opts.strict ? { strict: true } : {}),
   });
   gates.push(g);
   return g;
@@ -246,6 +250,21 @@ describe("createTeamGate", () => {
     panel.status = { state: "active", frozen: true };
     await g.refresh();
     refused(await g.check(req("100")), /^team rules unavailable \(the team is frozen\); nothing was paid$/);
+  });
+
+  it("CASCET_TEAM_MIN_VERSION blocks a rollback on a fresh install; strict mode accepts pinned signers only", async () => {
+    panel.served = signPolicy(makePolicy(panel.origin, admin, approver, { version: 3 }), admin);
+    await assert.rejects(gate({ minVersion: 4 }).refresh(), /older than version 4/);
+    assert.equal((await gate({ minVersion: 3, dir: mkdtempSync(join(tmpdir(), "cascet-team-gate-")) }).check(req("100"))).ok, true);
+
+    // v1 by the pinned admin lists a second admin; v2 is signed by that second admin.
+    const second = testKey();
+    const strictDir = mkdtempSync(join(tmpdir(), "cascet-team-gate-"));
+    panel.served = signPolicy(makePolicy(panel.origin, admin, approver, { version: 1, admins: [admin.publicKey, second.publicKey] }), admin);
+    const strict = gate({ strict: true, dir: strictDir });
+    await strict.refresh();
+    panel.served = signPolicy(makePolicy(panel.origin, admin, approver, { version: 2, admins: [admin.publicKey, second.publicKey] }), second);
+    await assert.rejects(strict.refresh(), /neither pinned/);
   });
 
   it("refuses without a valid policy: forged, rolled back or expired", async () => {

@@ -174,6 +174,8 @@ export function resolveConnectConfig(input: ConnectInputs): ConnectConfig {
         dir: team.dir,
         keyPath,
         keyAlgorithm,
+        ...(team.minVersion !== undefined ? { minVersion: team.minVersion } : {}),
+        ...(team.strict ? { strict: true } : {}),
         local: {
           networks,
           ...(allowedPayTo ? { allowedPayTo: allowedPayTo.map(payTo => normalizeAllowedPayTo(payTo)) } : {}),
@@ -262,6 +264,10 @@ export interface TeamSettings {
   id: string;
   keys: string[];
   dir: string;
+  /** CASCET_TEAM_MIN_VERSION: refuse policies older than this, even on a fresh install. */
+  minVersion?: number;
+  /** CASCET_TEAM_STRICT=1: only the pinned keys may sign a policy. */
+  strict?: boolean;
 }
 
 /**
@@ -298,7 +304,18 @@ export function resolveTeam(env: ConnectInputs["env"], cwd: string, home: string
   }
   const dirSetting = value(env.CASCET_TEAM_DIR);
   const dir = dirSetting ? expandPath(dirSetting, cwd, home) : join(home, ".cascet", "team");
-  return { url: url.href.replace(/\/+$/, ""), id: id!, keys: [...new Set(normalized)], dir };
+  const minRaw = value(env.CASCET_TEAM_MIN_VERSION);
+  if (minRaw !== undefined && !/^[0-9]{1,9}$/.test(minRaw)) throw new CliError("CASCET_TEAM_MIN_VERSION must be a whole number (the lowest team policy version to accept)");
+  const strictRaw = value(env.CASCET_TEAM_STRICT);
+  if (strictRaw !== undefined && strictRaw !== "0" && strictRaw !== "1") throw new CliError("CASCET_TEAM_STRICT must be 1 (pinned keys only) or 0");
+  return {
+    url: url.href.replace(/\/+$/, ""),
+    id: id!,
+    keys: [...new Set(normalized)],
+    dir,
+    ...(minRaw !== undefined ? { minVersion: Number(minRaw) } : {}),
+    ...(strictRaw === "1" ? { strict: true } : {}),
+  };
 }
 
 function parseTimeout(raw: string | undefined, extraDefaultMs = 0): number {

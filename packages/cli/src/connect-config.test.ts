@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkGatewayUrl, DEFAULT_CONNECT_TIMEOUT_MS, resolveConnectConfig, type ConnectInputs } from "./connect-config.js";
+import { checkGatewayUrl, DEFAULT_CONNECT_TIMEOUT_MS, resolveConnectConfig, resolveTeam, type ConnectInputs } from "./connect-config.js";
 import { checkArgs, CONNECT_FLAGS, parseArgs } from "./args.js";
 
 const SELLER = "00" + "a1".repeat(32);
@@ -265,6 +265,16 @@ describe("resolveConnectConfig team mode (CASCET_TEAM_*)", () => {
     assert.throws(() => resolveConnectConfig(team({ CASCET_TEAM_ID: "bad id" })), /CASCET_TEAM_ID/);
     assert.throws(() => resolveConnectConfig(team({ CASCET_TEAM_KEYS: "01abc" })), /CASCET_TEAM_KEYS: .* is not a Casper public key/);
     assert.ok(resolveConnectConfig(team({ CASCET_TEAM_URL: "http://127.0.0.1:4600" })).paying.gates);
+  });
+
+  it("reads CASCET_TEAM_MIN_VERSION and CASCET_TEAM_STRICT", () => {
+    assert.throws(() => resolveConnectConfig(team({ CASCET_TEAM_MIN_VERSION: "v3" })), /CASCET_TEAM_MIN_VERSION/);
+    assert.throws(() => resolveConnectConfig(team({ CASCET_TEAM_STRICT: "yes" })), /CASCET_TEAM_STRICT/);
+    assert.deepEqual(
+      (({ minVersion, strict }) => ({ minVersion, strict }))(resolveTeam({ CASCET_TEAM_URL: "https://cloud.example", CASCET_TEAM_ID: "t1", CASCET_TEAM_KEYS: ADMIN, CASCET_TEAM_MIN_VERSION: "7", CASCET_TEAM_STRICT: "1" }, "/", "/home/x")!),
+      { minVersion: 7, strict: true },
+    );
+    assert.ok(resolveConnectConfig(team({ CASCET_TEAM_MIN_VERSION: "7", CASCET_TEAM_STRICT: "1" })).paying.gates);
   });
 
   it("adds the gate, 3 s to the default deadline and the summary line; reads and writes nothing yet", () => {
