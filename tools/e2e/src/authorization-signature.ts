@@ -38,7 +38,7 @@ const { PublicKey } = casperSdk;
 
 export const SignatureReason = {
   networkMismatch: "invalid_exact_casper_facilitator_network_mismatch",
-  malformedPayload: "invalid_exact_casper_facilitator_invalid_scheme",
+  malformedPayload: "invalid_exact_casper_facilitator_malformed_payload",
   missingTokenName: "invalid_exact_casper_facilitator_missing_token_name",
   missingTokenVersion: "invalid_exact_casper_facilitator_missing_token_version",
   failedToHash: "invalid_exact_casper_facilitator_failed_to_hash",

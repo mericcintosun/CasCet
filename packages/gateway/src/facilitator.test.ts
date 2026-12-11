@@ -149,6 +149,12 @@ describe("classifySettleFailure", () => {
     ["invalid_network", "network mismatch", "", "failed", true],
     ["unknown_asset", "unknown asset 22…", "", "failed", true],
     ["invalid_exact_casper_facilitator_network_mismatch", "payload=casper:casper requirements=casper:casper-test", "", "failed", false],
+    // @x402/casper 2.33: a chain read failed before submitting, or the payload was malformed.
+    ["invalid_exact_casper_facilitator_preflight_failed", "HttpError: RPC error while reading the balance", "", "failed", false],
+    ["invalid_exact_casper_facilitator_malformed_payload", "malformed payload", undefined, "failed", false],
+    // @x402/casper 2.33 keeps the hash of a submitted transfer that it then lost track of, or that reverted.
+    [settleFailed, "Timed out waiting for transaction", tx, "unknown", true],
+    [settleFailed, "transaction execution failed: User error: 64658", tx, "failed", true],
     // Submitted and reverted on-chain: final, but the nonce may have been used by someone else.
     [settleFailed, "transaction execution failed: User error: 64658", undefined, "failed", true],
     ["settle_failed", "transaction execution failed: Out of gas", tx, "failed", true],

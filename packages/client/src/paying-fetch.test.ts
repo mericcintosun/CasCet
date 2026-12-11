@@ -1236,9 +1236,10 @@ describe("createPaymentClient", () => {
       const policy = new SpendPolicy({ allowedAssets, maxSessionRaw: "1000" });
       const payments: PaymentInfo[] = [];
       const client = createPaymentClient({ policy, signer, onPayment: info => payments.push(info), log: () => undefined });
-      // Handed to x402 as is, a null entry, or a non-string asset next to an asset allowlist, fails the whole 402.
+      // Handed to x402 as is, a null entry fails the whole 402. (Since @x402/core 2.33, x402 itself drops an
+      // entry whose asset is not a non-empty string before its spend controls, so a non-string asset next to
+      // an asset allowlist no longer fails it there; the policy filter below drops both kinds first.)
       await assert.rejects(x402Payload(client, challenge(null, wcsprOption())), TypeError);
-      if (allowedAssets) await assert.rejects(x402Payload(client, challenge(wcsprOption({ asset: 42 }), wcsprOption())), TypeError);
 
       const paid = await client.createPaymentPayload(challenge(...malformed, wcsprOption()));
       assert.deepEqual(paid.accepted, wcsprOption(), "the gateway's own entry, unchanged");
