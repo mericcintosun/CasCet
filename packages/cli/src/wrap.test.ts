@@ -175,9 +175,11 @@ function startWrap(configPath: string, cwd: string) {
     stdout: () => stdout,
     stderr: () => stderr,
     until,
-    /** The gateway's base URL, once it listens. */
+    /** The gateway's base URL, once it listens and has logged its whole start-up block. */
     listening: async (): Promise<string> => {
-      await until(() => LISTENING.test(stdout), "the gateway to listen");
+      await until(() => LISTENING.test(stdout) && stdout.includes("    GET /receipts: "), "the gateway to start");
+      // wrap attaches its signal handlers right after the last start-up line: give it a moment.
+      await new Promise(resolve => setTimeout(resolve, 100));
       return LISTENING.exec(stdout)?.[1] ?? "";
     },
     exited: (timeoutMs: number) =>

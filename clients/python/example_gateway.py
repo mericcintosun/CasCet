@@ -27,10 +27,10 @@ settle. Check the payer's token balance before running again then: a re-run
 signs a new authorization and can pay twice.
 
 To pay in one of the two tokens a CasCet gateway may offer, name it instead of
-its package hash: `--asset legacy` (the CasCet X402 Token, on testnet or
-mainnet) or `--asset wcspr` (the official Wrapped CSPR, testnet only). It
-replaces CASCET_ALLOWED_ASSETS (CASCET_ASSET does the same), so the client pays
-in that token or not at all:
+its package hash: `--asset legacy` (CX402, CasCet's test token, which has no
+value and is not Wrapped CSPR) or `--asset wcspr` (the official Wrapped CSPR,
+on testnet and mainnet). It replaces CASCET_ALLOWED_ASSETS (CASCET_ASSET does
+the same), so the client pays in that token or not at all:
 
     CASCET_KEY_PATH=tools/e2e/keys/agent.pem CASCET_ALLOWED_PAYTO=00<seller account hash> \\
     CASCET_MAX_PER_CALL=1000000000 CASCET_MAX_SESSION=5000000000 \\
@@ -66,12 +66,13 @@ RPC_SETTLEMENT_UNKNOWN = -32003
 
 #: Package hashes of the tokens --asset names, by network.
 ASSETS: Dict[str, Dict[str, str]] = {
-    "legacy": {  # CasCet X402 Token (legacy-amount)
+    "legacy": {  # CX402, CasCet's test token (the CasCet X402 Token contract, legacy-amount)
         NETWORK_CASPER_TESTNET: "cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3",
         NETWORK_CASPER_MAINNET: "8dd4f1aafde3895bee3b8155f0ebb14b1c82c4effe895dfb06ea50f9bc35be41",
     },
-    "wcspr": {  # official Wrapped CSPR (cep3009-value); its mainnet token is not verified for x402 yet
+    "wcspr": {  # the official Wrapped CSPR (WCSPR, cep3009-value)
         NETWORK_CASPER_TESTNET: "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e",
+        NETWORK_CASPER_MAINNET: "8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6",
     },
 }
 

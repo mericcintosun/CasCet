@@ -8,16 +8,19 @@ Two tokens, one per authorization style. Both are signed the same way (the
 same EIP-712 TransferWithAuthorization message); they differ only in the
 argument the facilitator passes to the token's transfer_with_authorization:
 
-    legacy  CasCet X402 Token ("legacy-amount": `amount`), the default.
-            CasCet's self-hosted facilitator settles it and is its default
-            facilitator. The hosted CSPR.cloud facilitator sends `value`,
-            which this token reverts on, so that pairing is refused here.
-    wcspr   Wrapped CSPR on testnet ("cep3009-value": `value`), the official
-            CEP-3009 token. CasCet's self-hosted facilitator (its default
-            facilitator) and the hosted facilitator both settle it. The payer
-            needs a WCSPR balance: wrap some testnet CSPR first.
+    legacy  CX402, CasCet's test token (the CasCet X402 Token contract,
+            "legacy-amount": `amount`), the default on testnet. It has no
+            value and is not Wrapped CSPR. CasCet's self-hosted facilitator
+            settles it and is its default facilitator. The hosted CSPR.cloud
+            facilitator sends `value`, which this token reverts on, so that
+            pairing is refused here.
+    wcspr   the official Wrapped CSPR (WCSPR, "cep3009-value": `value`), on
+            testnet and mainnet: the CEP-3009 token, minted 1:1 for CSPR.
+            CasCet's self-hosted facilitator (its default facilitator) and the
+            hosted facilitator both settle it. The payer needs a WCSPR
+            balance: wrap some CSPR first.
 
-Both carry the symbol WCSPR; only the second is the official Wrapped CSPR.
+Only the second is Wrapped CSPR; CasCet's own token is labelled CX402.
 Any facilitator other than the hosted one is taken for CasCet's self-hosted
 facilitator. A refused pairing stops before anything is signed: its settle
 would revert (User error 64658) and still burn the whole gas limit. The
@@ -39,23 +42,28 @@ facilitator, which settles it only once its package hash is in that
 facilitator's CASCET_ALLOWED_ASSETS (by default it allows only the CasCet
 token; see tools/e2e/src/run-facilitator.ts).
 
-Mainnet (CasCet token only) has no defaults: name the payer key and the payee
+Mainnet has no defaults: name the payer key, the payee and the token
 yourself. The repo's demo key (tools/e2e/keys/agent.pem) is a throwaway key,
-and the old demo payee was the account of the single hot deployer key. Start
-the facilitator for mainnet as tools/e2e/src/run-facilitator.ts describes, then:
+and the old demo payee was the account of the single hot deployer key. This
+moves real funds, so try it with a small balance first. Through the hosted
+facilitator, which pays the settle gas itself:
     CASCET_NET=mainnet CASCET_KEY_PATH=/secure/payer.pem \\
-    CASCET_SELLER_ACCOUNT_HASH=00<seller account hash> CASCET_FACILITATOR_TOKEN=<token> \\
-    clients/python/venv/bin/python clients/python/example_settle.py
+    CASCET_SELLER_ACCOUNT_HASH=00<seller account hash> CSPR_CLOUD_TOKEN=<CSPR.cloud access key> \\
+    clients/python/venv/bin/python clients/python/example_settle.py --asset wcspr --facilitator hosted
+Or start CasCet's facilitator for mainnet as tools/e2e/src/run-facilitator.ts
+describes (with the official Wrapped CSPR in its CASCET_ALLOWED_ASSETS) and
+pass --asset wcspr with CASCET_FACILITATOR_TOKEN=<token>.
 
 Options (each overrides its environment variable):
-    --asset legacy|wcspr          CASCET_ASSET (default legacy)
+    --asset legacy|wcspr          CASCET_ASSET (default legacy on testnet;
+                                  required on mainnet)
     --facilitator URL|self|hosted FACILITATOR (default self, for both tokens;
                                   self is http://127.0.0.1:4501, hosted is
                                   https://x402-facilitator.cspr.cloud)
 
 Environment:
     CASCET_NET=mainnet           settle on Casper mainnet instead of testnet
-    CASCET_ASSET                 legacy or wcspr (testnet only)
+    CASCET_ASSET                 legacy or wcspr; required on mainnet
     CASCET_KEY_PATH              payer PEM; testnet default: tools/e2e/keys/agent.pem
                                  in this repo; required on mainnet
     FACILITATOR                  facilitator base URL (no query or fragment), or
@@ -182,19 +190,24 @@ class Token:
     style: str  # extra.authorizationStyle, as a CasCet gateway advertises it
 
 
-#: The tokens this example pays, by --asset and network.
+#: The tokens this example pays, by --asset and network. CasCet's own token is
+#: CX402 (CasCet test token), never WCSPR: that symbol belongs to the official
+#: Wrapped CSPR, whose name and symbol were read on-chain on 2026-12-11.
 TOKENS: Dict[str, Dict[str, Token]] = {
     "legacy": {
         NETWORK_CASPER_TESTNET: Token(
-            "cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3", "CasCet X402 Token", "WCSPR", "legacy-amount"
+            "cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3", "CasCet X402 Token", "CX402", "legacy-amount"
         ),
         NETWORK_CASPER_MAINNET: Token(
-            "8dd4f1aafde3895bee3b8155f0ebb14b1c82c4effe895dfb06ea50f9bc35be41", "CasCet X402 Token", "WCSPR", "legacy-amount"
+            "8dd4f1aafde3895bee3b8155f0ebb14b1c82c4effe895dfb06ea50f9bc35be41", "CasCet X402 Token", "CX402", "legacy-amount"
         ),
     },
     "wcspr": {
         NETWORK_CASPER_TESTNET: Token(
             "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e", "Wrapped CSPR", "WCSPR", "cep3009-value"
+        ),
+        NETWORK_CASPER_MAINNET: Token(
+            "8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6", "Wrapped CSPR", "WCSPR", "cep3009-value"
         ),
     },
 }
@@ -226,17 +239,26 @@ def _is_loopback(host: Optional[str]) -> bool:
         return False
 
 
+def asset_name(asset: Optional[str], network: str) -> str:
+    """The --asset name `asset` stands for, lower-cased; none means legacy, on testnet only (mainnet has no defaults)."""
+    name = (asset or "").strip().lower()
+    if name:
+        return name
+    if network != NETWORK_CASPER_TESTNET:
+        raise ConfigError(
+            "CASCET_ASSET (or --asset) is required on mainnet: set it to wcspr to pay in the official Wrapped CSPR"
+        )
+    return "legacy"
+
+
 def token_for(asset: Optional[str], network: str) -> Token:
-    """The token `asset` (legacy or wcspr; default legacy) names on `network`."""
-    name = (asset or "legacy").strip().lower()
+    """The token `asset` (legacy or wcspr; see asset_name for none) names on `network`."""
+    name = asset_name(asset, network)
     if name not in TOKENS:
         raise ConfigError(f"asset must be one of {', '.join(TOKENS)}, got {asset!r}")
     token = TOKENS[name].get(network)
     if token is None:
-        raise ConfigError(
-            f"asset {name} is only set up on {', '.join(TOKENS[name])}, not {network} "
-            "(the mainnet Wrapped CSPR is not verified for x402 settlement yet)"
-        )
+        raise ConfigError(f"asset {name} is only set up on {', '.join(TOKENS[name])}, not {network}")
     return token
 
 
@@ -384,14 +406,16 @@ def load_settings(argv: Optional[Sequence[str]], env: Mapping[str, str]) -> Sett
         prog="example_settle.py",
         description="Sign an x402 authorization in Python and settle it through a facilitator (moves real tokens).",
     )
-    parser.add_argument("--asset", help="legacy (CasCet X402 Token, the default) or wcspr (testnet Wrapped CSPR)")
+    parser.add_argument(
+        "--asset", help="legacy (CX402, CasCet's test token; the default on testnet) or wcspr (the official Wrapped CSPR)"
+    )
     parser.add_argument(
         "--facilitator", help="facilitator base URL, or self or hosted (default: self, for both tokens)"
     )
     args = parser.parse_args(argv)
 
     network = NETWORK_CASPER_MAINNET if env.get("CASCET_NET") == "mainnet" else NETWORK_CASPER_TESTNET
-    asset = (args.asset or env.get("CASCET_ASSET") or "legacy").strip().lower()
+    asset = asset_name(args.asset or env.get("CASCET_ASSET"), network)
     token = token_for(asset, network)
     chosen = args.facilitator or env.get("FACILITATOR")
     url = facilitator_url(chosen or default_facilitator(token))
