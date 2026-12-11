@@ -5,8 +5,10 @@
 import { PUBLIC_TEST_GATEWAY } from "../gateways/registry";
 import type { Lang } from "../i18n/config";
 import { shortHex } from "../utils";
-import { knownToken, listedSellerName, type GatewayQuote, type LimitValues } from "./config";
 import type { ConnectForm, SharedSettings } from "./form";
+import { knownToken, listedSellerName } from "./names";
+import type { GatewayQuote } from "./quote";
+import type { LimitValues } from "./start";
 import { knownTokenLabel, localNumber, usdText, type ConnectText } from "./text";
 
 /** The unit the amounts are typed in: the one allowed token's symbol, or "tokens". */

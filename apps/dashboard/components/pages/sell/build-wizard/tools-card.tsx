@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { rawToTokens } from "@/lib/connect/config";
+import { rawToTokens } from "@/lib/connect/amounts";
 import { localNumber } from "@/lib/connect/text";
 import type { SellDictionary } from "@/lib/i18n/en/sell";
 import { format } from "@/lib/i18n/format";

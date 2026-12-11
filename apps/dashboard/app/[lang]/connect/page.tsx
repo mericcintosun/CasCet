@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ConnectHeader } from "@/components/pages/connect/connect-header";
 import { Preflight } from "@/components/pages/connect/preflight";
 import { SetupSection } from "@/components/pages/connect/setup-section";
-import { gatewayQuote, type GatewayQuote } from "@/lib/connect/config";
+import { gatewayQuote, type GatewayQuote } from "@/lib/connect/quote";
 import { tokenSuggestions } from "@/lib/connect/tokens";
 import { getGatewayPrices } from "@/lib/gateways/prices";
 import { CONNECT_PRESETS, getGateway } from "@/lib/gateways/registry";

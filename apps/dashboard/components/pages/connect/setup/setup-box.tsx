@@ -5,7 +5,7 @@ import { CornerDownRight, KeyRound } from "lucide-react";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { ConnectWarning } from "@/lib/connect/config";
+import type { ConnectWarning } from "@/lib/connect/warnings";
 import { FIELD_INPUT_ID, isSetupOutput, SETUP_OUTPUTS, type SetupOutput } from "@/lib/connect/form";
 import { setupOutputText } from "@/lib/connect/preview";
 import { summaryRows } from "@/lib/connect/summary";

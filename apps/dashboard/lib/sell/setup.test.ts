@@ -9,7 +9,7 @@ import {
   isLegacyAmountToken,
   usdPriceToTokenUnits,
 } from "@cascet/core";
-import { readConnectPrefill, readConnectStart } from "../connect/config";
+import { readConnectPrefill, readConnectStart } from "../connect/start";
 import { readGatewayPrices } from "../gateways/prices";
 import { OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY, TOKEN_LABELS } from "../gateways/registry";
 import {

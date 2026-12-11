@@ -2,7 +2,7 @@
  * The file and the commands of the /sell setup form's last card (components/pages/sell/build-wizard): program
  * text, the same in every language. Pure, so lib/sell/setup-commands.test.ts can check it.
  */
-import { keygenCommand } from "../connect/config";
+import { keygenCommand } from "../connect/cli";
 import { GITHUB_URL } from "../site/constants";
 import { CX402_HASH } from "./setup";
 

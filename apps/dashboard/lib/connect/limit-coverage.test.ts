@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { gatewayQuote } from "./config";
+import { gatewayQuote } from "./quote";
 import { readGatewayPrices } from "../gateways/prices";
 import { OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY } from "../gateways/registry";
 import { limitCoverage, quoteToolsOf } from "./limit-coverage";

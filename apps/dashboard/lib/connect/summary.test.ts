@@ -6,8 +6,9 @@ import { readGatewayPrices } from "../gateways/prices";
 import { OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY } from "../gateways/registry";
 import { connect as en } from "../i18n/en/connect";
 import { connect as tr } from "../i18n/tr/connect";
-import { EMPTY_LIMITS, gatewayQuote, readConnectStart, type GatewayQuote, type LimitValues } from "./config";
 import { deriveConnectForm, INITIAL_SHARED, type SharedSettings } from "./form";
+import { gatewayQuote, type GatewayQuote } from "./quote";
+import { EMPTY_LIMITS, readConnectStart, type LimitValues } from "./start";
 import { summaryRows, tokenUnit, type SummaryInput, type SummaryRow } from "./summary";
 
 /** Copies of the public test gateway's live documents of 2026-12-11. */

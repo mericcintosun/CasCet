@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { KeyConversion } from "../casper/keys";
-import { CONTRACT_SELLER_ERROR, EMPTY_LIMITS, readConnectStart, type LimitValues } from "./config";
+import { CONTRACT_SELLER_ERROR } from "./config";
+import { EMPTY_LIMITS, readConnectStart, type LimitValues } from "./start";
 import {
   deriveConnectForm,
   DETAILS_INPUT_IDS,

@@ -1,4 +1,4 @@
-import { shellQuote } from "../connect/config";
+import { shellQuote } from "../connect/cli";
 import type { ToolPrice } from "../gateways/prices";
 import { CONNECT_PRESETS, connectPresetHref, type Gateway } from "../gateways/registry";
 import { STATUS_GATEWAY_URL } from "../status/check";

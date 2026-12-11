@@ -4,8 +4,9 @@
  * integer math (BigInt), pure and unit-tested. It answers only when exactly one allowed token is priced for every
  * tool with the decimals of the form, so a claim is never made about a token the gateway does not price.
  */
-import { rawToTokens, type GatewayQuote } from "./config";
 import type { GatewayPrices } from "../gateways/prices";
+import { rawToTokens } from "./amounts";
+import type { GatewayQuote } from "./quote";
 
 /** The listed tools of a quote, in the order of its prices (gatewayQuote keeps the listed tools in registry order). */
 export interface QuoteTools {

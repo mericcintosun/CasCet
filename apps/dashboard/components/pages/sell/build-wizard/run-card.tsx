@@ -6,7 +6,7 @@ import { useI18n } from "@/components/i18n/i18n-provider";
 import { richFormat } from "@/components/i18n/rich-format";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { cliCommand } from "@/lib/connect/config";
+import { cliCommand } from "@/lib/connect/cli";
 import type { SellDictionary } from "@/lib/i18n/en/sell";
 import { localizedHref } from "@/lib/i18n/paths";
 import { CONFIG_FILE, FACILITATOR_SETUP } from "@/lib/sell/setup-commands";

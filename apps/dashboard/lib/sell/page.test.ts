@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { cliCommand } from "../connect/config";
+import { cliCommand } from "../connect/cli";
 import { sell as enSell } from "../i18n/en/sell";
 import { sell as trSell } from "../i18n/tr/sell";
 import { common as enCommon } from "../i18n/en/common";

@@ -1,14 +1,7 @@
 "use client";
 
 import * as React from "react";
-import {
-  connectNetworkOf,
-  type ConnectNetwork,
-  type ConnectStart,
-  type GatewayQuote,
-  type GatewayTab,
-  type LimitValues,
-} from "@/lib/connect/config";
+import { connectNetworkOf, type ConnectNetwork } from "@/lib/connect/config";
 import {
   deriveConnectForm,
   INITIAL_SHARED,
@@ -17,6 +10,8 @@ import {
   type SetupOutput,
   type SharedSettings,
 } from "@/lib/connect/form";
+import type { GatewayQuote } from "@/lib/connect/quote";
+import type { ConnectStart, GatewayTab, LimitValues } from "@/lib/connect/start";
 import { useAccountHashes } from "@/lib/casper/use-account-hashes";
 
 /**

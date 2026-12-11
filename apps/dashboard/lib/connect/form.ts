@@ -4,26 +4,24 @@
  * out: parsed sellers and tokens, errors, what is still missing, the ConnectSettings once nothing blocks, the
  * warnings, and which inputs live behind the "Show setup details" disclosure. Pure and unit-tested: the setup
  * (components/pages/connect/setup) keeps the React state and words the result with the dictionary.
- * lib/connect/config.ts stays the one source of the settings, the commands and the warnings.
+ * lib/connect/config.ts stays the one source of the settings and the commands, lib/connect/warnings.ts of the warnings.
  */
 import { checkGatewayUrl, parseAssetInput, parsePayeeInput, type AssetInput, type GatewayUrlCheck, type KeyConversion, type PayeeInput } from "../casper/keys";
+import { tokensToRaw, type AmountResult } from "./amounts";
+import { DEFAULT_KEY_PATH } from "./cli";
 import {
   allowedPayToOf,
   CONNECT_NETWORKS,
-  connectWarnings,
-  DEFAULT_KEY_PATH,
-  knownToken,
   needsBudgetOverride,
   needsSellerOverride,
   sellerRow,
-  tokensToRaw,
-  type AmountResult,
   type ConnectNetwork,
   type ConnectSettings,
-  type ConnectWarning,
-  type LimitValues,
   type SellerRow,
 } from "./config";
+import { knownToken } from "./names";
+import type { LimitValues } from "./start";
+import { connectWarnings, type ConnectWarning } from "./warnings";
 
 /** The settings that do not depend on the gateway. */
 export interface SharedSettings {

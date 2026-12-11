@@ -3,7 +3,8 @@
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CONTRACT_SELLER_ERROR, listedSellerName, type SellerRow } from "@/lib/connect/config";
+import { CONTRACT_SELLER_ERROR, type SellerRow } from "@/lib/connect/config";
+import { listedSellerName } from "@/lib/connect/names";
 import type { ConnectText } from "@/lib/connect/text";
 import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways/registry";
 import { shortHex } from "@/lib/utils";

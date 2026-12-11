@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { keygenCommand } from "../connect/config";
+import { keygenCommand } from "../connect/cli";
 import { GITHUB_URL } from "../site/constants";
 import { CX402_HASH } from "./setup";
 import { CHECKOUT_DIR, CONFIG_FILE, FACILITATOR_SETUP, FEE_PAYER_KEY_FILE, HOSTED_FACILITATOR_HOST, facilitatorHowto } from "./setup-commands";

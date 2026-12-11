@@ -1,22 +1,19 @@
-import {
-  approxUsd,
-  knownToken,
-  type AmountResult,
-  type ConnectWarning,
-  type GatewayQuote,
-  type KnownToken,
-  type PrefillField,
-} from "./config";
 import { TOKEN_LABELS } from "../gateways/registry";
 import type { Lang } from "../i18n/config";
 import type { ConnectDictionary } from "../i18n/en/connect";
 import { format } from "../i18n/format";
+import type { AmountResult } from "./amounts";
 import type { LimitCoverage } from "./limit-coverage";
+import { knownToken, type KnownToken } from "./names";
+import { approxUsd, type GatewayQuote } from "./quote";
+import type { PrefillField } from "./start";
+import type { ConnectWarning } from "./warnings";
 
 /**
- * The /connect setup's words in the page's language. lib/connect/config.ts computes the facts (and keeps a
- * developer wording its tests pin); this module turns those facts into the dictionary's plain sentences, so the
- * client setup gets one dictionary slice as a prop and no English from lib/ reaches a Turkish page. Pure functions.
+ * The /connect setup's words in the page's language. lib/connect/warnings.ts and its siblings compute the facts
+ * (and keep a developer wording their tests pin); this module turns those facts into the dictionary's plain
+ * sentences, so the client setup gets one dictionary slice as a prop and no English from lib/ reaches a Turkish
+ * page. Pure functions.
  */
 export type ConnectText = ConnectDictionary;
 

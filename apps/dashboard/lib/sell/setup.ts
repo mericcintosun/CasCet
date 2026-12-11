@@ -21,7 +21,7 @@ import {
   NETWORK_CASPER_TESTNET,
   normalizeOrigin,
 } from "@cascet/core";
-import { rawToTokens } from "../connect/config";
+import { rawToTokens } from "../connect/amounts";
 import type { GatewayPrices } from "../gateways/prices";
 import { PUBLIC_TEST_GATEWAY, type GatewayAsset } from "../gateways/registry";
 

@@ -3,17 +3,13 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  CLI_VERSION,
-  connectWarnings,
-  CONTRACT_SELLER_ERROR,
-  gatewayQuote,
-  readConnectStart,
-  tokensToRaw,
-  type ConnectSettings,
-  type ConnectWarningCode,
-} from "./config";
+import { tokensToRaw } from "./amounts";
+import { CLI_VERSION } from "./cli";
+import { CONTRACT_SELLER_ERROR, type ConnectSettings } from "./config";
+import { gatewayQuote } from "./quote";
+import { readConnectStart } from "./start";
 import { amountErrorText, coverageText, joinList, localNumber, prefillFieldNames, tokenLabel, usdText, warningText } from "./text";
+import { connectWarnings, type ConnectWarningCode } from "./warnings";
 import { readGatewayPrices } from "../gateways/prices";
 import { OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY, TOKEN_LABELS } from "../gateways/registry";
 import { BANNED } from "../i18n/banned";
@@ -124,7 +120,7 @@ test("every warning code has plain words in both languages", () => {
       assert.ok(enText && trText && enText !== trText, w.code);
       for (const text of [enText, trText]) {
         assert.doesNotMatch(text, /\{\w+\}/, `${w.code}: a placeholder is left`);
-        // The page's words, never the developer wording of lib/connect/config.ts (variable names, flags).
+        // The page's words, never the developer wording of lib/connect/warnings.ts (variable names, flags).
         assert.doesNotMatch(text, /CASCET_|--/, w.code);
       }
     }
@@ -189,6 +185,7 @@ test("the /connect page, its components and dictionaries stay honest", () => {
     join(root, "lib/connect/form.ts"),
     join(root, "lib/connect/preview.ts"),
     join(root, "lib/connect/limit-coverage.ts"),
+    join(root, "lib/connect/summary.ts"),
     join(root, "lib/i18n/en/connect.ts"),
     join(root, "lib/i18n/tr/connect.ts"),
     ...walk(join(root, "components/pages/connect")),
@@ -199,7 +196,7 @@ test("the /connect page, its components and dictionaries stay honest", () => {
     const lower = text.toLocaleLowerCase("tr");
     for (const phrase of [...BANNED.en, ...BANNED.tr]) assert.ok(!lower.includes(phrase.toLocaleLowerCase("tr")), `${file}: "${phrase}"`);
     for (const word of ["cascadecontroller", "discord", "8dd4f1aa", "audited", "denetlendi"]) assert.ok(!lower.includes(word), `${file}: ${word}`);
-    // Every command comes from lib/connect/config.ts (pinned); no file types another CLI version.
+    // Every command comes from lib/connect/cli.ts (pinned); no file types another CLI version.
     for (const [version] of text.matchAll(/@cascet\/cli@[\w.-]+/g)) assert.equal(version, `@cascet/cli@${CLI_VERSION}`, file);
     // A filled-in value may hold "<" (--accept-tool-changes=<sha256>): markup is parsed before values go in (richFormat).
     assert.ok(!text.includes("rich(format("), `${file}: use richFormat(template, values, renderers)`);

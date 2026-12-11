@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CLI_SPEC, cliCommand } from "./config";
+import { CLI_SPEC, cliCommand } from "./cli";
 
 /**
  * Finding M13: @cascet/cli 0.1.0, still on npm though deprecated, ignores the

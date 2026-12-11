@@ -252,7 +252,7 @@ export const connect = {
     docs: "Read the setup guide on GitHub",
   },
 
-  /** Notes under the setup, worded for people; lib/connect/config.ts keeps the developer wording. */
+  /** Notes under the setup, worded for people; lib/connect/warnings.ts keeps the developer wording. */
   warnings: {
     noSellers: "Add who your agent can pay, or turn off that check in the setup details.",
     noSellersOptedOut: "Any seller: your agent pays whoever asks.",

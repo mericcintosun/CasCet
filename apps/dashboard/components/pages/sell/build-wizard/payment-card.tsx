@@ -6,7 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { cliCommand } from "@/lib/connect/config";
+import { cliCommand } from "@/lib/connect/cli";
 import type { SellDictionary } from "@/lib/i18n/en/sell";
 import { format } from "@/lib/i18n/format";
 import { Field } from "./field";
