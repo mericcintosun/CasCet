@@ -93,9 +93,10 @@ export function SiteHeader({ t }: { t: SiteHeaderStrings }) {
           >
             <Github aria-hidden className="h-[18px] w-[18px]" />
           </ExternalLink>
-          <LanguageSwitch className="hidden sm:inline-flex" />
+          <LanguageSwitch />
           <ModeToggle />
-          <Button asChild size="sm" className="gap-1 font-medium">
+          {/* Below sm the header keeps the EN/TR switch; the main button moves into the menu. */}
+          <Button asChild size="sm" className="hidden gap-1 font-medium sm:inline-flex">
             <Link href={localizedHref(lang, SET_LIMITS_HREF)}>
               {/* Full label where it fits: from sm until the inline nav appears at lg, and again from xl. */}
               <span className="sm:hidden lg:inline xl:hidden">{t.cta.setLimitsShort}</span>
@@ -118,6 +119,12 @@ export function SiteHeader({ t }: { t: SiteHeaderStrings }) {
             {t.nav.github}
           </ExternalLink>
         </MobileMenuItem>
+        <Button asChild className="mt-2 w-full gap-1 font-medium sm:hidden" onClick={() => menu.setOpen(false)}>
+          <Link href={localizedHref(lang, SET_LIMITS_HREF)}>
+            {t.cta.setLimits}
+            <ArrowUpRight aria-hidden className="h-4 w-4" />
+          </Link>
+        </Button>
         <LanguageSwitch full className="mt-2 sm:hidden" />
       </MobileMenuPanel>
     </header>

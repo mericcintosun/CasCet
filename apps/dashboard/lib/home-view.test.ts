@@ -67,7 +67,7 @@ test("the worked example fills the placeholders from lib, with a decimal comma i
   const tr = homeView("tr", null).try.steps[2]!.body;
   assert.match(en, /costs 5\.85 test WCSPR, more than your limit of 1,/);
   assert.match(en, /raise the per-call limit to 12,/);
-  assert.match(tr, /Araç 5,85 test WCSPR istiyor; bu, 1 olan limitinden fazla/);
+  assert.match(tr, /Araç 5,85 test WCSPR istiyor, senin limitin ise 1\./);
   assert.equal(localNumber("tr", "$0.01 and 11.7"), "$0,01 and 11,7");
   assert.equal(localNumber("en", "11.7"), "11.7");
   assert.equal(MAX_AUTHORIZATION_MINUTES, 15);

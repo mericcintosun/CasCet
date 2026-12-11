@@ -91,7 +91,7 @@ export const home: HomeDictionary = {
       },
       ask: {
         title: "Ajanına CSPR fiyatını sor.",
-        body: "Araç {price} test WCSPR istiyor; bu, {limit} olan limitinden fazla. Köprü reddeder ve hiçbir şey imzalanmaz. Sonra test token'ı iste, çağrı başına limiti {enough} yap, yeni satırı kopyala ve tekrar sor. Bu sefer ödeme yapılır ve ödemeyi <link>testnet.cspr.live</link> üzerinde görürsün.",
+        body: "Araç {price} test WCSPR istiyor, senin limitin ise {limit}. Köprü ödemeyi reddeder ve hiçbir şey imzalanmaz. Sonra test token'ı iste, çağrı başına limiti {enough} yap, yeni satırı kopyala ve tekrar sor. Bu sefer ödeme yapılır ve ödemeyi <link>testnet.cspr.live</link> üzerinde görürsün.",
       },
     },
     openSetup: "Kurulumu aç",
@@ -111,7 +111,7 @@ export const home: HomeDictionary = {
   sellers: {
     eyebrow: "Veri ya da yapay zekâ aracı olan ekipler için",
     title: "Araçlarını <em>bütçesi belli</em> ajanlara sat",
-    lead: "İnsanlar, faturaya bir üst sınır koyabildiklerinde ajanlarının ödeme yapmasına izin verir. MCP sunucundaki her araca bir fiyat koy; kodunu değiştirmeden, çağrı başına ve doğrudan Casper hesabına ödeme al.",
+    lead: "İnsanlar, harcamaya bir üst sınır koyabildiğinde ajanlarının ödeme yapmasına gönül rahatlığıyla izin verir. MCP sunucundaki her araca bir fiyat koy; kodunu değiştirmeden, çağrı başına ve doğrudan Casper hesabına ödeme al.",
     feats: {
       wrap: { title: "Gateway'i önüne koy", body: "Tek bir komut, MCP sunucunun önüne ücretli bir gateway koyar. Kodun olduğu gibi kalır." },
       price: { title: "Her araca fiyat koy", body: "Çağrı başına, ABD doları cinsinden. Alıcılar karşılık gelen token tutarını öder." },
