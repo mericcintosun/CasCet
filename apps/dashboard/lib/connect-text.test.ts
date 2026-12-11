@@ -8,32 +8,19 @@ import {
   connectWarnings,
   CONTRACT_SELLER_ERROR,
   gatewayQuote,
-  limitHints,
-  perCallHint,
-  perCallHintData,
-  priceSummary,
   readConnectStart,
   tokensToRaw,
   type ConnectSettings,
   type ConnectWarningCode,
 } from "./connect-config";
-import {
-  amountErrorText,
-  joinList,
-  limitHintTexts,
-  localNumber,
-  prefillFieldNames,
-  priceSummaryText,
-  pricesLine,
-  tokenLabel,
-  warningText,
-} from "./connect-text";
+import { amountErrorText, coverageText, joinList, localNumber, prefillFieldNames, tokenLabel, usdText, warningText } from "./connect-text";
 import { readGatewayPrices } from "./gateway-prices";
-import { CONNECT_PRESETS, OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY, PUBLIC_TEST_PRESET_ID, TOKEN_LABELS } from "./gateways";
+import { OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY, TOKEN_LABELS } from "./gateways";
 import { BANNED } from "./i18n/banned";
 import { getDictionary } from "./i18n/dictionaries";
 import { connect as en } from "./i18n/en/connect";
 import { connect as tr } from "./i18n/tr/connect";
+import { limitCoverage, quoteToolsOf } from "./limit-coverage";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
@@ -44,8 +31,9 @@ const LIVE_PRICES = readGatewayPrices(
   new Date("2026-12-11T02:00:00Z"),
 )!;
 const QUOTE = gatewayQuote(PUBLIC_TEST_GATEWAY, LIVE_PRICES)!;
-const PRESET = CONNECT_PRESETS[PUBLIC_TEST_PRESET_ID];
+const TOOLS = quoteToolsOf(LIVE_PRICES)!;
 const WCSPR = OFFICIAL_WCSPR["casper:casper-test"];
+const tokens = (n: number) => String(BigInt(Math.round(n * 100)) * 10_000_000n);
 
 const SELLER = `00${"ab".repeat(32)}`;
 const ASSET = "cd".repeat(32);
@@ -77,20 +65,50 @@ test("the Turkish /connect page reads the Turkish strings, and the English page 
   assert.equal(tr.heading, "Yapay zekâ ajanının harcama limitlerini belirle");
   assert.equal(tr.meta.title, "Ajanının harcama limitlerini belirle");
   assert.equal(en.heading, "Set your agent's spending limits");
-  // The page hands the page-language slice to every part: header, Before you start and the builder.
+  // The page hands the page-language slice to every part: the header, Before you start and the setup.
   const page = readFileSync(join(root, "app/[lang]/connect/page.tsx"), "utf8");
   assert.match(page, /getDictionary\(await readLang\(params\)\)/);
   assert.match(page, /const t = d\.connect;/);
-  assert.match(page, /<BeforeYouStart t=\{t\.before\} facts=\{d\.common\.facts\} \/>/);
-  assert.match(page, /<ConnectBuilder t=\{t\}/);
+  assert.match(page, /<ConnectHeader t=\{t\} \/>/);
+  assert.match(page, /<Preflight t=\{t\.preflight\} copied=\{t\.box\.copied\} facts=\{d\.common\.facts\} \/>/);
+  assert.match(page, /<SetupSection t=\{t\}/);
   assert.match(page, /export const dynamicParams = false;/);
   assert.match(page, /export const revalidate = 120;/);
-  // No Turkish string is the English one (the five product-name exceptions of the deck live in code instead).
+  // No Turkish string is the English one (product names that read the same in every language live in code instead).
   const enLeaves = leaves(en);
   leaves(tr).forEach((text, i) => assert.notEqual(text, enLeaves[i], `tr connect string ${i} is English: ${text}`));
 });
 
-test("every warning code has words in both languages, and the Turkish ones are Turkish", () => {
+test("the page names the four limits as the home page's playground does, and has one disclosure", () => {
+  assert.deepEqual(
+    [en.limits.sellers.label, en.limits.tokens.label, en.limits.perCall.label, en.limits.perSession.label],
+    ["Who it can pay", "Which token", "Most per call", "Most per session"],
+  );
+  assert.deepEqual(
+    [tr.limits.sellers.label, tr.limits.tokens.label, tr.limits.perCall.label, tr.limits.perSession.label],
+    ["Kime ödeyebilir", "Hangi token", "Çağrı başına en fazla", "Oturum başına en fazla"],
+  );
+  assert.equal(en.details.show, "Show setup details");
+  assert.equal(tr.details.show, "Kurulum ayrıntılarını göster");
+  // The honest basics stay, in plain words: test network today, mainnet not open, nothing real is spent.
+  assert.match(en.gateway.listed.about, /no value/);
+  assert.match(en.gateway.listed.about, /mainnet is not open yet/);
+  assert.match(tr.gateway.listed.about, /ana ağı henüz açılmadı/);
+});
+
+test("no technical detail reaches the visible words of /connect", () => {
+  // Protocol names, variable names, raw units and dates have no place in the dictionary, in either language.
+  const jargon = [/x402/i, /\bMCP\b/, /facilitator/i, /CEP-?18/i, /EIP-?712/i, /\b402\b/, /payTo/, /\bassets?\b/i, /settle/i, /\bgas\b/i, /CASCET_/, /\bmotes?\b/i, /hash/i, /2027|January|Ocak/, /cascet_xyz/, /soon|yakında/i];
+  for (const [lang, dict] of [["en", en], ["tr", tr]] as const) {
+    for (const text of leaves(dict)) {
+      // "CX402" is the test token's own name.
+      const plain = text.replaceAll("CX402", "");
+      for (const re of jargon) assert.doesNotMatch(plain, re, `${lang}: ${text}`);
+    }
+  }
+});
+
+test("every warning code has plain words in both languages", () => {
   const all: ConnectSettings[] = [
     { ...base, allowedPayTo: [], allowedAssets: [], maxPerCallRaw: null, maxSessionRaw: null },
     { ...base, allowedPayTo: [], allowedAssets: [], maxPerCallRaw: null, allowAnySeller: true, allowUnlimitedBudget: true },
@@ -104,44 +122,35 @@ test("every warning code has words in both languages, and the Turkish ones are T
       const enText = warningText(w, en, "~/.cascet/tool-pins.json");
       const trText = warningText(w, tr, "~/.cascet/tool-pins.json");
       assert.ok(enText && trText && enText !== trText, w.code);
-      assert.doesNotMatch(trText, /\{\w+\}/, `${w.code}: a placeholder is left`);
-      // The English dictionary says what lib/connect-config.ts says (its tests pin that wording), except that the
-      // site calls Cursor and Claude Desktop "MCP apps" (copy deck §3.8), where lib says "MCP host".
-      if (w.code !== "jsonKeyPath") assert.equal(enText, w.message.replace("MCP host", "MCP app"), w.code);
+      for (const text of [enText, trText]) {
+        assert.doesNotMatch(text, /\{\w+\}/, `${w.code}: a placeholder is left`);
+        // The page's words, never the developer wording of lib/connect-config.ts (variable names, flags).
+        assert.doesNotMatch(text, /CASCET_|--/, w.code);
+      }
     }
   }
   assert.equal(seen.size, 14, [...seen].join(", "));
   const noLimit = connectWarnings({ ...base, maxPerCallRaw: null, maxSessionRaw: null })[0]!;
   assert.equal(warningText(noLimit, tr, ""), tr.warnings.noLimit.replace("{which}", "çağrı başına ve oturum"));
+  assert.equal(warningText(noLimit, en, ""), "Set the per-call and session limit, or turn off that check in the setup details.");
 });
 
-test("the limit hints of the public test preset in English match lib, and in Turkish use a decimal comma", () => {
-  const args = [QUOTE, PRESET.allowedAssets, PRESET.decimals, PRESET.maxPerCallRaw, PRESET.maxSessionRaw] as const;
-  const libHints = limitHints(...args);
-  const enHints = limitHintTexts(...args, en, "en");
-  // Same facts as lib; the page names the limit to set with its token ("Set 12 WCSPR", copy deck §3.6).
-  assert.deepEqual(enHints, { ...libHints, perCall: libHints.perCall!.replace("Set 12,", "Set 12 WCSPR,") });
-  const trHints = limitHintTexts(...args, tr, "tr");
-  assert.equal(trHints.perCallUsd, "0,0017");
-  assert.equal(trHints.sessionUsd, "0,10");
-  assert.equal(trHints.rate, "Dolar tutarları satıcının kuruyla hesaplanır: ABD doları başına 585 WCSPR (11 Ara 2026 itibarıyla).");
-  assert.equal(
-    trHints.perCall,
-    "1 WCSPR, bu gateway'deki tüm fiyatların altında; bu yüzden ilk çağrın reddedilir. Limit tam da böyle çalışır. Test token'ın var mı? Limiti 12 WCSPR yap, kurulumunu yeni satırla değiştir ve tekrar sor.",
-  );
-  assert.equal(limitHintTexts(QUOTE, [ASSET], 9, null, null, tr, "tr").tokens, tr.limits.hints.tokensNone);
-  assert.match(limitHintTexts(QUOTE, [WCSPR], 6, null, null, tr, "tr").decimals ?? "", /^Wrapped CSPR \(resmî, test ağı\) için ondalık basamak sayısı 9/);
-  // perCallHint keeps its English wording on top of perCallHintData.
-  const t = QUOTE.tokens.find((x) => x.asset === WCSPR)!;
-  assert.deepEqual(perCallHintData(PRESET.maxPerCallRaw, t, true), { kind: "belowAll", cap: "1 WCSPR", enough: "12", enoughAmount: "12 WCSPR", testnet: true });
-  assert.match(perCallHint(PRESET.maxPerCallRaw, t, true)!, /Set 12, replace/);
+test("the line under the amounts says how many test tools a call may pay for", () => {
+  const coverage = (perCall: number) => coverageText(limitCoverage(QUOTE, TOOLS, [WCSPR], 9, tokens(perCall))!, en);
+  assert.deepEqual(coverage(1), { kind: "none", text: en.limits.coverage.none });
+  assert.deepEqual(coverage(6), { kind: "some", text: "Your agent can use 1 of the 3 test tools. Pricier calls are blocked." });
+  assert.deepEqual(coverage(12), { kind: "all", text: "Your agent can use all 3 test tools at this limit." });
+  assert.equal(coverageText(limitCoverage(QUOTE, TOOLS, [WCSPR], 9, tokens(6))!, tr).text, "Ajanın 3 test aracından 1 tanesini kullanabilir. Daha pahalı çağrılar engellenir.");
 });
 
-test("the listed gateway's prices line in both languages", () => {
-  assert.equal(priceSummaryText(QUOTE, en, "en"), priceSummary(QUOTE));
-  assert.equal(priceSummaryText(QUOTE, tr, "tr"), "3 ücretli araç, çağrı başına 5,85–11,7 WCSPR");
-  assert.equal(pricesLine(QUOTE, tr, "tr"), "3 ücretli araç, çağrı başına 5,85–11,7 WCSPR (11 Ara 2026 itibarıyla).");
-  assert.equal(pricesLine(null, tr, "tr"), tr.gateway.listed.pricesUnread);
+test("an amount of the official token has a dollar value, with a decimal comma in Turkish", () => {
+  assert.equal(usdText(QUOTE, [WCSPR], tokens(60), en, "en"), "about $0.10");
+  assert.equal(usdText(QUOTE, [WCSPR], tokens(60), tr, "tr"), "yaklaşık 0,10 $");
+  // No rate without a listed gateway, with two tokens, without an amount, or for a token of no value.
+  assert.equal(usdText(null, [WCSPR], tokens(60), en, "en"), null);
+  assert.equal(usdText(QUOTE, [WCSPR, ASSET], tokens(60), en, "en"), null);
+  assert.equal(usdText(QUOTE, [WCSPR], null, en, "en"), null);
+  assert.equal(usdText(QUOTE, [PUBLIC_TEST_GATEWAY.assets[1]!.hash], tokens(60), en, "en"), null);
   assert.equal(localNumber("0.5 WCSPR", "tr"), "0,5 WCSPR");
   assert.equal(localNumber("0.5 WCSPR", "en"), "0.5 WCSPR");
 });
@@ -159,24 +168,32 @@ test("amount errors, lists, prefilled fields and token names are in the page lan
   const start = readConnectStart(new URLSearchParams({ gateway: "https://x.example/mcp", seller: `${SELLER},${SELLER.replace("ab", "cd")}`, perCall: "1" }));
   assert.deepEqual(
     prefillFieldNames(start.prefill.appliedFields, { sellers: start.prefill.sellers.length, assets: start.prefill.assets.length }, tr),
-    ["gateway adresi", "satıcılar", "çağrı başına limit"],
+    ["web adresi", "satıcılar", "çağrı başına limit"],
   );
   assert.equal(tokenLabel(TOKEN_LABELS.cx402, tr), "CX402 (CasCet test token'ı)");
   assert.equal(tokenLabel(TOKEN_LABELS.cx402, en), "CX402 (CasCet test token)");
-  assert.equal(tokenLabel(TOKEN_LABELS.wcsprTestnet, tr), "Wrapped CSPR (resmî, test ağı)");
+  assert.equal(tokenLabel(TOKEN_LABELS.wcsprTestnet, tr), tr.names.wcsprTestnet);
+  assert.equal(tokenLabel("Some token", tr), "Some token");
+  // The contract-package error is worded for people in both languages, not in the key parser's words.
   assert.notEqual(tr.limits.sellers.contractPackage, CONTRACT_SELLER_ERROR);
-  assert.equal(en.limits.sellers.contractPackage, CONTRACT_SELLER_ERROR);
+  assert.notEqual(en.limits.sellers.contractPackage, CONTRACT_SELLER_ERROR);
 });
 
 test("the /connect page, its components and dictionaries stay honest", () => {
-  const dir = join(root, "components/pages/connect");
+  // Every file under components/pages/connect, the setup folder included.
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]));
   const files = [
     join(root, "app/[lang]/connect/page.tsx"),
     join(root, "lib/connect-text.ts"),
+    join(root, "lib/connect-form.ts"),
+    join(root, "lib/connect-preview.ts"),
+    join(root, "lib/limit-coverage.ts"),
     join(root, "lib/i18n/en/connect.ts"),
     join(root, "lib/i18n/tr/connect.ts"),
-    ...readdirSync(dir).map((name) => join(dir, name)),
+    ...walk(join(root, "components/pages/connect")),
   ];
+  assert.ok(files.some((file) => file.endsWith("setup/amounts-part.tsx")), "the walk reaches the setup files");
   for (const file of files) {
     const text = readFileSync(file, "utf8");
     const lower = text.toLocaleLowerCase("tr");
@@ -189,5 +206,5 @@ test("the /connect page, its components and dictionaries stay honest", () => {
   }
   assert.equal(CLI_VERSION, "0.1.1");
   // The pin note shows the pinned spec in both languages.
-  for (const t of [en, tr]) assert.match(t.setup.pinNote, /\{version\}/);
+  for (const t of [en, tr]) assert.match(t.details.pinNote, /\{version\}/);
 });

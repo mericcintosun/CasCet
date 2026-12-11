@@ -13,7 +13,6 @@
  */
 
 import type { KeyConversion, PayeeInput } from "./casper/keys";
-import { formatUtcDate } from "./format-date";
 import type { GatewayPrices } from "./gateway-prices";
 import {
   CONNECT_PRESETS,
@@ -25,7 +24,6 @@ import {
   getConnectPreset,
   type CasperNetwork,
   type ConnectPreset,
-  type ConnectPresetId,
   type Gateway,
 } from "./gateways";
 
@@ -50,9 +48,6 @@ export const CLI_SPEC = `${CLI_PACKAGE}@${CLI_VERSION}`;
 export function cliCommand(args: string, spec: string = CLI_SPEC): string {
   return `npx ${shellQuote(spec)} ${args}`;
 }
-
-/** The pin note under every setup on /connect (npm marks 0.1.0 deprecated: "Unsupported: upgrade to 0.1.1 or later"). */
-export const CLI_PIN_NOTE = `0.1.0 is deprecated on npm and ignores these limits; every command pins ${CLI_VERSION}.`;
 
 /**
  * The two networks /connect writes into CASCET_NETWORK. The token hint for each
@@ -515,16 +510,6 @@ export function keygenCommand(fileName: string): string {
 /** Step 1 of "Before you start", the same command as the README's "Try it" block. macOS and Linux; on Windows, WSL. */
 export const KEYGEN_COMMAND = keygenCommand(DEFAULT_KEY_PATH.slice("~/.cascet/".length));
 
-/** What the limits do not do, worded as on the homepage. */
-export const HONEST_LIMITS = [
-  "The bridge on your machine enforces the limits, not a contract.",
-  "The session total starts again when the bridge restarts.",
-  "The hard ceiling is the balance of the key, so fund it with only what you are willing to spend.",
-] as const;
-
-/** Under "Most per session". */
-export const SESSION_LINE = "A session lasts while the bridge runs; restarting it starts a new total.";
-
 // ── Names the page can show ──────────────────────────────────────────────
 
 /** A token this site can name. */
@@ -587,9 +572,6 @@ export const EMPTY_LIMITS: Readonly<LimitValues> = {
   perCall: "",
   session: "",
 };
-
-/** The label of each preset's gateway tab. */
-export const PRESET_TAB_LABELS: Readonly<Record<ConnectPresetId, string>> = { "public-test": "Public test gateway" };
 
 /**
  * The form values of a reviewed preset (lib/gateways.ts): its gateway, seller
@@ -736,118 +718,4 @@ export function approxUsd(raw: string, decimals: number, perUsd: string): string
   const rounded = (value + step / 2n) / step; // half up, in 10^-keep dollars
   const text = rounded.toString().padStart(keep + 1, "0");
   return `${text.slice(0, -keep)}.${text.slice(-keep)}`;
-}
-
-/**
- * What the per-call limit does on a quoted gateway, in one line, or null when
- * the prices do not say. A limit below every price refuses the first paid
- * call, which is the point of the public test preset (1 WCSPR against prices
- * of 5.85 to 11.7): the line then names the whole-token limit that covers
- * every price. `capRaw` must use the token's decimals.
- */
-/** What the per-call limit does on a quoted gateway, as data (perCallHint words it in English). */
-export type PerCallHintData =
-  | { kind: "belowAll"; cap: string; enough: string; enoughAmount: string; testnet: boolean }
-  | { kind: "allPass"; max: string }
-  | { kind: "someAbove"; above: number; total: number; cap: string };
-
-/** perCallHint's facts: amounts as "<tokens> <symbol>" ("1 WCSPR"), `enough` as a whole-token count ("12"). */
-export function perCallHintData(capRaw: string, token: QuotedToken, testnet: boolean): PerCallHintData | null {
-  if (token.pricesRaw.length === 0 || !/^\d{1,40}$/.test(capRaw)) return null;
-  const prices = token.pricesRaw.map((p) => BigInt(p));
-  const cap = BigInt(capRaw);
-  const above = prices.filter((p) => p > cap).length;
-  const max = prices.reduce((a, b) => (b > a ? b : a));
-  const unit = 10n ** BigInt(token.decimals);
-  const amount = (raw: bigint) => `${rawToTokens(raw, token.decimals)} ${token.symbol}`;
-  if (above === prices.length) {
-    const enough = (max + unit - 1n) / unit;
-    return { kind: "belowAll", cap: amount(cap), enough: enough.toString(), enoughAmount: `${enough} ${token.symbol}`, testnet };
-  }
-  if (above === 0) return { kind: "allPass", max: amount(max) };
-  return { kind: "someAbove", above, total: prices.length, cap: amount(cap) };
-}
-
-export function perCallHint(capRaw: string, token: QuotedToken, testnet: boolean): string | null {
-  const d = perCallHintData(capRaw, token, testnet);
-  if (!d) return null;
-  if (d.kind === "belowAll") {
-    // The limit lives in the MCP host's config: a new value needs the new setup line, not just this field.
-    return (
-      `${d.cap} is below every price on this gateway, so your first call is refused. ` +
-      `That is the limit working. ${d.testnet ? "Got test tokens? " : ""}Set ${d.enough}, replace your setup with the new line, and ask again.`
-    );
-  }
-  if (d.kind === "allPass") return `Every tool on this gateway costs ${d.max} or less, so this limit lets each call through.`;
-  return `${d.above} of the ${d.total} tools on this gateway ${d.above === 1 ? "costs" : "cost"} more than ${d.cap}, so calls to ${d.above === 1 ? "it" : "them"} are refused.`;
-}
-
-/** The hints under "Most per call" and "Most per session" for one gateway. */
-export interface LimitHints {
-  /** "≈ $" of each limit at the seller's rate, as "0.0017"; null without a rate. */
-  perCallUsd: string | null;
-  sessionUsd: string | null;
-  /** The rate and the date it was read, for the line under both limits. */
-  rate: string | null;
-  /** perCallHint for the one allowed token this gateway prices. */
-  perCall: string | null;
-  /** Set when that token's decimals differ from the form's; the other hints are null then. */
-  decimals: string | null;
-  /** Set when this gateway accepts none of the allowed tokens. */
-  tokens: string | null;
-}
-
-const NO_HINTS: LimitHints = { perCallUsd: null, sessionUsd: null, rate: null, perCall: null, decimals: null, tokens: null };
-
-/**
- * What the limits mean on a quoted gateway. Hints need exactly one allowed
- * token that the gateway prices: with several, the per-token session totals
- * and the gateway's choice of token make one line misleading (the setup's
- * warnings cover that case). "≈ $" is only shown for the official token, at
- * the seller's rate: CasCet's test token has no value.
- */
-export function limitHints(
-  quote: GatewayQuote | null,
-  allowedAssets: readonly string[],
-  decimals: number,
-  perCallRaw: string | null,
-  sessionRaw: string | null,
-): LimitHints {
-  if (!quote) return NO_HINTS;
-  const quoted = quote.tokens.filter((t) => allowedAssets.includes(t.asset));
-  if (quoted.length === 0) {
-    return allowedAssets.length > 0
-      ? { ...NO_HINTS, tokens: "This gateway accepts none of these tokens, so every paid call is refused." }
-      : NO_HINTS;
-  }
-  if (quoted.length > 1) return NO_HINTS;
-  const t = quoted[0]!;
-  const known = knownToken(t.asset);
-  if (t.decimals !== decimals) {
-    return {
-      ...NO_HINTS,
-      decimals: `${known?.label ?? t.symbol} has ${t.decimals} decimals, but the limits are converted with ${decimals}. Set Token decimals under Advanced to ${t.decimals}.`,
-    };
-  }
-  const perUsd = known?.issuer === "official" ? t.perUsd : null;
-  const date = formatUtcDate(quote.asOf);
-  return {
-    perCallUsd: perUsd && perCallRaw ? approxUsd(perCallRaw, t.decimals, perUsd) : null,
-    sessionUsd: perUsd && sessionRaw ? approxUsd(sessionRaw, t.decimals, perUsd) : null,
-    rate: perUsd ? `Dollar amounts use the seller's rate of ${perUsd} ${t.symbol} per US dollar${date ? `, read ${date}` : ""}.` : null,
-    perCall: perCallRaw ? perCallHint(perCallRaw, t, connectNetworkOf(quote.network) === "testnet") : null,
-    decimals: null,
-    tokens: null,
-  };
-}
-
-/** "3 paid tools, 5.85 to 11.7 WCSPR a call": the gateway's preferred token with a price for every tool, or null. */
-export function priceSummary(quote: GatewayQuote): string | null {
-  const t = quote.tokens.find((x) => x.pricesRaw.length > 0);
-  if (!t) return null;
-  const prices = t.pricesRaw.map((p) => BigInt(p));
-  const min = prices.reduce((a, b) => (b < a ? b : a));
-  const max = prices.reduce((a, b) => (b > a ? b : a));
-  const range = min === max ? rawToTokens(min, t.decimals) : `${rawToTokens(min, t.decimals)} to ${rawToTokens(max, t.decimals)}`;
-  return `${prices.length} paid ${prices.length === 1 ? "tool" : "tools"}, ${range} ${t.symbol} a call`;
 }
