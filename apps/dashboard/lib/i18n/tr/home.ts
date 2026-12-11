@@ -1,11 +1,11 @@
 import type { HomeDictionary } from "../en/home";
 
-/** Ana sayfa metinleri (Türkçe). Kurallar için lib/i18n/en/home.ts dosyasına bak. */
+/** Ana sayfa metinleri (Türkçe, "sen" diliyle). Kurallar için lib/i18n/en/home.ts dosyasına bak. */
 export const home: HomeDictionary = {
   meta: {
     title: "CasCet · Ajan ödemeleri, kontrol altında",
     description:
-      "Yapay zekâ ajanın kullandığı araçların ücretini çağrı başına kendisi ödesin, limitleri sen belirle. Casper test ağında canlı; ana ağa geçiş Ocak 2027'de planlanıyor.",
+      "Yapay zekâ ajanın kullandığı araçların ücretini çağrı başına kendisi ödesin, limitleri sen belirle. Bugün Casper test ağında çalışıyor; ana ağ henüz açılmadı.",
   },
   heading: "Yapay zekâ ajanın ödeme yapsın, <em>kontrol sende kalsın.</em>",
 
@@ -13,6 +13,7 @@ export const home: HomeDictionary = {
     lead: "CasCet, yapay zekâ ajanın için bir harcama limiti: ajanın ihtiyaç duyduğu araçlar için çağrı başına öder ve asla izin verdiğinden fazlasını harcamaz.",
     sell: "Araçlarını sat",
     credentialsSr: "Başarılar:",
+    skip: "Girişi geç",
   },
 
   intro: {
@@ -21,31 +22,29 @@ export const home: HomeDictionary = {
   },
 
   how: {
-    eyebrow: "Nasıl çalışır",
     title: "Üç adım. <em>Kontrol hep sende.</em>",
-    railLabel: "Üç adım",
+    lead: "Ajanın ücretli bir <term>mcp</term> aracını çağırır, araç fiyatını <term>x402</term> ile bildirir, kararı da bilgisayarındaki <term>bridge|köprü</term> verir.",
     tagYou: "Sen",
     tagAgent: "Ajanın",
     steps: {
       limits: {
         title: "Limitleri belirle",
-        body: "Ajanının kime, hangi token'la, çağrı başına ve oturum başına ne kadar ödeyebileceğini seç. Kurulum sayfamız bunu kopyalayacağın tek bir satıra çevirir.",
+        body: "Ajanının kime, hangi token'la, çağrı başına ve oturum başına ne kadar ödeyebileceğini seç. Kurulum sayfası bunu kopyalayacağın tek bir satıra çevirir.",
       },
       ask: {
         title: "Ajanın ücretli bir araç bulur",
-        body: "Bazı araçlar her kullanımda küçük bir ücret alır. Bunlar MCP araçlarıdır: MCP, Claude Code ve Cursor gibi uygulamaların dış araçlara bağlanma yoludur. Araç, fiyatını x402 ile bildirir: web üzerinden ödeme için açık bir standart.",
+        body: "Bazı MCP araçları her çağrıda küçük bir ücret alır. Araç, fiyatını x402 ile bildirir: web üzerinden ödeme için açık bir standart.",
       },
       check: {
         title: "CasCet kontrol eder, sonra öder",
-        body: "Bilgisayarındaki küçük bir köprü, fiyatı limitlerinle karşılaştırır. Uygunsa ödeme doğrudan satıcıya gider. Değilse reddedilir ve hiçbir şey ödenmez.",
+        body: "Bilgisayarındaki köprü, fiyatı limitlerinle karşılaştırır. Uygunsa ödeme doğrudan satıcıya gider. Değilse hiçbir şey ödenmez.",
       },
     },
   },
 
   limits: {
-    eyebrow: "Harcama limitleri",
     title: "Dört limit, <em>her ödemeden önce</em> kontrol edilir",
-    lead: "Bir araç para istediğinde köprü önce dört kuralına bakar. Biri bile tutmazsa <strong>hiçbir şey imzalamaz</strong>; ajanın fatura yerine bir hata alır.",
+    lead: "Bir araç para istediğinde <term>bridge|köprü</term> önce dört kuralına bakar. Biri bile tutmazsa <strong>hiçbir şey imzalamaz</strong>; ajanın fatura yerine bir hata alır.",
     items: {
       payTo: { title: "Kime ödeyebilir", body: "Yalnızca listendeki satıcı hesaplarına. Başka herkes reddedilir." },
       assets: { title: "Hangi token'la", body: "Yalnızca listendeki token'larla. Başka bir token reddedilir." },
@@ -54,12 +53,6 @@ export const home: HomeDictionary = {
         title: "Oturum başına ne kadar",
         body: "Köprü çalıştığı sürece ajanının harcayabileceği toplam. Bu tutar dolunca sonraki her ödeme reddedilir.",
       },
-    },
-    refusal: {
-      title: "limitini aşan bir fiyat",
-      commentRules: "# kuralların ({raw} = {whole} test WCSPR)",
-      commentAsk: "# {tool} {price} test WCSPR istiyor",
-      footnote: "Test aracı {cx402} ile de ödeme kabul ediyor. Bu kurallar buna izin vermediği için köprü onu da reddeder.",
     },
     details: {
       trigger: "Bu limitler nerede çalışır, neyi yapamaz?",
@@ -77,20 +70,21 @@ export const home: HomeDictionary = {
   },
 
   try: {
-    eyebrow: "Test ağında dene",
     title: "Hiçbir şey harcamadan <em>limitin çalıştığını gör</em>",
-    lead: "Casper test ağı bir deneme ağıdır; oradaki token'ların değeri yoktur. Herkese açık test gateway'imiz (üç ücretli veri aracının önündeki bir ödeme kapısı) orada çalışır ve herkes deneyebilir.",
+    lead: "<term>testnet|Casper test ağı</term> bir deneme ağıdır; oradaki token'ların değeri yoktur. Herkese açık test <term>gateway|gateway'imiz</term> orada üç ücretli veri aracını herkesin denemesine açar.",
     stepsLabel: "Denemek için üç adım",
     steps: {
-      key: { title: "Ajanın için bir anahtar oluştur.", body: "Kurulum sayfasında tek bir komut. Henüz bakiye gerekmez." },
-      add: {
-        title: "Köprüyü Claude Code'a ya da Cursor'a ekle.",
-        body: "Kurulum sayfası test gateway'ini senin için doldurur. Tek bir satırı ya da bloğu kopyala.",
-      },
-      ask: {
-        title: "Ajanına CSPR fiyatını sor.",
-        body: "Araç {price} test WCSPR istiyor, senin limitin ise {limit}. Köprü ödemeyi reddeder ve hiçbir şey imzalanmaz. Sonra test token'ı iste, çağrı başına limiti {enough} yap, yeni satırı kopyala ve tekrar sor. Bu sefer ödeme yapılır ve ödemeyi <link>testnet.cspr.live</link> üzerinde görürsün.",
-      },
+      key: { title: "Ajanın için bir anahtar oluştur", body: "Kurulum sayfasında tek bir komut. Henüz bakiye gerekmez." },
+      add: { title: "Köprüyü ajanına ekle", body: "Kurulum sayfası test gateway'ini Claude Code ya da Cursor için doldurur." },
+      ask: { title: "CSPR fiyatını sor", body: "Limitin {limit} iken reddedilir. Limiti {enough} yap, yeniden sor: bu kez öder." },
+    },
+    session: {
+      title: "ajan oturumu",
+      keyNote: "# yalnızca senin okuyabildiğin yeni bir anahtar",
+      limitNote: "# limitin: çağrı başına {limit} test WCSPR",
+      ask: "CSPR'ın şu anki fiyatı ne?",
+      refusedNote: "# hiçbir şey imzalanmadı. Limiti {enough} yap ve yeniden sor",
+      paid: "✓ {price} test WCSPR ödendi, doğrudan satıcıya",
     },
     openSetup: "Kurulumu aç",
     card: {
@@ -103,27 +97,56 @@ export const home: HomeDictionary = {
       seeChecks: "Canlı kontrollerine bak",
       asOf: "Çağrı başına fiyatlar, {date} itibarıyla. Kaynak: gateway'in <link>x402.json</link> ve <link2>/pricing</link2> dosyaları.",
       pricesSr: "Çağrı başına fiyat",
+      explorer: "Ücretli çağrılar <link>testnet.cspr.live</link> üzerinde görünür.",
+      tools: {
+        get_cspr_market_data: "CSPR fiyatı, hacmi ve 24 saatlik değişimi",
+        get_rwa_price: "Token'laştırılmış altın ya da ABD hazine tahvilleri",
+        get_defi_yields: "Casper'daki staking getirileri",
+      },
     },
   },
 
   sellers: {
-    eyebrow: "Veri ya da yapay zekâ aracı olan ekipler için",
     title: "Araçlarını <em>bütçesi belli</em> ajanlara sat",
-    lead: "İnsanlar, harcamaya bir üst sınır koyabildiğinde ajanlarının ödeme yapmasına gönül rahatlığıyla izin verir. MCP sunucundaki her araca bir fiyat koy; kodunu değiştirmeden, çağrı başına ve doğrudan Casper hesabına ödeme al.",
-    feats: {
-      wrap: { title: "Gateway'i önüne koy", body: "Tek bir komut, MCP sunucunun önüne ücretli bir gateway koyar. Kodun olduğu gibi kalır." },
-      price: { title: "Her araca fiyat koy", body: "Çağrı başına, ABD doları cinsinden. Alıcılar karşılık gelen token tutarını öder." },
-      paid: { title: "Çağrı başına ödeme al", body: "Her ödeme alıcıdan doğrudan senin hesabına gider. CasCet parayı hiçbir zaman tutmaz." },
+    lead: "İnsanlar, faturaya bir üst sınır koyabildiklerinde ajanlarının ödeme yapmasına izin verir. <term>mcp|MCP</term> sunucundaki her araca bir fiyat koy; kodunu değiştirmeden, çağrı başına ve doğrudan Casper hesabına ödeme al.",
+    howSelling: "Satış nasıl işler",
+    wrap: {
+      title: "Gateway'i önüne koy",
+      body: "Tek bir komut, MCP sunucunun önüne ücretli bir <term>gateway</term> koyar. Kodun olduğu gibi kalır.",
+      command: "gateway komutunu",
+      diagram: "Ücretli bir çağrı, MCP sunucuna giderken gateway'den geçer.",
+      agent: "Ajan",
+      gateway: "Ödeme kapısı",
+      server: "MCP sunucun",
+      perCall: "çağrı başına {price}",
     },
-    offer: {
-      title: "Tasarım ortakları: Ocak–Mart 2027",
-      body: "Ajanların tekrar tekrar çağırdığı veri ya da yapay zekâ araçları olan üç ekip arıyoruz. CasCet'in geliştiricisinden kurulum desteği, fiyatlandırmada yardım, <link>Ücretli araçlar</link> sayfasında yer ve iki haftada bir geri bildirim görüşmesi alırsın.",
-      howSelling: "Satış nasıl işler",
+    price: {
+      title: "Her araca fiyat koy",
+      body: "Çağrı başına, ABD doları cinsinden. Alıcılar karşılık gelen token tutarını öder.",
+      toolsLabel: "Herkese açık test gateway'inin bir aracından başla",
+      priceLabel: "Çağrı başına fiyat",
+      lower: "Bir sent azalt",
+      raise: "Bir sent artır",
+      pays: "Alıcı öder",
+      rate: "Test gateway'inin kuruyla: dolar başına {rate} {token}. Test token'larının değeri yoktur.",
+      noRate: "Alıcılar, senin belirlediğin kurla karşılık gelen tutarı öder.",
+      live: "canlı fiyat",
+    },
+    paid: {
+      title: "Saniyeler içinde, doğrudan sana",
+      body: "Her ödeme alıcıdan doğrudan senin hesabına gider. CasCet parayı hiçbir zaman tutmaz.",
+      stat: "Test ağındaki {count} ödememizde {min} ile {max} sn arası, ortanca {median} sn.",
+      median: "ortanca",
+      unit: "sn",
+      axis: "Ücretli bir çağrıdan ödemenin Casper'da kesinleşmesine kadar geçen saniyeler",
+    },
+    partners: {
+      title: "Üç tasarım ortağı arıyoruz.",
+      body: "Ajanların tekrar tekrar çağırdığı veri ya da yapay zekâ araçları olan ekipler. CasCet'in geliştiricisinden kurulum desteği, fiyatlandırmada yardım, <link>Ücretli araçlar</link> sayfasında yer ve iki haftada bir geri bildirim görüşmesi alırsın.",
     },
   },
 
   faq: {
-    eyebrow: "SSS",
     title: "Ajanın ödemeye başlamadan önce",
     items: {
       mcpX402: {
@@ -140,7 +163,7 @@ export const home: HomeDictionary = {
       },
       payWith: {
         q: "Ajanım neyle ödeme yapar?",
-        a: "Şimdilik Casper test ağında test token'larıyla. Ana ağa geçiş Ocak 2027'de planlanıyor; ödemeler orada resmî Wrapped CSPR ile yapılacak (CSPR'ın bire bir sarılmış hâli). Ajanının anahtarında ağ ücretleri için CSPR gerekmez. Henüz dolar stablecoin seçeneği yok: {csprUsd}",
+        a: "Şimdilik Casper test ağında test token'larıyla. Ana ağda ödemeler resmî Wrapped CSPR ile yapılacak (CSPR'ın bire bir sarılmış hâli); ana ağ henüz açılmadı. Ajanının anahtarında ağ ücretleri için CSPR gerekmez. Henüz dolar stablecoin seçeneği yok: {csprUsd}",
       },
       fee: { q: "CasCet paramı tutuyor mu? Bir ücret var mı?", a: "CasCet paranı hiçbir zaman tutmaz. {fee}" },
       audit: {

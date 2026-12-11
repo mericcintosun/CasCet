@@ -5,10 +5,14 @@
  * {name} = a value the code fills in, already formatted for the language.
  */
 export const playground = {
-  /** Accessible name of the whole instrument. */
+  /** Accessible name of the whole instrument, and its visible name in the panel's top bar. */
   label: "Limits playground",
   /** The badge on the panel. Nothing in the playground pays or signs anything. */
   simulation: "Simulation · no payment is made",
+  /** Under the panel: what the decisions are based on. */
+  fidelity: "The same four checks as the real bridge, in the same order, with the same refusal text.",
+  /** Puts the four limits back to their starting values. */
+  reset: "Reset the limits",
 
   limits: {
     title: "Your limits",
@@ -23,9 +27,11 @@ export const playground = {
     },
     /** Under an allowlist with nothing selected. */
     emptyList: "Nothing selected: every call is refused.",
-    /** Unit after a budget input. */
+    /** Unit after a budget field. */
     unit: "tokens",
-    /** A budget input that is not a number above zero. */
+    /** Accessible name of a budget field: {limit} = the limit's title, {unit} = the unit above. */
+    fieldLabel: "{limit}, in {unit}",
+    /** A budget field that is not a number above zero. */
     invalidAmount: "Enter an amount above zero.",
   },
 
@@ -36,15 +42,19 @@ export const playground = {
     lookalike: "Look-alike",
   },
 
+  /** The track a call travels along: agent → bridge (the four gates) → paid tool. */
+  track: {
+    agent: "Your agent",
+    bridge: "CasCet bridge",
+    /** The tool end of the track before the first call. */
+    tool: "Paid tool",
+  },
+
   session: {
     title: "Agent session (simulated)",
     /** Above the call buttons. */
     callsTitle: "Make a call",
-    /** On a call button: {tool} in code style, {price} = "5.85 WCSPR". */
-    call: "{tool} for {price}",
-    /** The seller under a call button. */
-    seller: "Seller: {seller}",
-    /** Accessible name of a call button. */
+    /** Accessible name of a call button: {tool} = the tool id, {price} = "5.85 WCSPR". */
     callLabel: "Call {tool} from {seller} for {price}",
     /** The log of the bridge's decisions. */
     logTitle: "What the bridge decided",
@@ -52,15 +62,19 @@ export const playground = {
     paid: "Paid {price}",
     refused: "Refused by “{limit}”",
     budgetTitle: "Session budget",
+    /** Beside the budget title: the meters show what is left, one per token. */
+    budgetHint: "Left per token",
+    /** The meter's value for screen readers. */
     budgetLeft: "{left} of {total} left",
     budgetOff: "No session cap",
+    /** A token's spending when there is no session cap: {amount} = "17.55". */
+    spent: "{amount} spent",
     newSession: "Start a new session",
-    reset: "Reset the limits",
   },
 
   prices: {
     /** {time} = when the public test gateway's prices were read. */
-    live: "Test tool prices read from the public test gateway at {time}.",
+    live: "Test tool prices read from the public test gateway on {time}.",
     fallback: "Test tool prices of the last check: the gateway could not be read just now.",
   },
 };
