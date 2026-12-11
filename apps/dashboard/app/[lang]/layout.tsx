@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { I18nProvider } from "@/components/i18n/i18n-provider";
+import { MotionProvider } from "@/components/motion/motion-provider";
+import { GlossaryProvider } from "@/components/shared/glossary-term";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -15,6 +17,8 @@ import "../globals.css";
  * The root layout of every page, once per language: <html lang>, the Geist fonts, the dark-first theme (the
  * toggle stays), the skip link, the header, the one <main id="main"> and the footer. English is served at
  * unprefixed URLs through middleware.ts; Turkish lives under /tr. There is no app/layout.tsx.
+ * MotionProvider (motion's LazyMotion + the visitor's reduced-motion setting) and GlossaryProvider (the glossary
+ * popovers' strings) wrap the whole page, header and footer included.
  */
 export function generateStaticParams() {
   return LANGS.map((lang) => ({ lang }));
@@ -41,7 +45,8 @@ export const viewport: Viewport = {
 export default async function LangLayout({ children, params }: LayoutParams & { children: React.ReactNode }) {
   const { lang } = await params;
   if (!isLang(lang)) notFound(); // unreachable for pages: the middleware only lets "en" and "tr" through
-  const t = getDictionary(lang).common;
+  const dictionary = getDictionary(lang);
+  const t = dictionary.common;
   return (
     <html lang={lang} suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <body className="font-sans">
@@ -53,11 +58,15 @@ export default async function LangLayout({ children, params }: LayoutParams & { 
         </a>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
           <I18nProvider lang={lang} ui={t.ui}>
-            <SiteHeader t={{ nav: t.nav, cta: t.cta }} />
-            <main id="main" tabIndex={-1} className="focus:outline-none">
-              {children}
-            </main>
-            <SiteFooter lang={lang} t={t} />
+            <MotionProvider>
+              <GlossaryProvider glossary={dictionary.glossary}>
+                <SiteHeader t={{ nav: t.nav, cta: t.cta }} />
+                <main id="main" tabIndex={-1} className="focus:outline-none">
+                  {children}
+                </main>
+                <SiteFooter lang={lang} t={t} />
+              </GlossaryProvider>
+            </MotionProvider>
           </I18nProvider>
         </ThemeProvider>
       </body>

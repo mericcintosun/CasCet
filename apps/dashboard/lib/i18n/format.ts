@@ -1,10 +1,11 @@
 /**
  * The two markups a dictionary string may use, and nothing else:
  *   {name}          a value the code fills in (a number, a price, a date): format(t.limit, { amount: "12" })
- *   <tag>text</tag> a part the component styles or links: em, strong, code, link, link2 (no nesting, no attributes)
+ *   <tag>text</tag> a part the component styles or links: em, strong, code, link, link2 (no nesting, no attributes),
+ *                   and term: a glossary word, <term>x402</term> or <term>gateway|gateway'i</term> (lib/glossary.ts)
  * URLs, commands, ids and numbers never live in a dictionary: the component supplies them.
  */
-export const RICH_TAGS = ["em", "strong", "code", "link", "link2"] as const;
+export const RICH_TAGS = ["em", "strong", "code", "link", "link2", "term"] as const;
 export type RichTag = (typeof RICH_TAGS)[number];
 
 export type RichPart = { tag: null; text: string } | { tag: RichTag; text: string };

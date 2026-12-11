@@ -25,6 +25,8 @@ const CHECKED = [
   "components/copy-button.tsx",
   "components/site",
   "components/pages",
+  "components/motion",
+  "components/shared",
 ];
 const ALLOWED = new Set(["CasCet", "GitHub", "npm", "MCP", "x402", "Casper", "CX402", "WCSPR", "EN", "TR", "404", "500", "ms", "UTC", "·", "→", "←", "✓", "✗", "$", "≈"]);
 const SKIP_DIRS = new Set(["node_modules", "ui", "api"]); // components/ui: shadcn primitives; app/api: JSON only

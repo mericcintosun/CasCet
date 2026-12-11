@@ -90,6 +90,10 @@ export const common = {
       systemResolved: "system ({resolved})",
     },
     newTab: "(opens in a new tab)",
+    /** The close button of a dialog, sheet or popover (Dialog/Sheet closeLabel). */
+    close: "Close",
+    /** Plays an animation again (TypedTerminal replayLabel, the flow diagram). */
+    replay: "Replay",
     copy: {
       label: "Copy {what}",
       unavailable: "Copy {what}: not available",

@@ -82,6 +82,8 @@ export const common: CommonDictionary = {
       systemResolved: "sistem ({resolved})",
     },
     newTab: "(yeni sekmede açılır)",
+    close: "Kapat",
+    replay: "Tekrar oynat",
     copy: {
       label: "Kopyala: {what}",
       unavailable: "Kopyalanamıyor: {what}",

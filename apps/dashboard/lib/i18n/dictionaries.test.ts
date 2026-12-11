@@ -103,7 +103,7 @@ test("the owner-approved English lines are word for word", () => {
 test("Turkish strings are translated, not copied from English", () => {
   const en = new Map(leaves(getDictionary("en")));
   // Names and codes that read the same in both languages.
-  const same = new Set(["GitHub", "{handle}"]);
+  const same = new Set(["GitHub", "{handle}", "x402", "MCP", "WCSPR"]);
   for (const [path, text] of leaves(getDictionary("tr"))) {
     if (same.has(text)) continue;
     assert.notEqual(text, en.get(path), `tr ${path} is the English text`);
