@@ -6,7 +6,6 @@ import { OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY, TOKEN_LABELS, type Gateway } from 
 import { SET_LIMITS_HREF } from "./site";
 import {
   PAYMENT_REQUIRED_STATUS,
-  SETTLE_SECONDS,
   checkCommands,
   hasLiveChecks,
   presetHrefFor,
@@ -90,12 +89,6 @@ test("the terminal commands list the prices and call a paid tool the gateway rea
 test("a tool's route is the resource its 402 names, with the name encoded", () => {
   assert.equal(toolRoute("get_cspr_market_data"), "/tools/get_cspr_market_data");
   assert.equal(toolRoute("a b/c"), "/tools/a%20b%2Fc");
-});
-
-test("the settle time is the range of our measured testnet payments, as /sell states it", () => {
-  assert.deepEqual(SETTLE_SECONDS, { min: 4, max: 14 });
-  const sell = readFileSync(new URL("./sell-content.ts", import.meta.url), "utf8");
-  assert.ok(sell.includes(`${SETTLE_SECONDS.min} to ${SETTLE_SECONDS.max} s`));
 });
 
 test("the page's anchors are distinct, valid ids", () => {

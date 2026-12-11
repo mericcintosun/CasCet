@@ -10,12 +10,6 @@ import { STATUS_GATEWAY_URL } from "./status";
  * page shows only checked prices (lib/gateway-prices.ts) and check results (lib/status.ts).
  */
 
-/**
- * How long a paid call waits for its payment to settle on Casper, in whole seconds: 27 settled testnet
- * payments took 4.2 to 13.7 s, median 11.0 s (internal review, 2026-12-11; lib/sell-content.ts says the same).
- */
-export const SETTLE_SECONDS = { min: 4, max: 14 } as const;
-
 /** The /connect link that sets up this gateway with its limits filled in, or null when no preset exists for it. */
 export function presetHrefFor(gateway: Gateway): string | null {
   const preset = Object.values(CONNECT_PRESETS).find((p) => p.gatewayId === gateway.id);

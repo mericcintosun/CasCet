@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { GeistMono } from "geist/font/mono";
@@ -62,7 +63,12 @@ export default async function LangLayout({ children, params }: LayoutParams & { 
               <GlossaryProvider glossary={dictionary.glossary}>
                 <SiteHeader t={{ nav: t.nav, cta: t.cta, palette: t.palette }} />
                 <main id="main" tabIndex={-1} className="focus:outline-none">
-                  {children}
+                  {/* The keyed Fragment is load-bearing. `children` reaches the browser as a lazy reference; when
+                      it is still pending as hydration gets here, React suspends inside <main>, replays <main> and
+                      meets its first child where it expects <main> itself: React error #418 and a full client
+                      re-render (seen on about one load in five on a busy machine). With a keyed Fragment the
+                      Fragment suspends instead, and it claims no DOM node. lib/layout-hydration.test.ts pins it. */}
+                  <Fragment key="page">{children}</Fragment>
                 </main>
                 <SiteFooter lang={lang} t={t} />
               </GlossaryProvider>

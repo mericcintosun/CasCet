@@ -1,125 +1,112 @@
 /**
- * /sell strings in English: the source of SellDictionary (copy-deck-final.md, section 5).
- * Values from code ({version}, {file}, {flag}…) are filled with format(); <em>, <strong>, <code>, <link> are
- * rendered with rich(). Approved lines (status, fee, security, csprUSD, reply time) come from common.facts.
+ * /sell strings in English: the source of SellDictionary. Plain words for a first-time visitor (owner instruction of
+ * 2026-12-11: no technical details on the page); the developer setup form (`wizard`) is folded behind one
+ * disclosure. Values from code ({fee}, {count}, {max}…) are filled with format(); <em> and <link> parts are rendered
+ * with rich(). Approved lines (fee, reply time, the partner button) come from common.facts. No dates, no status tag.
  */
 export const sell = {
   meta: {
     title: "Sell your tools to AI agents",
-    description:
-      "Put a per-call price on each tool of your MCP server, with no code changes, and get paid straight to your Casper account.",
+    description: "Put a price on each of your AI tools. AI agents pay you per call, straight to your account.",
   },
-  heading: "Sell your tools to AI agents",
 
   header: {
-    eyebrow: "For teams with data or AI tools",
-    title: "Sell your tools to AI agents",
-    lead: "Agents that use CasCet come with a budget, so their owners let them pay. Price each tool of your MCP server and get paid per call, straight to your Casper account.",
+    title: "Sell your tools to AI agents, <em>paid per call</em>",
+    lead: "Put a price on each tool. AI agents pay you every time they use one, straight to your account.",
     applyButton: "See the partner offer",
-    diyButton: "Set it up yourself on testnet",
+    diyButton: "Set it up yourself",
+  },
+
+  /** The earnings estimator beside the title (lib/sell-estimator.ts). */
+  estimator: {
+    title: "What could one tool earn?",
+    badge: "Estimate",
+    price: "Price per call",
+    calls: "Calls a day",
+    callsInput: "Calls a day, as a number",
+    callsInvalid: "Enter a whole number from 0 to {max}.",
+    perMonth: "Per month",
+    formula: "{calls} calls a day × {price} × {days} days",
+    caption: "An estimate, not a promise. Today CasCet runs on the Casper test network, where payments have no value.",
   },
 
   steps: {
-    eyebrow: "How selling works",
     title: "Three steps, <em>no code changes</em>",
-    lead: "CasCet's gateway is a small payment gate you run in front of your MCP server. It asks each caller for payment and passes the call on to your server.",
-    railLabel: "The three steps",
-    stepOf: "Step {n} of {total}",
-    copyLabel: "the gateway command",
-    wrap: {
-      title: "Wrap",
-      body: "One command in front of your MCP server, local (stdio) or remote (Streamable HTTP). Tools you neither price nor list as free stay hidden.",
-      codeCaption: "Run the paid gateway",
+    lead: "CasCet sits in front of your server. It asks for payment and passes paid calls on.",
+    tabsLabel: "How selling works",
+    connect: {
+      title: "Connect",
+      body: "Put CasCet in front of your server. Your code stays as it is.",
+      sceneLabel: "An AI agent pays CasCet, and CasCet passes the call on to your server.",
+      nodes: {
+        agent: { label: "AI agent", note: "Its owner gave it spending limits, so it can pay on its own." },
+        cascet: { note: "Asks for payment first, then passes the call on." },
+        server: { label: "Your server", note: "Stays as it is, and only sees calls that were paid for." },
+      },
+      hops: { pay: "pays", forward: "passes the call on" },
+      note: "Your server never handles a payment.",
     },
     price: {
-      title: "Price",
-      body: "Per tool, in US dollars. The gateway turns each price into a token amount at a rate you set.",
-      codeCaption: "cascet.config.json, excerpt",
+      title: "Set prices",
+      body: "Give each tool a price in dollars. You can keep some tools free.",
+      sceneLabel: "Three example tools and their prices",
+      tools: { search: "Web search", summary: "Page summary", topics: "Topic list" },
+      perCall: "per call",
+      free: "Free",
+      note: "Agents see the price first, and never pay more than their owner allows.",
     },
     paid: {
       title: "Get paid",
-      body: "Each payment goes from the buyer's key straight to your Casper account. CasCet never holds it.",
+      body: "Each payment goes straight to your account. CasCet never holds your money.",
+      sceneLabel: "A payment goes straight from the buyer to your account.",
+      nodes: { buyer: "Buyer", seller: "Your account", cascetNote: "never holds your money" },
+      transfer: "pays you directly",
+      note: "Payments arrive within seconds.",
     },
-    priceLimitNote:
-      "CasCet buyers set the most they pay per call. A price above it is refused before anything is signed, so keep prices steady and announce changes.",
   },
 
   apply: {
-    eyebrow: "Design partners",
-    title: "Be one of <em>three design partners</em>",
-    when: "January to March 2027",
-    lead: "We help three teams start selling their tools to agents, and we learn from them.",
+    title: "Be one of three design partners. <em>We help you start.</em>",
+    lead: "We help three teams start selling to AI agents, and learn from them.",
+    seats: "{count} seats",
+    offerLabel: "The offer",
     offer: {
-      for: { term: "For", detail: "Teams whose data or AI tools agents call again and again." },
-      get: {
-        term: "You get",
-        detail:
-          "Setup help from CasCet's maintainer, help choosing prices, a listing on <link>Paid tools</link>, a buyer link for your own docs, and a feedback call every two weeks.",
-      },
-      ask: {
-        term: "We ask for",
-        detail:
-          "An MCP server (or a plan for one), a Casper account to receive payments, honest feedback, and your OK before we publish results together.",
-      },
-      goal: {
-        term: "Goal of the first call",
-        detail: "Your server paid per call on testnet, with its first payment settled on Casper.",
-      },
+      for: { term: "Who it's for", detail: "Teams with data or AI tools that agents use often." },
+      get: { term: "What you get", detail: "Hands-on setup help, help choosing prices, and a spot on <link>Paid tools</link>." },
+      ask: { term: "What we ask", detail: "Honest feedback, and your OK before we share any results." },
     },
   },
 
   faq: {
-    eyebrow: "FAQ",
-    title: "Before you decide",
+    title: "Questions",
     items: {
+      code: {
+        q: "Do I need to change my code?",
+        a: "No. CasCet sits in front of your server, and your code stays as it is.",
+      },
       payWith: {
-        q: "What do buyers pay with?",
-        a: "Today, on Casper testnet, they pay in test tokens with no value. On mainnet, planned for January 2027, they pay in official Wrapped CSPR, straight to your account. You set prices in US dollars; the gateway converts them at a rate you set and keep current. {csprUsd}",
+        q: "How do buyers pay?",
+        a: "Their AI agent pays per call, within limits its owner sets. Today it runs on the Casper test network with test tokens that have no value; mainnet is not open yet.",
       },
       cost: {
         q: "What does it cost?",
-        a: "{fee} Each payment in Wrapped CSPR also has a Casper network fee of about 1.1 to 1.5 CSPR. The facilitator, the service that settles the payment, pays it, not the buyer: CSPR.cloud's hosted facilitator, or your own if you run one.",
+        a: "{fee} So during the pilot you keep the full price of each call.",
       },
-      speed: {
-        q: "How fast is a paid call?",
-        a: "Seconds, not milliseconds: 4 to 14 s, median 11 s, across 27 of our testnet payments. The buyer gets the result once the payment has settled on Casper.",
-      },
-      charged: {
-        q: "When is a call charged?",
-        a: "By default the tool runs first, and the buyer pays only if it succeeds. For a tool you set to settle first (<code>{flag}</code>), the payment settles before the tool runs, and a call that fails after that is not refunded.",
-      },
-      // update when @cascet/cli 0.1.2 ships
-      changes: {
-        q: "What if I change a price or a tool?",
-        a: "Today each buyer's CasCet bridge holds back a new or changed tool, a new price included, until the buyer approves it. So batch your changes and tell your buyers before you make them.",
-      },
-      // update when @cascet/cli 0.1.2 ships
-      apiKey: {
-        q: "Can I wrap a remote server that needs an API key?",
-        a: "Not over HTTP yet: the gateway sends no request headers to the server it wraps. Run the server as a local process instead, with the key in its environment (<code>{envKey}</code> in your config).",
-      },
-      // update when @cascet/cli 0.1.2 ships
-      sales: {
-        q: "Who sees my sales?",
-        a: "Every payment is a public Casper transaction, so anyone can see payments to your account. Your gateway also keeps a log of paid calls: buyer account, tool, amount, time and transaction. With {cli}, anyone who can reach your gateway can read it at <code>{path}</code>: there is no login yet. See <link>the code that serves it</link>.",
+      tryFirst: {
+        q: "Can I try it first?",
+        a: "Yes. Open the setup details below and run it on the Casper test network, where payments have no value.",
       },
       continuity: {
-        q: "What happens if CasCet stops?",
-        a: "The code is open source (Apache-2.0), and CasCet never holds your money. Payments settle through CSPR.cloud's hosted facilitator or one you run yourself, so a gateway you run keeps working.",
-      },
-      audit: {
-        q: "Is CasCet audited?",
-        a: "{security}. No CasCet contract holds money in the payment path: each payment is one token transfer, from the buyer to you. See the <link>security policy</link>.",
+        q: "What if CasCet stops?",
+        a: "The code is open source and your money never passes through us, so your setup keeps working.",
       },
     },
   },
 
   diy: {
-    eyebrow: "Do it yourself",
-    title: "Prefer to start alone?",
-    lead: "This form writes a <code>{file}</code> for Casper testnet, checked against the gateway's own rules, and the commands that run it. The code of your tools stays as it is.",
-    note: "Needs a CasCet checkout for the self-hosted facilitator, or a CSPR.cloud access key for the hosted one with official test Wrapped CSPR.",
-    trigger: "Set it up yourself (testnet)",
+    title: "Prefer to set it up yourself?",
+    lead: "A short form writes your setup file and the commands to run it on the Casper test network.",
+    trigger: "Show setup details",
     loading: "Loading the form…",
   },
 
@@ -141,8 +128,7 @@ export const sell = {
       lead: "Where the paid gateway listens, and the https address buyers reach it at.",
       port: "Gateway port",
       publicUrl: "Public URL (publicUrl)",
-      publicUrlHint:
-        "The https address of your gateway, with no path. Buyers' bridges reach a remote gateway only over https, so run yours behind an HTTPS reverse proxy. It is written as <code>{key}</code> and used for the buyer link.",
+      publicUrlHint: "The https address buyers reach your gateway at, with no path. Run the gateway behind an HTTPS reverse proxy.",
       errors: {
         empty: "add the https address buyers reach your gateway at",
         notOrigin: "an https address with no path, such as https://mcp.example.com",
@@ -153,8 +139,7 @@ export const sell = {
       title: "Payment",
       lead: "Where your earnings go, on Casper testnet.",
       payTo: "Seller account hash (payTo)",
-      payToHint:
-        "x402 pays an <strong>account hash</strong>, not a public key: <code>00</code> + 64 hex or <code>account-hash-…</code>. Paste a public key (<code>01…</code> / <code>02…</code>) and it is converted here, or run <code>{command}</code>. A contract package (<code>hash-…</code>) cannot be paid.",
+      payToHint: "Paste your account hash (<code>00</code> + 64 hex) or your public key, which is converted here. You can also run <code>{command}</code>.",
       payToPlaceholder: "00… account hash, or a 01… / 02… public key",
       converted: "Public key converted to its account hash",
       converterFailed: "Could not load the key converter",
@@ -165,22 +150,17 @@ export const sell = {
       retry: "Retry",
     },
     settle: {
-      title: "Token and facilitator",
-      lead: "A facilitator is the service that checks and settles each payment. Pick a setup that can settle your token.",
-      tabsLabel: "Settlement setup",
+      title: "Token and payment service",
+      lead: "The payment service checks each payment and completes it. Pick the setup that fits your token.",
+      tabsLabel: "Payment service setup",
       selfHostedTab: "Self-hosted · {token}",
       hostedTab: "Hosted · {token}",
       wcsprTestnet: "Wrapped CSPR (official, testnet)",
-      selfHosted1:
-        "{token} takes an <code>amount</code> argument in <code>transfer_with_authorization</code>, so only CasCet's self-hosted facilitator settles it. You run that facilitator next to your gateway, from a CasCet checkout: Run it has the commands.",
-      selfHosted2:
-        "It listens on {url}, pays the network fee of each settlement from a key you fund with testnet CSPR, and only settles to the account in <code>{env}</code> (see <link>docs/onchain.md</link>).",
-      hosted1:
-        "The hosted facilitator (<code>{host}</code>) needs your CSPR.cloud access key. It only settles CEP-3009 tokens whose <code>transfer_with_authorization</code> takes <code>value</code>, such as the {token} filled in below. {otherToken} cannot settle there: every settlement would revert.",
-      hosted2:
-        "The config also names a public Casper testnet node (<code>{key}</code>), so the gateway checks each payment on-chain before the hosted facilitator verifies it.",
+      selfHosted1: "{token} works only with CasCet's own payment service. You run it next to your gateway: Run it has the commands.",
+      selfHosted2: "It listens on {url} and pays each payment's network fee from a key you fund with testnet CSPR (see <link>docs/onchain.md</link>).",
+      hosted1: "The hosted payment service (<code>{host}</code>) needs your CSPR.cloud access key. It works with {token}, filled in below, and not with {otherToken}. This path is not proven yet: CasCet has not recorded a payment through it.",
       assetHash: "Token package hash",
-      assetHashHint: "CEP-18 token with transfer_with_authorization",
+      assetHashHint: "Casper token with transfer_with_authorization",
       assetName: "Token name",
       assetNameHint: "must match the token's on-chain name (signed in the authorization)",
       symbol: "Symbol",
@@ -190,15 +170,15 @@ export const sell = {
       rateLive: "The public test gateway uses <strong>{rate}</strong> for this token (prices of {date}).",
       rateUnread: "The public test gateway's prices could not be read just now, so no rate is filled in.",
       rateExample: "e.g. {rate}",
-      facilitatorUrl: "Facilitator URL",
-      facilitatorToken: "Facilitator access token",
+      facilitatorUrl: "Payment service URL",
+      facilitatorToken: "Payment service access token",
       facilitatorTokenHostedHint: "your CSPR.cloud access token",
-      facilitatorTokenOtherHint: "only if your facilitator requires one",
+      facilitatorTokenOtherHint: "only if your payment service requires one",
       optional: "optional",
     },
     tools: {
       title: "Tools and prices",
-      lead: "Price each tool per call, in US dollars. A tool that is neither priced nor listed as free is hidden from buyers, unless you set a default price.",
+      lead: "Price each tool per call, in US dollars. A tool with no price that is not listed as free stays hidden from buyers.",
       add: "Add tool",
       group: "Tool {n}",
       fallbackName: "tool {n}",
@@ -212,11 +192,11 @@ export const sell = {
       defaultHint: "charged for every other tool; blank keeps them hidden",
       examplePrefix: "e.g. {value}",
       exampleDescription: "example priced tool",
-      units: "= {amount} {symbol} per call ({raw} raw units)",
+      units: "= {amount} {symbol} per call",
       tokensFallback: "tokens",
     },
     issues: {
-      assetEmpty: "enter the CEP-18 token's package hash",
+      assetEmpty: "enter the token's package hash",
       rateInvalid: "a positive number, such as {example}",
       rateEmpty: "enter how many whole tokens equal one US dollar",
       port: "a port between {min} and {max}",
@@ -236,19 +216,16 @@ export const sell = {
     },
     run: {
       title: "Run it",
-      getCasCet: "Get CasCet and make a key for the facilitator's fee payer:",
+      getCasCet: "Get CasCet (you need git, Node.js 22 or newer and pnpm 10) and make a key that pays the payment service's network fees:",
       getCasCetLabel: "the checkout and key commands",
-      fund: "Fund the public key it prints with testnet CSPR: each settlement pays its network fee from it. Then start the facilitator, from the checkout:",
-      facilitatorLabel: "the facilitator command",
+      fund: "Fund the public key it prints with testnet CSPR from the faucet on testnet.cspr.live: it pays the network fee of each payment. Then start the payment service, from the checkout:",
+      facilitatorLabel: "the payment service command",
       save: "Save the config above as <code>{file}</code> next to your server.",
       startSecond: "In a second terminal, from that folder, start the paid gateway:",
       start: "From that folder, start the paid gateway:",
       gatewayLabel: "the gateway command",
-      pinNote:
-        "These commands pin {version}, the first release with the payment-path security fixes. 0.1.0 is deprecated on npm and ignores the allowlists and caps.",
       buyerLink: "Set up a buyer for this gateway",
-      buyerLinkMissing:
-        "Add your gateway's public https URL above to get a buyer setup link: it opens the buyer setup with your seller account, token, highest price as the per-call limit, and ten calls at that price as the session limit filled in.",
+      buyerLinkMissing: "Add your gateway's public https URL above to get a setup link for your buyers.",
     },
   },
 };

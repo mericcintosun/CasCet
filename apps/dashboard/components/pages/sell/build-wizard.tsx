@@ -15,7 +15,8 @@ import { CopyButton } from "@/components/copy-button";
 import { ExternalLink } from "@/components/links";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { parseAssetInput, parsePayeeInput, resolvePayTo } from "@/lib/casper/keys";
-import { CLI_SPEC, cliCommand, keygenCommand, rawToTokens } from "@/lib/connect-config";
+import { cliCommand, keygenCommand, rawToTokens } from "@/lib/connect-config";
+import { localNumber } from "@/lib/connect-text";
 import { formatUtcDate } from "@/lib/format-date";
 import { format } from "@/lib/i18n/format";
 import type { SellDictionary } from "@/lib/i18n/en/sell";
@@ -97,7 +98,8 @@ const STRONG = (s: string) => <span className="text-foreground">{s}</span>;
 function CommandBlock({ code, label }: { code: string; label: string }) {
   return (
     <div className="relative">
-      <div className="absolute right-2 top-2">
+      {/* bg-card: a long command scrolls under the button without showing through it. */}
+      <div className="absolute right-2 top-2 rounded-md bg-card">
         <CopyButton text={code} label={label} />
       </div>
       <pre lang="en" tabIndex={0} className="overflow-x-auto rounded-lg border bg-background/50 p-3 pr-12 font-mono text-[11.5px] leading-relaxed">
@@ -351,7 +353,7 @@ export function BuildWizard({ t, tokens, rates = null }: BuildWizardProps) {
               <Field
                 id="public-url"
                 label={t.address.publicUrl}
-                hint={richFormat(t.address.publicUrlHint, { key: "publicUrl" }, { code: CODE })}
+                hint={t.address.publicUrlHint}
                 error={errorFor("public-url")}
               >
                 {(a) => (
@@ -381,7 +383,7 @@ export function BuildWizard({ t, tokens, rates = null }: BuildWizardProps) {
             <Field
               id="pay-to"
               label={t.payment.payTo}
-              hint={richFormat(t.payment.payToHint, { command: cliCommand("account-hash <public-key>") }, { code: CODE, strong: STRONG })}
+              hint={richFormat(t.payment.payToHint, { command: cliCommand("account-hash <public-key>") }, { code: CODE })}
               // Empty at first, so its issue waits for input (the list names it); a public key's conversion has its own status box.
               error={payee.kind === "public-key" || !s.payTo.trim() ? null : errorFor("pay-to")}
             >
@@ -440,14 +442,19 @@ export function BuildWizard({ t, tokens, rates = null }: BuildWizardProps) {
           </CardHeader>
           <CardContent className="space-y-4">
             <Tabs value={s.settlement} onValueChange={choose}>
-              <TabsList aria-label={t.settle.tabsLabel} className="flex h-auto flex-wrap">
-                <TabsTrigger value="self-hosted">{format(t.settle.selfHostedTab, { token: tokens.selfHosted })}</TabsTrigger>
-                <TabsTrigger value="hosted">{format(t.settle.hostedTab, { token: tokens.hosted })}</TabsTrigger>
+              {/* Two equal cells, so the long token names wrap inside their tab instead of breaking the row. */}
+              <TabsList aria-label={t.settle.tabsLabel} className="grid h-auto w-full grid-cols-1 sm:grid-cols-2">
+                <TabsTrigger value="self-hosted" className="h-full justify-center whitespace-normal text-balance text-center">
+                  {format(t.settle.selfHostedTab, { token: tokens.selfHosted })}
+                </TabsTrigger>
+                <TabsTrigger value="hosted" className="h-full justify-center whitespace-normal text-balance text-center">
+                  {format(t.settle.hostedTab, { token: tokens.hosted })}
+                </TabsTrigger>
               </TabsList>
               <TabsContent value="self-hosted" className="space-y-2 text-xs leading-relaxed text-muted-foreground">
                 <p>{richFormat(t.settle.selfHosted1, { token: tokens.selfHosted }, { code: CODE })}</p>
                 <p>
-                  {richFormat(t.settle.selfHosted2, { url: DEFAULT_SELF_HOSTED_FACILITATOR_URL, env: SELLER_ENV }, {
+                  {richFormat(t.settle.selfHosted2, { url: DEFAULT_SELF_HOSTED_FACILITATOR_URL }, {
                     code: CODE,
                     link: (x) => (
                       <ExternalLink href={ONCHAIN_DOC_URL} className="underline underline-offset-4">
@@ -463,7 +470,6 @@ export function BuildWizard({ t, tokens, rates = null }: BuildWizardProps) {
                     code: CODE,
                   })}
                 </p>
-                <p>{richFormat(t.settle.hosted2, { key: "settlement.nodeUrl" }, { code: CODE })}</p>
               </TabsContent>
             </Tabs>
 
@@ -549,7 +555,8 @@ export function BuildWizard({ t, tokens, rates = null }: BuildWizardProps) {
 
         <Card>
           <CardHeader>
-            <div className="flex items-start justify-between gap-3">
+            {/* On a phone the button sits under the text, so the lead keeps the card's full width. */}
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
               <div>
                 <CardHeading>{t.tools.title}</CardHeading>
                 <CardDescription>{t.tools.lead}</CardDescription>
@@ -570,8 +577,9 @@ export function BuildWizard({ t, tokens, rates = null }: BuildWizardProps) {
               const labelClass = "text-xs text-muted-foreground";
               return (
                 <div key={i} role="group" aria-label={format(t.tools.group, { n: i + 1 })} className="space-y-2 rounded-md border border-border/70 p-3">
-                  <div className="grid grid-cols-[minmax(0,1fr)_7.5rem_auto] items-end gap-2">
-                    <div className="min-w-0 space-y-1.5">
+                  {/* On a phone the name takes the first row, the price and the remove button the second. */}
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_7.5rem_auto]">
+                    <div className="col-span-2 min-w-0 space-y-1.5 sm:col-span-1">
                       <Label htmlFor={`tool-${i}-name`} className={labelClass}>
                         {t.tools.name}
                       </Label>
@@ -615,7 +623,7 @@ export function BuildWizard({ t, tokens, rates = null }: BuildWizardProps) {
                   )}
                   {raw !== null && (
                     <p id={unitsId} className="text-[11px] text-muted-foreground">
-                      {format(t.tools.units, { amount: rawToTokens(raw, decimals), symbol, raw: raw.toString() })}
+                      {format(t.tools.units, { amount: localNumber(rawToTokens(raw, decimals), lang), symbol })}
                     </p>
                   )}
                 </div>
@@ -671,7 +679,7 @@ export function BuildWizard({ t, tokens, rates = null }: BuildWizardProps) {
             <div className="relative">
               {/* No copy or download while the payee is unresolved: a config must never leave this page with a
                   public key, an unconverted value or a contract package as its payTo (M01). */}
-              <div className="absolute right-2 top-2 flex gap-1.5">
+              <div className="absolute right-2 top-2 flex gap-1.5 rounded-md bg-card">
                 <CopyButton text={json} label={t.config.copyLabel} disabled={Boolean(payToIssue)} disabledReason={t.config.fixPayTo} />
                 {payToIssue ? (
                   <Button
@@ -746,7 +754,6 @@ export function BuildWizard({ t, tokens, rates = null }: BuildWizardProps) {
                 <CommandBlock code={cliCommand("wrap")} label={t.run.gatewayLabel} />
               </li>
             </ol>
-            <p className="text-[11px] leading-relaxed text-muted-foreground">{format(t.run.pinNote, { version: CLI_SPEC })}</p>
             {connectHref ? (
               <Button asChild variant="outline" size="sm" className="w-full gap-1.5">
                 <Link href={localizedHref(lang, connectHref)}>
