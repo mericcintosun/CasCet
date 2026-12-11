@@ -188,7 +188,7 @@ export interface SellQuestion {
 /** Seven answers, each true of the 0.1.1 release. */
 export const FAQ: readonly SellQuestion[] = [
   {
-    // 27 settled local testnet receipts: 4.2 to 13.7 s, median 11.0 s (AUDIT-2026-12-11). server.ts
+    // 27 settled local testnet receipts: 4.2 to 13.7 s, median 11.0 s (internal review, 2026-12-11). server.ts
     // executeThenSettle and settleThenExecute answer only after the settlement.
     id: "speed",
     question: "How fast is a paid call?",

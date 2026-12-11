@@ -4,7 +4,8 @@
  * instead of hard-coding them, so one edit changes the whole site. Plain data
  * with no imports, so server and client components can both use this module.
  *
- * Decision ids (D4, CHAIN-2, ...) are headings in AUDIT-2026-12-11.md.
+ * Decision ids (D4, CHAIN-2, ...) refer to the maintainer's internal review of
+ * 2026-12-11, which is kept outside the repository.
  */
 
 // ── Origin and routes ────────────────────────────────────────────────────

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CLI_PACKAGE, CLI_VERSION } from "./connect-config";
+import { formatUtcDate } from "./format-date";
 import { formatUnits, readGatewayPrices } from "./gateway-prices";
 import { CONNECT_PRESETS, OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY as GATEWAY, PUBLIC_TEST_PRESET_ID } from "./gateways";
 import * as home from "./home-content";
@@ -67,6 +68,10 @@ test("Where CasCet stands has seven rows, each with a link to check it", () => {
   assert.equal(home.STATUS_ROWS.length, 7);
   assert.match(home.STATUS_REVIEWED_ON, /^\d{4}-\d{2}-\d{2}$/);
   assert.ok(!Number.isNaN(Date.parse(home.STATUS_REVIEWED_ON)));
+  // Written the one way the site writes dates ("11 Dec 2026"), never as the raw ISO string.
+  assert.match(formatUtcDate(home.STATUS_REVIEWED_ON) ?? "", /^\d{1,2} [A-Z][a-z]{2} \d{4}$/);
+  const table = readFileSync(new URL("../components/landing/status-table.tsx", import.meta.url), "utf8");
+  assert.ok(table.includes("formatUtcDate(STATUS_REVIEWED_ON)"));
   const faqIds = new Set(home.FAQ_ITEMS.map((item) => item.id));
   const routes: readonly string[] = SITE_ROUTES;
   for (const row of home.STATUS_ROWS) {

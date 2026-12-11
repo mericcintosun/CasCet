@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SectionHeading } from "@/components/landing/section-heading";
 import { ExternalLink } from "@/components/links";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatUtcDate } from "@/lib/format-date";
 import { STATUS_REVIEWED_ON, STATUS_ROWS } from "@/lib/home-content";
 import type { TextLink } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -15,7 +16,8 @@ export function StatusSection() {
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
         <SectionHeading id="status-title" eyebrow="Status" title="Where CasCet stands">
           <p>
-            Every line links to something you can check. Last reviewed: <time dateTime={STATUS_REVIEWED_ON}>{STATUS_REVIEWED_ON}</time>.
+            Every line links to something you can check. Last reviewed:{" "}
+            <time dateTime={STATUS_REVIEWED_ON}>{formatUtcDate(STATUS_REVIEWED_ON) ?? STATUS_REVIEWED_ON}</time>.
           </p>
         </SectionHeading>
 
