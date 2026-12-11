@@ -68,7 +68,7 @@ export const common = {
       faq: "Questions",
       setup: "Your setup",
       testnet: "Tools on the test network",
-      publicTestGateway: "Test gateway",
+      publicTestGateway: "CasCet's test tools",
       mainnet: "Main network",
       howSellingWorks: "How selling works",
       apply: "Design partners",

@@ -56,7 +56,7 @@ export const common: CommonDictionary = {
       faq: "Sorular",
       setup: "Kurulumun",
       testnet: "Test ağındaki araçlar",
-      publicTestGateway: "Test gateway'i",
+      publicTestGateway: "CasCet'in test araçları",
       mainnet: "Ana ağ",
       howSellingWorks: "Satış nasıl işler",
       apply: "Tasarım ortakları",

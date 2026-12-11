@@ -19,7 +19,7 @@ export const tools: ToolsDictionary = {
   },
 
   gatewayNames: {
-    "public-test-gateway": "CasCet herkese açık test gateway'i",
+    "public-test-gateway": "CasCet'in test araçları",
   },
 
   status: {
@@ -53,7 +53,7 @@ export const tools: ToolsDictionary = {
 
   card: {
     runBy: "İşleten: {operator}",
-    tableCaption: "{gateway}: ücretli araçlar, çağrı başına fiyat ve durum",
+    tableCaption: "{gateway}: çağrı başına fiyat ve durum",
     colTool: "Araç",
     colPrice: "Çağrı başına fiyat",
     colStatus: "Durum",
@@ -62,7 +62,7 @@ export const tools: ToolsDictionary = {
     offline: "Çevrimdışı",
     unavailable: "Henüz fiyat yok",
     notOffered: "Şu an sunulmuyor",
-    unread: "Fiyatlar şu an okunamadı. Gateway yanıt verince geri gelir.",
+    unread: "Fiyatlar şu an okunamadı. Araçlar yanıt verince geri gelir.",
     addToAgent: "Ajanıma ekle",
   },
 

@@ -62,7 +62,9 @@ test("the tools dictionaries have exactly the same keys in English and Turkish",
     }
     for (const id of CHECK_IDS) assert.ok(dict.setup.checks[id].label, id);
   }
-  assert.equal(gatewayName(PUBLIC_TEST_GATEWAY, en), PUBLIC_TEST_GATEWAY.name);
+  // The page shows a plain name; the registry keeps the original one for setups and docs.
+  assert.equal(gatewayName(PUBLIC_TEST_GATEWAY, en), "CasCet's test tools");
+  assert.equal(PUBLIC_TEST_GATEWAY.name, "CasCet public test gateway");
 });
 
 test("the Turkish page reads the Turkish strings", () => {
@@ -71,7 +73,7 @@ test("the Turkish page reads the Turkish strings", () => {
   assert.equal(getDictionary("en").tools, en);
   assert.equal(networkHeadingText("casper:casper-test", t), "Casper test ağı <em>· değeri olmayan test token'ları</em>");
   assert.equal(networkHeadingText("casper:casper", t), "Casper ana ağı · henüz açılmadı");
-  assert.equal(gatewayName(PUBLIC_TEST_GATEWAY, t), "CasCet herkese açık test gateway'i");
+  assert.equal(gatewayName(PUBLIC_TEST_GATEWAY, t), "CasCet'in test araçları");
   assert.deepEqual(
     checkRows(CHECK_IDS, t).map((r) => r.label),
     ["Araç listesi", "Bağlantı", "Ödeme adımı", "Araç sunucusu", "Ağ ücretleri"],
@@ -105,7 +107,7 @@ test("the page keeps the anchors the /status redirect, /connect and the docs lin
 });
 
 test("the section headings name the network; mainnet is not live yet, with no date", () => {
-  assert.equal(networkHeadingText("casper:casper-test", en), "Casper testnet <em>· test tokens with no value</em>");
+  assert.equal(networkHeadingText("casper:casper-test", en), "Casper test network <em>· test tokens with no value</em>");
   assert.equal(networkHeadingText("casper:casper", en), "Casper mainnet · not live yet");
 });
 
@@ -149,7 +151,7 @@ test("a price that cannot be shown says so in the page's language", () => {
 
 test("the gateway view holds its name, its tools and its actions, worded for the page", () => {
   const view = gatewayView(PUBLIC_TEST_GATEWAY, LIVE_PRICES, en, "en");
-  assert.equal(view.name, "CasCet public test gateway");
+  assert.equal(view.name, "CasCet's test tools");
   assert.equal(view.runBy, "Run by CasCet");
   assert.equal(view.mcpUrl, "https://cascet.mericcintosun.com/mcp");
   assert.deepEqual([view.testnet, view.live, view.presetHref, view.unread], [true, true, "/connect?preset=public-test", null]);

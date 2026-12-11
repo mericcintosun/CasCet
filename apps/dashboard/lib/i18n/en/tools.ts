@@ -16,13 +16,13 @@ export const tools = {
 
   /** Network names on this page ({network}). */
   networks: {
-    testnet: "Casper testnet",
+    testnet: "Casper test network",
     mainnet: "Casper mainnet",
   },
 
   /** Gateway names on this page, keyed by the registry's gateway ids (lib/gateways.ts). */
   gatewayNames: {
-    "public-test-gateway": "CasCet public test gateway",
+    "public-test-gateway": "CasCet's test tools",
   } as Record<string, string>,
 
   /** The status panel beside the title, read in the browser from /api/status. */
@@ -51,7 +51,7 @@ export const tools = {
   testnet: {
     /** Rendered with rich(): the <em> half reads quieter. */
     heading: "{network} <em>· test tokens with no value</em>",
-    empty: "No testnet tools are listed right now.",
+    empty: "No test tools are listed right now.",
   },
   mainnet: {
     heading: "{network} · not live yet",
@@ -61,7 +61,7 @@ export const tools = {
 
   card: {
     runBy: "Run by {operator}",
-    tableCaption: "Paid tools of the {gateway}: price per call and status",
+    tableCaption: "{gateway}: price per call and status",
     colTool: "Tool",
     colPrice: "Price per call",
     colStatus: "Status",
@@ -70,7 +70,7 @@ export const tools = {
     offline: "Offline",
     unavailable: "No price yet",
     notOffered: "Not offered right now",
-    unread: "Prices could not be read just now. They come back once the gateway answers.",
+    unread: "Prices could not be read just now. They come back once the tools answer.",
     addToAgent: "Add to my agent",
   },
 
