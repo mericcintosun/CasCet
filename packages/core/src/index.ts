@@ -4,3 +4,4 @@ export * from "./receipts.js";
 export * from "./constants.js";
 export * from "./events.js";
 export * from "./payto.js";
+export * from "./price-suffix.js";

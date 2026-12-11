@@ -3,6 +3,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { NETWORK_CASPER_MAINNET, NETWORK_CASPER_TESTNET } from "@cascet/core";
 import {
   ACCEPT_TOOL_CHANGES_FLAG,
+  keyFileWarnings,
   normalizeAcceptDigests,
   normalizeAllowedPayTo,
   normalizeAssetHash,
@@ -69,6 +70,8 @@ export function resolveConnectConfig(input: ConnectInputs): ConnectConfig {
   // MCP hosts start the bridge from an unpredictable working directory, so show the resolved path.
   const keyPath = isAbsolute(rawKeyPath) ? rawKeyPath : resolve(input.cwd, rawKeyPath);
   if (!exists(keyPath)) throw new CliError(`CASCET_KEY_PATH: no file at ${keyPath} (use an absolute path in MCP host configs)`);
+  // Whatever else can read the key can sign outside the limits below (PRODUCT-12).
+  const keyWarnings = keyFileWarnings(keyPath, { cwd: input.cwd, home: input.home });
 
   const keyAlgorithm = value(env.CASCET_KEY_ALGO) ?? "ed25519";
   if (keyAlgorithm !== "ed25519" && keyAlgorithm !== "secp256k1") {
@@ -121,7 +124,8 @@ export function resolveConnectConfig(input: ConnectInputs): ConnectConfig {
   const pinsSetting = value(env.CASCET_TOOL_PINS);
   const pinsPath = pinsSetting ? expandPath(pinsSetting, input.cwd, input.home) : join(input.home, ".cascet", "tool-pins.json");
 
-  const notices: string[] = [];
+  // No closing period: a warning can end with a command to copy.
+  const notices: string[] = keyWarnings.map(warning => `[cascet] WARNING: CASCET_KEY_PATH: ${warning}`);
   if (networks.includes(NETWORK_CASPER_MAINNET)) {
     notices.push("[cascet] MAINNET payments enabled (casper:casper): these are real funds.");
   }
@@ -161,7 +165,7 @@ export function resolveConnectConfig(input: ConnectInputs): ConnectConfig {
     `[cascet] bridge up → ${url} | key ${keyPath} | networks ${networks.join(", ")} | ` +
     `payTo ${allowedPayTo ? `${allowedPayTo.length} allowlisted` : "ANY"} | assets ${allowedAssets ? `${allowedAssets.length} allowlisted` : "ANY"} | ` +
     (preferStyles ? `prefer ${preferStyles.join(" > ")} | ` : "") +
-    `budget per-call=${maxPerCallRaw ?? "unlimited"}, session=${maxSessionRaw ?? "unlimited"} (per asset) | ` +
+    `budget per-call=${maxPerCallRaw ?? "unlimited"}, per-run=${maxSessionRaw ?? "unlimited"} (per asset) | ` +
     `timeout ${timeoutMs} ms | tool pins ${pinsPath}` +
     (acceptDigests.length > 0 ? ` (accepting ${acceptDigests.length} reviewed definition(s))` : "");
 

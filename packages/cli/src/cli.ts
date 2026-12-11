@@ -10,9 +10,9 @@ import {
   readPinFile,
   runBridge,
 } from "@cascet/client";
-import { checkArgs, CliError, CONNECT_FLAGS, parseArgs, type ParsedArgs } from "./args.js";
+import { checkArgs, CliError, CONNECT_FLAGS, INIT_FLAGS, parseArgs, type ParsedArgs } from "./args.js";
 import { resolveConnectConfig } from "./connect-config.js";
-import { initNextSteps, initTemplate } from "./init-template.js";
+import { initNetwork, initNextSteps, initTemplate, type InitNetwork } from "./init-template.js";
 import { formatConfigIssues, literalSecretWarnings, priceLines, settleFeeWarnings, wrapWarnings } from "./wrap-check.js";
 
 try {
@@ -32,8 +32,8 @@ async function main(args: ParsedArgs): Promise<void> {
   }
   switch (args.command) {
     case "init":
-      checkArgs(args, {}, 1);
-      init(args.positionals[0]);
+      checkArgs(args, INIT_FLAGS, 1);
+      init(initNetwork(args.flags), args.positionals[0]);
       return;
     case "wrap":
       checkArgs(args, {}, 1);
@@ -122,26 +122,29 @@ function accountHash(publicKey?: string): void {
   console.error('[cascet] use this value as "payTo" in cascet.config.json, and buyers use it in CASCET_ALLOWED_PAYTO.');
 }
 
-/** `cascet init [name]`: write a starter config. */
-function init(name = "my-paid-mcp"): void {
+/** `cascet init [name] [--network mainnet|testnet]`: write a starter config (testnet by default). */
+function init(network: InitNetwork, name = "my-paid-mcp"): void {
   const path = resolve("cascet.config.json");
   // One atomic step: the "wx" flag fails if the file exists, so there is no
   // check-then-write window (CodeQL js/file-system-race).
   try {
-    writeFileSync(path, `${JSON.stringify(initTemplate(name), null, 2)}\n`, { flag: "wx" });
+    writeFileSync(path, `${JSON.stringify(initTemplate(name, network), null, 2)}\n`, { flag: "wx" });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "EEXIST") throw new CliError(`${path} already exists`);
     throw err;
   }
   console.log(`✅ wrote ${path}\n`);
-  console.log(initNextSteps());
+  console.log(initNextSteps(network, version()));
 }
 
 function help(): void {
-  console.log(`CasCet: monetize MCP servers with x402 micropayments on Casper
+  console.log(`CasCet: let your AI agent pay, without losing control.
+Pay-per-call MCP tools over x402, settled on Casper, within spending limits you set.
 
 usage:
-  cascet init [name]                  create a starter cascet.config.json
+  cascet init [name] [--network mainnet|testnet]
+                                      create a starter cascet.config.json (default testnet; mainnet:
+                                      official Wrapped CSPR through the hosted facilitator)
   cascet wrap [config]                start the paid gateway (default: ./cascet.config.json)
   cascet connect <mcp-url> [flags]    stdio bridge for MCP hosts; pays per call within your limits
   cascet account-hash <public-key>    print the payTo value ("00" + account hash) for a public key
@@ -154,14 +157,16 @@ wrap env vars:
                                   upstream.env and upstream.headers values), read at start-up
 
 connect env vars:
-  CASCET_KEY_PATH                 PEM private key of the paying wallet (required; prefer an absolute path)
+  CASCET_KEY_PATH                 PEM private key of the paying wallet (required): an absolute path outside
+                                  your projects, chmod 600 (connect warns otherwise)
   CASCET_KEY_ALGO                 ed25519 | secp256k1 (default ed25519)
   CASCET_NETWORK                  comma-separated CAIP-2 networks to pay on (default casper:casper-test;
                                   add casper:casper for mainnet)
   CASCET_ALLOWED_PAYTO            comma-separated payTo account hashes to pay (required*)
   CASCET_ALLOWED_ASSETS           comma-separated CEP-18 package hashes to pay in (required*)
   CASCET_MAX_PER_CALL             largest single payment, raw token units (required**)
-  CASCET_MAX_SESSION              session total per token, raw token units (required**)
+  CASCET_MAX_SESSION              total per token for one bridge run (it starts again when the bridge
+                                  restarts), raw token units (required**)
   CASCET_PREFER_STYLES            comma-separated authorization styles in order of preference
                                   (cep3009-value, legacy-amount) when a gateway offers several tokens;
                                   only orders the options the allowlists and budgets accept
@@ -172,7 +177,7 @@ connect env vars:
 
 connect flags:
   --allow-any-seller              * run without the payTo/asset allowlists (not recommended)
-  --allow-unlimited-budget        ** run without the per-call/session limits (not recommended)
+  --allow-unlimited-budget        ** run without the per-call/per-run limits (not recommended)
   --accept-tool-changes=<sha256>[,<sha256>...]
                                   pin the reviewed tool definitions (or gateway instructions) with these
                                   digests, as printed in the quarantine warning; other changes stay quarantined

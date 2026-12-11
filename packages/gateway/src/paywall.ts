@@ -14,6 +14,7 @@ import {
   isPackageHash,
   normalizePackageHash,
   usdPriceToTokenUnits,
+  withPriceSuffix,
   type CascetConfig,
   type FacilitatorConfig,
   type ResolvedAsset,
@@ -528,7 +529,8 @@ export function buildToolTable(cfg: CascetConfig, rail: PaymentRail, tools: Tool
     };
     visibleTools.push({
       ...tool,
-      description: `${tool.description ?? ""} [PAID: ${policy.price.price} per call via x402/Casper]`.trim(),
+      // CasCet buyers leave this suffix out of their tool pins (@cascet/core's price-suffix grammar).
+      description: withPriceSuffix(tool.description, policy.price.price, cfg.buyerHelpUrl),
       _meta: { ...tool._meta, cascet: { priceUsd: policy.price.price, network: cfg.network } },
     });
   }

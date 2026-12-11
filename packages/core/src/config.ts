@@ -26,6 +26,7 @@ import {
   type EnvSource,
 } from "./env-references.js";
 import { payToSchema } from "./payto.js";
+import { DEFAULT_BUYER_HELP_URL, isBuyerHelpUrl, MAX_BUYER_HELP_URL_LENGTH } from "./price-suffix.js";
 
 export {
   ENV_REFERENCE_RULE,
@@ -497,6 +498,23 @@ const rawConfigSchema = z.object({
    * TLS proxy is http://.
    */
   publicUrl: publicUrlSchema.optional(),
+  /**
+   * Where a caller without a paying client learns how to pay: named in the
+   * "[PAID …]" note of every priced tool's description and in the message of
+   * an unpaid call's 402. Defaults to CasCet's buyer setup page.
+   */
+  buyerHelpUrl: z
+    .string()
+    .superRefine((value, ctx) => {
+      if (isBuyerHelpUrl(value)) return;
+      ctx.addIssue({
+        code: "custom",
+        message:
+          `${JSON.stringify(value.slice(0, 80))} is not a buyer help URL: use https://, a lower-case host and an optional ` +
+          `path of letters, digits, ".", "_", "~", "-" and "/", with no query or fragment, at most ${MAX_BUYER_HELP_URL_LENGTH} characters`,
+      });
+    })
+    .default(DEFAULT_BUYER_HELP_URL),
   cors: corsSchema,
   timeouts: timeoutsSchema,
   settlement: settlementSchema,

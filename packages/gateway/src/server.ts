@@ -22,6 +22,7 @@ import {
   isHostedFacilitatorUrl,
   normalizeOrigin,
   normalizePackageHash,
+  paymentRequiredMessage,
   RECEIPTS_TOKEN_ENV,
   resolveConfigEnv,
   type CascetConfig,
@@ -477,7 +478,10 @@ export async function startGateway(config: CascetConfig, options: GatewayOptions
   function sendPaymentError(res: Response, id: JsonRpcId, response: HTTPResponseInstructions, name: string, paid: boolean): void {
     const paymentRequired = paymentRequiredOf(response.headers);
     if (paid) log.warn(`[x402] payment for ${logSafe(name, 80)} rejected: ${logSafe(paymentRequired?.error ?? `HTTP ${response.status}`)}`);
-    const message = paid ? `payment rejected: ${clip(paymentRequired?.error ?? "invalid payment", 200)}` : "payment required";
+    // An unpaid call is often a caller without a paying client: say how to pay and where to set it up.
+    const message = paid
+      ? `payment rejected: ${clip(paymentRequired?.error ?? "invalid payment", 200)}`
+      : paymentRequiredMessage(cfg.buyerHelpUrl);
     const data = paymentRequired ?? (isRecord(response.body) ? response.body : undefined);
     res.status(response.status).set(withoutContentType(response.headers)).json(rpcError(id, RPC_PAYMENT_REQUIRED, message, data));
   }
