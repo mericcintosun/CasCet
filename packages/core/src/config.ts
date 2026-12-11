@@ -414,6 +414,24 @@ export const settlementSchema = z
   })
   .prefault({});
 
+/**
+ * Who may read `GET /receipts`. Each receipt names the payer, the tool, the
+ * amount and the time: the chain shows the token transfers, but not who
+ * bought which tool, when or how often.
+ */
+export const receiptsSchema = z
+  .object({
+    /**
+     * "off" (default): `GET /receipts` answers 404. "token": it answers only a
+     * request with `Authorization: Bearer <token>`, where the token is the
+     * gateway's CASCET_RECEIPTS_TOKEN environment variable (at least 32
+     * characters), compared in constant time; the gateway refuses to start
+     * without it.
+     */
+    expose: z.enum(["off", "token"]).default("off"),
+  })
+  .prefault({});
+
 const rawConfigSchema = z.object({
   /** Display name of this paid server (shows up in receipts + dashboard). */
   name: z.string(),
@@ -476,6 +494,7 @@ const rawConfigSchema = z.object({
   cors: corsSchema,
   timeouts: timeoutsSchema,
   settlement: settlementSchema,
+  receipts: receiptsSchema,
   /** Optional dashboard ingest endpoint; the gateway POSTs receipt events there. */
   eventsUrl: z.string().url().optional(),
   /**
@@ -733,6 +752,7 @@ export type CascetConfig = z.output<typeof cascetConfigSchema>;
 export type CascetConfigInput = z.input<typeof cascetConfigSchema>;
 export type TimeoutsConfig = z.infer<typeof timeoutsSchema>;
 export type SettlementConfig = z.infer<typeof settlementSchema>;
+export type ReceiptsConfig = z.infer<typeof receiptsSchema>;
 export type AnchoringConfig = NonNullable<CascetConfig["anchoring"]>;
 
 /** The facilitator that settles `asset`. */

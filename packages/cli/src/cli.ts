@@ -141,6 +141,12 @@ usage:
   cascet account-hash <public-key>    print the payTo value ("00" + account hash) for a public key
   cascet --version | --help
 
+wrap env vars:
+  CASCET_RECEIPTS_TOKEN           bearer token of GET /receipts when the config sets receipts.expose to "token"
+                                  (at least 32 characters: openssl rand -hex 32)
+  <NAME>                          any variable the config refers to as \${NAME} (a facilitator apiKey,
+                                  upstream.env and upstream.headers values), read at start-up
+
 connect env vars:
   CASCET_KEY_PATH                 PEM private key of the paying wallet (required; prefer an absolute path)
   CASCET_KEY_ALGO                 ed25519 | secp256k1 (default ed25519)

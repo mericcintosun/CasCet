@@ -84,3 +84,12 @@ export function isKnownCep3009Asset(network: string, packageHash: string): boole
 
 /** Default gateway port. */
 export const DEFAULT_GATEWAY_PORT = 4402;
+
+/**
+ * Environment variable holding the bearer token of `GET /receipts` when the
+ * config sets `receipts.expose` to "token". Never put it in the config file.
+ */
+export const RECEIPTS_TOKEN_ENV = "CASCET_RECEIPTS_TOKEN";
+
+/** Shortest receipts token the gateway accepts, in characters (`openssl rand -hex 32` gives 64). */
+export const MIN_RECEIPTS_TOKEN_LENGTH = 32;

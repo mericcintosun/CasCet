@@ -31,6 +31,7 @@ import {
   PAYER,
   paymentHeader,
   payInAsset,
+  RECEIPTS_ENV,
   receipts,
   rpcCall,
   startTwoAssetHarness,
@@ -887,6 +888,7 @@ describe("the hosted facilitator", () => {
     const dir = mkdtempSync(join(tmpdir(), "cascet-gateway-test-"));
     const cfg = twoAssetConfig(legacy.url, DEFAULT_FACILITATOR_URL, {
       facilitator: { url: DEFAULT_FACILITATOR_URL, apiKey: "cspr-cloud-key" },
+      receipts: { expose: "token" },
       ...input,
     });
     let gateway;
@@ -896,6 +898,7 @@ describe("the hosted facilitator", () => {
         receiptsPath: join(dir, "receipts.jsonl"),
         preemptionChecker: null,
         facilitatorFetch,
+        env: RECEIPTS_ENV,
         ...gatewayOptions,
       });
     } catch (err) {

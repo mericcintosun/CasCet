@@ -43,6 +43,7 @@ Or from the command line: `npx @cascet/cli wrap cascet.config.json`.
 | `settlement.nodeUrl` | `anchoring.nodeUrl` | Casper node used for read-only checks: when a settlement fails, and before the hosted facilitator verifies a payment (see *The hosted facilitator*). Without it both are off. On `casper:casper` a config whose assets the hosted facilitator settles is refused without it (or `anchoring.nodeUrl`): use a mainnet node such as `https://node.mainnet.casper.network/rpc`, or one you run. |
 | `settlement.eventScanWindow` | `64` | Recent token events a check scans. |
 | `settlement.acceptThirdPartySettlement` | `false` | See *Settlement preemption*. |
+| `receipts.expose` | `"off"` | Who may read `GET /receipts`: `"off"` (404 for everyone) or `"token"` (only `Authorization: Bearer <CASCET_RECEIPTS_TOKEN>`). See *Receipts and privacy*. |
 | `anchoring.gasMotes` | `2500000000` | Gas limit per anchor. Casper charges the whole limit. |
 | `anchoring.chainName` | from `network` | `casper` for `casper:casper`, `casper-test` for `casper:casper-test`. |
 | `anchoring.confirmTimeoutMs` | `120000` | How long to wait for an anchor to execute. |
@@ -314,7 +315,9 @@ Wrapped CSPR).
   the process supervisor a stop timeout at least that long. A second signal
   exits at once.
 - Browser requests carrying an `Origin` that is not allowlisted get HTTP 403.
-- `GET /receipts`, `GET /pricing` (`assets`, and per tool its `accepts`:
+- `GET /receipts`: off unless `receipts.expose` is `"token"` (see *Receipts
+  and privacy* below).
+- `GET /pricing` (`assets`, and per tool its `accepts`:
   token id, symbol, package hash, raw amount, authorization style). As on
   single-token gateways, the top-level `asset` is the preferred (first) token
   and each tool's `amountRaw` is in that token; a tool that does not accept
@@ -331,3 +334,29 @@ Wrapped CSPR).
   records (`"kind": "authorization"`). If a receipt cannot be written after
   the payment settled, the buyer still gets the result and the receipt is
   kept in memory (`GET /receipts`); the error is logged.
+
+### Receipts and privacy
+
+A receipt names the payer, the tool, the amount, the time and the
+authorization nonce. The token transfer is public on-chain anyway, but
+who bought which tool, when and how often is not: a public `GET /receipts`
+would publish every buyer's purchase history. So it is off by default and
+answers 404. To read the receipts over HTTP (a dashboard, the numbers for a
+report), turn it on for the bearer of a secret:
+
+```json
+{ "receipts": { "expose": "token" } }
+```
+
+```sh
+export CASCET_RECEIPTS_TOKEN=$(openssl rand -hex 32)   # in the gateway's environment, never in the config
+curl -H "Authorization: Bearer $CASCET_RECEIPTS_TOKEN" http://127.0.0.1:4402/receipts
+```
+
+The gateway refuses to start with `"token"` when `CASCET_RECEIPTS_TOKEN` is
+unset or shorter than 32 characters, compares the token in constant time,
+answers any other request with 401, and logs only whether the route is on.
+The receipt log on disk (`.cascet/<name>.receipts.jsonl`) holds the same data
+whatever this setting says: keep it private. On-chain anchoring
+(`anchoring`) writes each settled receipt to a public chain for good, so turn
+it on only when that is what you and your buyers want.

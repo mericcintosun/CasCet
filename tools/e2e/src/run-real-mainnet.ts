@@ -3,7 +3,7 @@ import { cascetConfigSchema, type CascetConfig } from "@cascet/core";
 import { createCasperRpc, startGateway } from "@cascet/gateway";
 import { createPayingFetch, PaidMcpHttpClient } from "@cascet/client";
 import { accountsSignableBy } from "./account-keys.js";
-import { runMainnetDemoCall, type DemoReceipt } from "./demo-paid-call.js";
+import { demoReceiptsAccess, fetchReceipts, runMainnetDemoCall } from "./demo-paid-call.js";
 import { facilitatorOptionsFromEnv, NETWORKS, OFFICIAL_WCSPR, readFacilitatorEnv } from "./facilitator-env.js";
 import { checkRecorderSeparation } from "./facilitator-roles.js";
 import { accountHashOfKeyFile } from "./key-file.js";
@@ -126,6 +126,7 @@ async function main(): Promise<number> {
           }
         : {}),
       pricing: { tools: { get_cspr_market_data: { price: "$0.01" } } },
+      receipts: { expose: "token" },
       port: 4402,
     });
   } catch (err) {
@@ -133,6 +134,8 @@ async function main(): Promise<number> {
     throw err;
   }
 
+  // The gateway exposes its receipts to this run only.
+  const receiptsAccess = demoReceiptsAccess();
   // From here on the gateway and the facilitator are closed whatever happens.
   return runMainnetDemoCall(
     {
@@ -144,14 +147,10 @@ async function main(): Promise<number> {
       explorer: MAINNET.explorer,
     },
     {
-      startGateway,
+      startGateway: config => startGateway(config, { env: receiptsAccess.env }),
       createPayingFetch,
       newClient: (url, fetchImpl, options) => new PaidMcpHttpClient(url, fetchImpl, options),
-      listReceipts: async base => {
-        const response = await fetch(`${base}/receipts`);
-        if (!response.ok) throw new Error(`GET /receipts answered ${response.status}`);
-        return ((await response.json()) as { receipts: DemoReceipt[] }).receipts;
-      },
+      listReceipts: base => fetchReceipts(base, receiptsAccess.token),
       facilitator,
     },
   );

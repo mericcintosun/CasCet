@@ -19,6 +19,15 @@ function run(args: string[], env: Record<string, string> = {}) {
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
+describe("cascet --help: wrap", () => {
+  it("names the receipts token and the ${NAME} references wrap reads from the environment", () => {
+    const help = run(["--help"]);
+    assert.equal(help.status, 0);
+    assert.match(help.stdout, /wrap env vars:\n {2}CASCET_RECEIPTS_TOKEN +bearer token of GET \/receipts when the config sets receipts\.expose to "token"/);
+    assert.match(help.stdout, /any variable the config refers to as \$\{NAME\}/);
+  });
+});
+
 describe("cascet wrap: secrets", () => {
   let dir: string;
   before(() => {

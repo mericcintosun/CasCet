@@ -22,6 +22,7 @@ import {
   isHostedFacilitatorUrl,
   normalizeOrigin,
   normalizePackageHash,
+  RECEIPTS_TOKEN_ENV,
   resolveConfigEnv,
   type CascetConfig,
   type EnvSource,
@@ -70,6 +71,7 @@ import {
 } from "./paywall.js";
 import { createCesPreemptionChecker, routePreemptionChecks, type SettlementPreemptionChecker } from "./preemption.js";
 import { isSupportedProtocolVersion, negotiateProtocolVersion } from "./protocol.js";
+import { hasReceiptsAccess, receiptsTokenFrom } from "./receipts-access.js";
 import { ReplayGuard, replayKey } from "./replay.js";
 import { ReceiptStore, makeEventPusher } from "./store.js";
 import { GATEWAY_VERSION } from "./version.js";
@@ -238,6 +240,8 @@ export async function startGateway(config: CascetConfig, options: GatewayOptions
   const env = options.env ?? process.env;
   // From here on the config holds the secrets it references: no log line or error message may show them.
   const cfg = resolveConfigEnv(config, env);
+  // GET /receipts answers only this token's bearer, and is off without one.
+  const receiptsToken = cfg.receipts.expose === "token" ? receiptsTokenFrom(env) : undefined;
   const rail: PaymentRail = await createPaymentRail(cfg, { fetch: options.facilitatorFetch });
 
   const anchoringCfg = cfg.anchoring;
@@ -1188,7 +1192,20 @@ export async function startGateway(config: CascetConfig, options: GatewayOptions
     });
   });
 
-  app.get("/receipts", (_req, res) => void res.json({ receipts: store.list() }));
+  // Who paid for which tool, when: off unless receipts.expose is "token", then for the token's bearer only.
+  app.get("/receipts", (req, res) => {
+    if (receiptsToken === undefined) {
+      res.status(404).json({ error: 'not found: GET /receipts is off (receipts.expose is "off")' });
+      return;
+    }
+    if (!hasReceiptsAccess(req.get("authorization"), receiptsToken)) {
+      res.set("www-authenticate", 'Bearer realm="receipts"');
+      res.status(401).json({ error: `GET /receipts needs Authorization: Bearer <the token in ${RECEIPTS_TOKEN_ENV}>` });
+      return;
+    }
+    res.set("cache-control", "no-store");
+    res.json({ receipts: store.list() });
+  });
 
   // x402 Bazaar-compatible discovery so agents can find these paid tools.
   const discoveryHandler = (req: Request, res: Response): void => {
@@ -1294,6 +1311,9 @@ export async function startGateway(config: CascetConfig, options: GatewayOptions
     );
   }
   log.info(`    on-chain settlement check: ${preemption ? "on" : "off (set settlement.nodeUrl to enable)"}`);
+  log.info(
+    `    GET /receipts: ${receiptsToken === undefined ? 'off (receipts.expose "off")' : `only with the bearer token in ${RECEIPTS_TOKEN_ENV}`}`,
+  );
   const hosted = rail.assets.filter(asset => isHostedFacilitatorUrl(facilitatorFor(cfg, asset).url)).map(asset => asset.id);
   if (rail.preflightAssets.length > 0) {
     log.info(
