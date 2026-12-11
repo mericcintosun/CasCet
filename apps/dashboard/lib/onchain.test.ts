@@ -209,7 +209,7 @@ test("each receipt names the token its own settlement paid in, never one assumed
   );
   assert.deepEqual(asked.sort(), [LEGACY_TX, WCSPR_TX, LOST_TX].sort());
 
-  // /connect's Session spend keeps the tokens apart, so a Wrapped CSPR allowlist sees its own spend.
+  // spendByAsset keeps the tokens apart, so a Wrapped CSPR allowlist sees its own spend.
   const rows = spendByAsset(receipts, () => true);
   assert.deepEqual(
     rows.map((r) => [r.asset, r.symbol, r.raw, r.calls]),

@@ -1,0 +1,140 @@
+{
+  "x402Version": 2,
+  "items": [
+    {
+      "resource": "https://cascet.mericcintosun.com/tools/get_cspr_market_data",
+      "type": "http",
+      "x402Version": 2,
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "casper:casper-test",
+          "amount": "5850000000",
+          "asset": "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e",
+          "payTo": "005a108dce38c8ea5846ee7090691d00ff0875a7cf7ef4a624ec4d24733221a107",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "Wrapped CSPR",
+            "symbol": "WCSPR",
+            "version": "1",
+            "decimals": "9",
+            "authorizationStyle": "cep3009-value"
+          }
+        },
+        {
+          "scheme": "exact",
+          "network": "casper:casper-test",
+          "amount": "500000000",
+          "asset": "cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3",
+          "payTo": "005a108dce38c8ea5846ee7090691d00ff0875a7cf7ef4a624ec4d24733221a107",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "CasCet X402 Token",
+            "symbol": "CX402",
+            "version": "1",
+            "decimals": "9",
+            "authorizationStyle": "legacy-amount"
+          }
+        }
+      ],
+      "lastUpdated": "2026-12-11T00:59:13.181Z",
+      "metadata": {
+        "description": "Live CSPR price, 24h volume and change (USD)",
+        "protocol": "mcp",
+        "server": "casper-defi-data",
+        "mcpEndpoint": "https://cascet.mericcintosun.com/mcp",
+        "tool": "get_cspr_market_data"
+      }
+    },
+    {
+      "resource": "https://cascet.mericcintosun.com/tools/get_rwa_price",
+      "type": "http",
+      "x402Version": 2,
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "casper:casper-test",
+          "amount": "11700000000",
+          "asset": "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e",
+          "payTo": "005a108dce38c8ea5846ee7090691d00ff0875a7cf7ef4a624ec4d24733221a107",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "Wrapped CSPR",
+            "symbol": "WCSPR",
+            "version": "1",
+            "decimals": "9",
+            "authorizationStyle": "cep3009-value"
+          }
+        },
+        {
+          "scheme": "exact",
+          "network": "casper:casper-test",
+          "amount": "1000000000",
+          "asset": "cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3",
+          "payTo": "005a108dce38c8ea5846ee7090691d00ff0875a7cf7ef4a624ec4d24733221a107",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "CasCet X402 Token",
+            "symbol": "CX402",
+            "version": "1",
+            "decimals": "9",
+            "authorizationStyle": "legacy-amount"
+          }
+        }
+      ],
+      "lastUpdated": "2026-12-11T00:59:13.181Z",
+      "metadata": {
+        "description": "Price of a tokenized real-world asset (gold or US treasuries)",
+        "protocol": "mcp",
+        "server": "casper-defi-data",
+        "mcpEndpoint": "https://cascet.mericcintosun.com/mcp",
+        "tool": "get_rwa_price"
+      }
+    },
+    {
+      "resource": "https://cascet.mericcintosun.com/tools/get_defi_yields",
+      "type": "http",
+      "x402Version": 2,
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "casper:casper-test",
+          "amount": "11700000000",
+          "asset": "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e",
+          "payTo": "005a108dce38c8ea5846ee7090691d00ff0875a7cf7ef4a624ec4d24733221a107",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "Wrapped CSPR",
+            "symbol": "WCSPR",
+            "version": "1",
+            "decimals": "9",
+            "authorizationStyle": "cep3009-value"
+          }
+        },
+        {
+          "scheme": "exact",
+          "network": "casper:casper-test",
+          "amount": "1000000000",
+          "asset": "cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3",
+          "payTo": "005a108dce38c8ea5846ee7090691d00ff0875a7cf7ef4a624ec4d24733221a107",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "CasCet X402 Token",
+            "symbol": "CX402",
+            "version": "1",
+            "decimals": "9",
+            "authorizationStyle": "legacy-amount"
+          }
+        }
+      ],
+      "lastUpdated": "2026-12-11T00:59:13.181Z",
+      "metadata": {
+        "description": "Yield opportunities on Casper: staking, liquid staking, DEX LP estimates",
+        "protocol": "mcp",
+        "server": "casper-defi-data",
+        "mcpEndpoint": "https://cascet.mericcintosun.com/mcp",
+        "tool": "get_defi_yields"
+      }
+    }
+  ]
+}

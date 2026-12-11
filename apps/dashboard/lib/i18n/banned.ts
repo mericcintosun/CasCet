@@ -1,3 +1,4 @@
+import { BANNED_PHRASES, BANNED_PHRASES_TR } from "../site";
 import type { Lang } from "./config";
 
 /**
@@ -5,7 +6,7 @@ import type { Lang } from "./config";
  * case-insensitively (Turkish with toLocaleLowerCase("tr")). dictionaries.test.ts checks every string of every
  * language against the list of its language and the English list.
  */
-export const BANNED: Record<Lang, readonly string[]> = {
+const OWN: Record<Lang, readonly string[]> = {
   en: [
     "Stripe for MCP",
     "stripe-for-mcp",
@@ -58,4 +59,13 @@ export const BANNED: Record<Lang, readonly string[]> = {
     "8dd4f1aa",
     "discord",
   ],
+};
+
+/**
+ * OWN plus lib/site.ts's BANNED_PHRASES (en) and BANNED_PHRASES_TR (tr), so the two lists cannot drift.
+ * lib/gateways.ts is not scanned with it: its stCSPR venue text names a validator commission.
+ */
+export const BANNED: Record<Lang, readonly string[]> = {
+  en: [...new Set([...OWN.en, ...BANNED_PHRASES])],
+  tr: [...new Set([...OWN.tr, ...BANNED_PHRASES_TR])],
 };
