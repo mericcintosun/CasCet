@@ -15,6 +15,7 @@ import {
   SET_LIMITS_LABEL,
   TAGLINE,
   X402_MCP_SPEC_URL,
+  X_HANDLE,
   X_URL,
   type TextLink,
 } from "@/lib/site";
@@ -99,7 +100,7 @@ export function SiteFooter() {
               </li>
               <li>
                 <ExternalLink href={X_URL} className={LINK}>
-                  X @cascet_xyz
+                  X {X_HANDLE}
                 </ExternalLink>
               </li>
               <li>

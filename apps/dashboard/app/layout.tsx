@@ -4,7 +4,7 @@ import { GeistMono } from "geist/font/mono";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
-import { SITE_URL as SITE, TAGLINE } from "@/lib/site";
+import { SITE_URL as SITE, TAGLINE, X_HANDLE } from "@/lib/site";
 import "./globals.css";
 
 const TITLE = `CasCet · ${TAGLINE}`;
@@ -54,9 +54,10 @@ export const metadata: Metadata = {
       "max-video-preview": -1,
     },
   },
+  // No og:url here for the same reason (L93): a page that sets no openGraph of its own would
+  // otherwise share as the home page. The home page and /sell set theirs.
   openGraph: {
     type: "website",
-    url: SITE,
     siteName: "CasCet",
     title: TITLE,
     description: SHARE_DESCRIPTION,
@@ -64,8 +65,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    site: "@cascet_xyz",
-    creator: "@cascet_xyz",
+    site: X_HANDLE,
+    creator: X_HANDLE,
     title: TITLE,
     description: SHARE_DESCRIPTION,
     images: [{ url: "/og.png", alt: SHARE_IMAGE_ALT }],

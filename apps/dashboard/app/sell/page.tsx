@@ -33,7 +33,7 @@ import {
   type SellFact,
 } from "@/lib/sell-content";
 import { liveRatesOf } from "@/lib/sell-setup";
-import { HEADLINE, PARTNER_CONTACT, X_URL } from "@/lib/site";
+import { HEADLINE, PARTNER_CONTACT, X_HANDLE } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { DoItYourself } from "./do-it-yourself";
 import { RichTextView } from "./rich-text";
@@ -44,7 +44,6 @@ export const revalidate = 120;
 // A page's openGraph and twitter replace the layout's, so they repeat its image and site fields.
 const SHARE_TITLE = `${SELL_TITLE} · CasCet`;
 const SHARE_IMAGE_ALT = `CasCet: ${HEADLINE}`;
-const X_HANDLE = `@${new URL(X_URL).pathname.split("/").filter(Boolean)[0]}`;
 
 export const metadata: Metadata = {
   title: SELL_TITLE,

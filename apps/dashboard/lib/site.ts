@@ -41,6 +41,8 @@ export const DOCS_URL = "https://github.com/mericcintosun/CasCet/blob/main/docs/
 export const NPM_CLI_URL = "https://www.npmjs.com/package/@cascet/cli";
 /** G6-1/G6-3 the one official X account: default = recommendation, confirm before merge. */
 export const X_URL = "https://x.com/cascet_xyz";
+/** The handle of X_URL ("@cascet_xyz"), for twitter:site and the footer. */
+export const X_HANDLE = `@${new URL(X_URL).pathname.split("/").filter(Boolean)[0]}`;
 
 /** Files and pages in the repository, derived from GITHUB_URL. */
 export const GITHUB_ISSUES_URL = `${GITHUB_URL}/issues`;

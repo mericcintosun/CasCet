@@ -59,6 +59,11 @@ test("every link constant is an absolute https URL", () => {
   }
 });
 
+test("the X handle is the account X_URL points at", () => {
+  assert.match(site.X_HANDLE, /^@[A-Za-z0-9_]{1,15}$/);
+  assert.equal(new URL(site.X_URL).pathname.replace(/\/+$/, ""), `/${site.X_HANDLE.slice(1)}`);
+});
+
 test("credentials carry no prize amount", () => {
   for (const credential of [site.COHORT, site.BUILDATHON]) {
     if (credential) assert.doesNotMatch(credential.text, /\$|usd|prize|\d+\s*k\b/i);
