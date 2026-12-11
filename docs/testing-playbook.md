@@ -226,15 +226,17 @@ with `contracts/keys/deployer_secret_key.pem` unless you pass
    ```
 
    It calls WCSPR's payable `deposit` through Odra's proxy session
-   (`proxy_caller_with_return.wasm` of `odra-casper-rpc-client` 2.9.1, pinned by
-   SHA-256; `cargo fetch` in `contracts/` downloads it). The default gas limit
-   is 10 CSPR, charged up front, with 75% of the unused part refunded on
-   success: an account's first wrap also creates its cargo purse (2.5 CSPR of
-   `create_purse`), so expect about 5.6 CSPR of gas for the first wrap and less
-   afterwards. `--gas-cspr` sets the limit; it refuses a limit below 1.3 × the
-   estimated consumption (5.45 CSPR for a first wrap) and below 2.5 CSPR, since
-   a wrap that runs out of gas burns its whole limit. After `--send` it prints
-   the measured gas and the new WCSPR balance.
+   (`proxy_caller_with_return.wasm` of `odra-casper-rpc-client` 2.11.0, 41,012
+   bytes, pinned by size and SHA-256; `cargo fetch --locked` in `contracts/`
+   downloads it). The default gas limit is 10 CSPR, charged up front, with 75%
+   of the unused part refunded on success. An account's first wrap also
+   creates its cargo purse (2.5 CSPR of `create_purse`), so expect about
+   5.3 CSPR of gas for the first wrap. Later wraps cost about 3.2 CSPR with the
+   default limit: one consumed 0.98 CSPR on 2026-12-11, and the rest is the
+   unrefunded quarter of the unused limit. `--gas-cspr` sets the limit; it
+   refuses a limit below 1.3 × the estimated consumption (4.80 CSPR for a first
+   wrap) and below 2.5 CSPR, since a wrap that runs out of gas burns its whole
+   limit. After `--send` it prints the measured gas and the new WCSPR balance.
 
 2. Give the buyer (`tools/e2e/keys/agent.pem`) some WCSPR:
 

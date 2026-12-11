@@ -59,6 +59,36 @@ which gateways and docs must point at the new hashes.
 ### Changed
 - Odra 2.8.2 → 2.9.1 for every `odra-*` crate, from crates.io. The odra git
   tag `2.9.0` points at the 2.8.2 commit, so do not build from git.
+- Odra 2.9.1 → 2.11.0 for every `odra-*` crate (lock and `Cargo.toml`). This
+  changes no deployed contract: every package in `resources/` keeps the code
+  it was installed with in July 2026, which was built with Odra 2.8.2 (see the
+  README), and like the rest of this section it reaches a locked package only
+  through a fresh install. What a rebuild with 2.11.0 changes:
+  - Every contract's wasm, which also gets smaller. A `cargo odra build`
+    without embedded schemas (cargo-odra 0.1.7, wasm-opt 130) gives, against
+    2.9.1: CascadeController 250,048 → 239,619 bytes, DemoToken 257,126 →
+    234,936, PaymentChannel 243,312 → 234,744, ReceiptRegistry 249,193 →
+    233,877, RevenueSplit 241,297 → 228,961.
+  - One more export, `migrate_contract_schema`. Odra registers it as an entry
+    point only during an upgrade, and only for the upgrader group. The entry
+    points the contracts define are unchanged.
+  - If the schemas are generated first (`cargo odra schema`), each wasm embeds
+    its contract schema, and the install stores it under the
+    `__contract_schema` named key.
+  - Calls with malformed arguments revert with different errors (Odra 2.10.0).
+    An argument that exists but has the wrong type gives `InvalidArg` instead
+    of `MissingArg`. A value read as the wrong type gives the concrete
+    `bytesrepr` error instead of `Formatting`.
+
+  The 54 unit tests pass unchanged, in the mock VM and on the Casper execution
+  engine against the 2.11.0 wasm. On the host side, the deploy CLI sends every
+  call that returns a value or attaches CSPR (`cascade-open` and
+  `cascade-charge`, for example) through Odra's proxy caller, which is now
+  41 KB instead of 184 KB (Odra #714). `tools/e2e/src/odra-proxy.ts` pins the
+  same file for `wrap-wcspr`.
+  `cargo audit` no longer reports chrono (RUSTSEC-2026-0543), dotenv
+  (RUSTSEC-2021-0141), proc-macro-error (RUSTSEC-2024-0370) or
+  proc-macro-error2 (RUSTSEC-2026-0173), all of them unmaintained.
 - `REGISTRY_VERSION` 1.2.0 → 2.0.0, because `transfer_ownership` changed meaning.
 - `Cargo.lock` is tracked so builds are reproducible (L44). Updated in the lock:
   h2, rustls, rustls-webpki and tokio (host-side CLI only, RUSTSEC fixes),
