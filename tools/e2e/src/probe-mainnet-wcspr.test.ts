@@ -175,8 +175,12 @@ describe("probe-mainnet-wcspr: a mainnet Wrapped CSPR config for the hosted faci
   });
 
   test("parses with the hosted facilitator and the gateway's preflight on, and gives the domain buyers sign over", () => {
-    const cfg = cascetConfigSchema.parse(mainnetWcsprConfigInput(NODE));
+    const input = mainnetWcsprConfigInput(NODE);
+    // An explicit rate: from 0.1.2 the gateway refuses a casper:casper asset without one.
+    assert.equal(input.asset?.tokensPerUsd, 673);
+    const cfg = cascetConfigSchema.parse(input);
     assert.equal(cfg.network, "casper:casper");
+    assert.equal(cfg.asset.tokensPerUsd, 673);
     assert.equal(cfg.asset.packageHash, MAINNET_WCSPR.packageHash);
     assert.ok(isKnownCep3009Asset(cfg.network, cfg.asset.packageHash));
     assert.equal(cfg.asset.authorization, "cep3009-value");

@@ -152,6 +152,10 @@ export function mainnetWcsprConfigInput(nodeUrl: string): CascetConfigInput {
       decimals: MAINNET_WCSPR.decimals,
       version: MAINNET_WCSPR.version,
       authorization: "cep3009-value",
+      // The probe prices no tool, so this rate is never used. A casper:casper
+      // asset must set one all the same (from 0.1.2 the gateway refuses it
+      // without), and 673 WCSPR per USD is the CSPR price of 2026-12-11.
+      tokensPerUsd: 673,
     },
     facilitator: { url: DEFAULT_FACILITATOR_URL, authScheme: "raw" },
     settlement: { nodeUrl },

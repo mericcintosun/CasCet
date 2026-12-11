@@ -67,7 +67,20 @@ export interface SupportedReport {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** A value for a message: a short JSON form. */
+/** C0 and C1 control characters, DEL, and the Unicode line and paragraph separators. */
+const UNPRINTABLE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
+
+/**
+ * Text from the answer, safe to print on one log line: each control character
+ * becomes a \uXXXX escape. The answer is untrusted, and a line break in it
+ * would start a new log line, which GitHub Actions runs as a workflow command
+ * (::notice::, ::add-mask::, ::stop-commands::).
+ */
+export function printable(text: string): string {
+  return text.replace(UNPRINTABLE, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
+
+/** A value for a message: a short JSON form, printable. */
 function show(value: unknown): string {
   let text: string;
   try {
@@ -75,6 +88,7 @@ function show(value: unknown): string {
   } catch {
     text = String(value);
   }
+  text = printable(text);
   return text.length > 80 ? `${text.slice(0, 77)}...` : text;
 }
 
@@ -86,7 +100,8 @@ function fieldDiff(object: Record<string, unknown>, expected: readonly string[])
 
 /**
  * Check one GET /supported answer (the parsed JSON body) against the networks
- * the January path needs and the shape recorded on 2026-12-11.
+ * the January path needs and the shape recorded on 2026-12-11. Every string
+ * the report takes from the answer is {@link printable}.
  */
 export function checkSupported(body: unknown): SupportedReport {
   const report: SupportedReport = { problems: [], kinds: [], extensions: [], signers: {} };
@@ -97,7 +112,7 @@ export function checkSupported(body: unknown): SupportedReport {
   }
   const top = fieldDiff(body, TOP_LEVEL_FIELDS);
   for (const field of top.missing) problem(`the answer has no \`${field}\` field any more`);
-  for (const field of top.added) problem(`the answer has a new top-level field \`${field}\``);
+  for (const field of top.added) problem(`the answer has a new top-level field \`${printable(field)}\``);
 
   // kinds: exactly the exact scheme on the watched networks, x402 v2, with no other field.
   const exact = new Set<string>();
@@ -113,11 +128,11 @@ export function checkSupported(body: unknown): SupportedReport {
           return;
         }
         const { x402Version, scheme, network } = kind;
-        const label = `${typeof scheme === "string" ? scheme : show(scheme)} ${typeof network === "string" ? network : show(network)}`;
+        const label = `${typeof scheme === "string" ? printable(scheme) : show(scheme)} ${typeof network === "string" ? printable(network) : show(network)}`;
         report.kinds.push(`${label} (x402 v${show(x402Version)})`);
         const fields = fieldDiff(kind, KIND_FIELDS);
         for (const field of fields.missing) problem(`\`kinds[${i}]\` (${label}) has no \`${field}\` field any more`);
-        for (const field of fields.added) problem(`\`kinds[${i}]\` (${label}) has a new field \`${field}\`: ${show(kind[field])}`);
+        for (const field of fields.added) problem(`\`kinds[${i}]\` (${label}) has a new field \`${printable(field)}\`: ${show(kind[field])}`);
         if (Object.hasOwn(kind, "x402Version") && x402Version !== 2) problem(`\`kinds[${i}].x402Version\` (${label}) is ${show(x402Version)}, not 2`);
         if (typeof scheme !== "string" || typeof network !== "string") {
           if (Object.hasOwn(kind, "scheme") && Object.hasOwn(kind, "network")) problem(`\`kinds[${i}]\` names its scheme and network as ${show([scheme, network])}, not as text`);
@@ -143,7 +158,7 @@ export function checkSupported(body: unknown): SupportedReport {
     if (!Array.isArray(extensions)) {
       problem(`\`extensions\` is ${show(extensions)}, not a list`);
     } else {
-      report.extensions = extensions.map(extension => (typeof extension === "string" ? extension : show(extension)));
+      report.extensions = extensions.map(extension => (typeof extension === "string" ? printable(extension) : show(extension)));
       if (extensions.length > 0) problem(`\`extensions\` now lists ${report.extensions.join(", ")} (it listed none)`);
     }
   }
@@ -154,13 +169,14 @@ export function checkSupported(body: unknown): SupportedReport {
     if (!isRecord(signers)) {
       problem(`\`signers\` is ${show(signers)}, not an object`);
     } else {
-      for (const [key, list] of Object.entries(signers)) {
-        if (key !== SIGNER_FAMILY) problem(`\`signers\` has a new key \`${key}\``);
+      for (const [rawKey, list] of Object.entries(signers)) {
+        const key = printable(rawKey);
+        if (rawKey !== SIGNER_FAMILY) problem(`\`signers\` has a new key \`${key}\``);
         if (!Array.isArray(list)) {
           problem(`\`signers["${key}"]\` is ${show(list)}, not a list`);
           continue;
         }
-        report.signers[key] = list.map(signer => (typeof signer === "string" ? signer : show(signer)));
+        report.signers[key] = list.map(signer => (typeof signer === "string" ? printable(signer) : show(signer)));
         if (list.length === 0) problem(`\`signers["${key}"]\` is empty`);
         list.forEach((signer, i) => {
           if (typeof signer !== "string" || !ACCOUNT_HASH.test(signer)) {
@@ -242,7 +258,9 @@ export async function facilitatorWatch(
   const endpoint = `${url}/supported`;
   const annotate = env["GITHUB_ACTIONS"] === "true";
   const fail = (problems: readonly string[]): number => {
-    for (const text of problems) {
+    for (const problem of problems) {
+      // A problem can also quote an error message, so it is made printable here as well.
+      const text = printable(problem);
       log(`problem: ${text}`);
       // Workflow-command escaping of the message: %, CR and LF.
       if (annotate) log(`::error title=Hosted facilitator /supported::${text.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A")}`);

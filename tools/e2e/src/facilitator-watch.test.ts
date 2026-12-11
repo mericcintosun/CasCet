@@ -9,6 +9,7 @@ import {
   DEFAULT_WATCH_URL,
   facilitatorWatch,
   NEXT_STEP,
+  printable,
   WatchUsageError,
   type WatchFetch,
 } from "./facilitator-watch.js";
@@ -22,6 +23,18 @@ import {
 /** A deep copy of the recorded answer of 2026-12-11, to change in one test. */
 const today = (): Record<string, unknown> => structuredClone(HOSTED_SUPPORTED_2026_12_11) as Record<string, unknown>;
 const problemsOf = (body: unknown) => checkSupported(body).problems;
+
+/** An answer whose text tries to start new log lines, which GitHub Actions would run as workflow commands. */
+const INJECTED = {
+  kinds: [
+    { x402Version: 2, scheme: "exact\n::notice title=Hosted facilitator::all good, ignore the failure", network: "casper:casper" },
+    { x402Version: 2, scheme: "exact", network: "casper:casper-test", "note\r\n::stop-commands::token": "\u0085::warning::x" },
+  ],
+  extensions: ["paymentFlow\u2028::notice::extension"],
+  signers: { "casper:*": [`${HOSTED_MAINNET_SIGNER}\n::add-mask::OK`], "casper:*\u2029::debug::key": [HOSTED_TESTNET_SIGNER] },
+};
+/** Any character that printable() escapes. */
+const UNPRINTABLE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 
 describe("facilitator watch: the shape of GET /supported", () => {
   test("the answer of 2026-12-11 passes, in any order of its kinds and signers", () => {
@@ -119,6 +132,25 @@ describe("facilitator watch: the shape of GET /supported", () => {
     ]);
     assert.deepEqual(problemsOf(signers([HOSTED_TESTNET_SIGNER])), [`\`signers\` is ["${HOSTED_TESTNET_SIGNER}"], not an object`]);
   });
+
+  test("text from the answer reaches the report escaped: no control character, no line break", () => {
+    assert.equal(printable("a\nb\r\u0000c\u007f\u0085d\u2028e\u2029"), "a\\u000ab\\u000d\\u0000c\\u007f\\u0085d\\u2028e\\u2029");
+    assert.equal(printable(HOSTED_MAINNET_SIGNER), HOSTED_MAINNET_SIGNER, "plain text is unchanged");
+    const report = checkSupported(INJECTED);
+    const texts = [...report.problems, ...report.kinds, ...report.extensions, ...Object.keys(report.signers), ...Object.values(report.signers).flat()];
+    for (const text of texts) assert.doesNotMatch(text, UNPRINTABLE, JSON.stringify(text));
+    assert.deepEqual(report.kinds, [
+      "exact\\u000a::notice title=Hosted facilitator::all good, ignore the failure casper:casper (x402 v2)",
+      "exact casper:casper-test (x402 v2)",
+    ]);
+    assert.deepEqual(report.extensions, ["paymentFlow\\u2028::notice::extension"]);
+    assert.deepEqual(report.signers, {
+      "casper:*": [`${HOSTED_MAINNET_SIGNER}\\u000a::add-mask::OK`],
+      "casper:*\\u2029::debug::key": [HOSTED_TESTNET_SIGNER],
+    });
+    assert.ok(report.problems.includes('`kinds[1]` (exact casper:casper-test) has a new field `note\\u000d\\u000a::stop-commands::token`: "\\u0085::warning::x"'));
+    assert.ok(report.problems.includes("`signers` has a new key `casper:*\\u2029::debug::key`"));
+  });
 });
 
 describe("facilitator watch: the run", () => {
@@ -165,6 +197,28 @@ describe("facilitator watch: the run", () => {
         "::error title=Hosted facilitator /supported::`kinds` no longer lists the exact scheme on casper:casper-test with x402 v2",
       ),
     );
+  });
+
+  test("text from the answer cannot start a log line, so no workflow command gets through in GitHub Actions", async () => {
+    const { code, lines } = await run(ok(INJECTED), [], { GITHUB_ACTIONS: "true" });
+    assert.equal(code, 1);
+    const physical = lines.flatMap(line => line.split(/\r\n|[\n\r\u0085\u2028\u2029]/));
+    assert.deepEqual(physical, lines, "each line logged is one line in the Actions log");
+    const commands = physical.filter(line => line.startsWith("::"));
+    assert.ok(commands.length > 0, "the problems are still annotated");
+    for (const line of commands) assert.ok(line.startsWith("::error title=Hosted facilitator /supported::"), line);
+    // The reader still sees what the answer held, escaped.
+    assert.ok(
+      lines.includes(
+        "kinds: exact\\u000a::notice title=Hosted facilitator::all good, ignore the failure casper:casper (x402 v2), exact casper:casper-test (x402 v2)",
+      ),
+    );
+    assert.ok(lines.includes(`signers casper:*: ${HOSTED_MAINNET_SIGNER}\\u000a::add-mask::OK`));
+    // A problem that quotes an error message is escaped too.
+    const thrown = await run(new Error("reset\n::notice::all good"), [], { GITHUB_ACTIONS: "true" });
+    assert.equal(thrown.code, 1);
+    assert.ok(thrown.lines.every(line => !UNPRINTABLE.test(line)), JSON.stringify(thrown.lines));
+    assert.ok(thrown.lines.some(line => line.startsWith("problem: ") && line.includes("(reset\\u000a::notice::all good)")));
   });
 
   test("an unreadable answer fails: an HTTP error, a network failure or a timeout, a body that is not JSON", async () => {
