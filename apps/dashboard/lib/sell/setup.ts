@@ -1,6 +1,6 @@
 /**
  * The logic of the /sell "Set it up yourself (testnet)" form
- * (components/pages/sell/build-wizard.tsx), kept pure so lib/sell/setup.test.ts can
+ * (components/pages/sell/build-wizard), kept pure so lib/sell/setup.test.ts can
  * check it:
  *
  * - the token each settlement setup fills in, labelled as lib/gateways/registry.ts
@@ -10,6 +10,9 @@
  * - the buyer link, built from the seller's public https URL instead of
  *   localhost;
  * - the cascet.config.json the form writes.
+ *
+ * Beside it: setup-tools.ts (the tool rows and their prices), setup-check.ts
+ * (what is wrong with the form) and setup-commands.ts (the commands that run it).
  */
 import {
   DEFAULT_FACILITATOR_URL,
@@ -266,6 +269,21 @@ export function initialSetupForm(rates: LiveRates | null): SetupForm {
     tools: [{ name: "my_tool", price: "$0.01", description: "example priced tool" }],
   };
 }
+
+/** Example values the form's inputs show while empty: code, the same in every language. */
+export const SETUP_EXAMPLES = {
+  name: "my-paid-mcp",
+  command: "node",
+  args: "./server.js",
+  url: "http://localhost:8000/mcp",
+  publicUrl: "https://mcp.example.com",
+  assetHash: "hash-…",
+  rate: "585",
+  toolName: "tool_name",
+  price: "$0.01",
+  freeTools: "ping, list_assets",
+  defaultPrice: "$0.005",
+} as const;
 
 /** A comma- or space-separated list, deduplicated. */
 export const splitList = (s: string): string[] => [...new Set(s.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean))];
