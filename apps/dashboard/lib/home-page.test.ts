@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { PRICES_REVALIDATE_SECONDS } from "./gateway-prices";
 import { BANNED_PHRASES } from "./site";
 
@@ -87,6 +87,21 @@ test("owner decisions, links and approved lines come from lib/site.ts, never typ
 
 test("the page is rebuilt as often as the gateway prices it shows", () => {
   assert.ok(textOf("app/page.tsx").includes(`export const revalidate = ${PRICES_REVALIDATE_SECONDS};`));
+});
+
+test("every file in components/landing is part of the homepage", () => {
+  const used = new Set(SOURCES.map((s) => s.path));
+  for (const name of readdirSync(new URL("components/landing/", APP))) {
+    assert.ok(used.has(`components/landing/${name}`), `components/landing/${name} is not used by the homepage`);
+  }
+});
+
+test("the images other places point at stay in public/", () => {
+  // logo.png: the MCP Registry icon (registry/server.json) and the Discord server icon (tools/discord);
+  // og.png: the share image of app/layout.tsx and this page; logo.svg: the vector logo.
+  for (const kept of ["public/logo.png", "public/logo.svg", "public/og.png"]) {
+    assert.ok(existsSync(new URL(kept, APP)), `${kept} is missing`);
+  }
 });
 
 test("the retired homepage pieces are gone: no video, hero image, scroll reveal or aurora and grain layers", () => {
