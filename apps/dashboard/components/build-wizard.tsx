@@ -345,7 +345,7 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
                   <code>transfer_with_authorization</code>, so only CasCet&apos;s self-hosted facilitator settles it. Run that
                   facilitator next to your gateway, from a CasCet checkout:
                 </p>
-                <pre className="overflow-x-auto rounded-md border bg-background/50 p-2 font-mono text-[11px] text-foreground">
+                <pre tabIndex={0} className="overflow-x-auto rounded-md border bg-background/50 p-2 font-mono text-[11px] text-foreground">
                   {howto}
                 </pre>
                 <p>
@@ -536,7 +536,7 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
                   </a>
                 )}
               </div>
-              <pre className="max-h-[22rem] overflow-auto rounded-lg border bg-background/50 p-3 pr-20 font-mono text-[11.5px] leading-relaxed tabular-nums">
+              <pre tabIndex={0} className="max-h-[22rem] overflow-auto rounded-lg border bg-background/50 p-3 pr-20 font-mono text-[11.5px] leading-relaxed tabular-nums">
                 {json}
               </pre>
             </div>
@@ -569,7 +569,7 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
                   <div className="absolute right-2 top-2">
                     <CopyButton text={howto} />
                   </div>
-                  <pre className="overflow-x-auto rounded-lg border bg-background/50 p-3 pr-12 font-mono text-[11.5px] leading-relaxed">
+                  <pre tabIndex={0} className="overflow-x-auto rounded-lg border bg-background/50 p-3 pr-12 font-mono text-[11.5px] leading-relaxed">
                     {howto}
                   </pre>
                 </div>
@@ -581,7 +581,7 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
                 <div className="absolute right-2 top-2">
                   <CopyButton text={sellerCommands} />
                 </div>
-                <pre className="overflow-x-auto rounded-lg border bg-background/50 p-3 pr-12 font-mono text-[11.5px] leading-relaxed">
+                <pre tabIndex={0} className="overflow-x-auto rounded-lg border bg-background/50 p-3 pr-12 font-mono text-[11.5px] leading-relaxed">
                   {sellerCommands}
                 </pre>
               </div>
