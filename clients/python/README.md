@@ -7,7 +7,9 @@ way the TypeScript client does: the payment payload goes in the
 payment requirements the 402 advertised.
 
 The digest and signature are **byte-for-byte identical** to the TypeScript
-client's (`@casper-ecosystem/casper-eip-712` with `@x402/casper` 2.29 and
+client's (`@casper-ecosystem/casper-eip-712` with `@x402/casper` and
+`@x402/core` 2.33, checked again on 2026-12-11 against the 2.29 vectors below,
+which they still reproduce byte for byte; earlier `@x402/casper` and
 `@x402/core` 2.29, and before them `@make-software/casper-x402` 1.0.0 and
 `@x402/core` 2.17). So are the payload and the `PAYMENT-SIGNATURE` header, for
 the same input JSON and the same validity window (see
