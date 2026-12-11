@@ -206,7 +206,7 @@ export function supportRoutes(ctx: CloudContext): Router {
       ctx.ledger.grantPeriod({ accountId, product: product as Product, source, until: untilIso, ref });
       ctx.audit(actor(req), "admin.grant", accountId, { product, source, until: untilIso, reason, ref });
     });
-    res.json({ accountId, product, source, until: untilIso, ref, entitlement: ctx.ledger.entitlementState(accountId, product as Product, now) });
+    res.json({ accountId, product, source, until: untilIso, ref, entitlement: ctx.ledger.entitlementState(accountId, product as Product, ctx.now()) });
   });
 
   router.post("/v1/admin/refunds", admin, (req, res) => {
@@ -282,7 +282,7 @@ export function supportRoutes(ctx: CloudContext): Router {
   router.post("/v1/admin/ledger/verify", admin, (req, res) => {
     const result = ctx.ledger.verifyChain();
     ctx.audit(actor(req), "admin.ledger.verify", undefined, result);
-    res.status(result.ok ? 200 : 500).json(result);
+    res.json(result);
   });
 
   return router;
