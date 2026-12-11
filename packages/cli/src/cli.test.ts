@@ -1,12 +1,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const CLI = fileURLToPath(new URL("./cli.ts", import.meta.url));
+/** tsx's loader by URL, so the CLI also starts from a working directory outside the repo. */
+const TSX = import.meta.resolve("tsx");
+const PACKAGE_VERSION = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
 
 /** Env that passes every connect check before the tool pins (CASCET_KEY_PATH only has to exist). */
 const CONNECT_ENV = {
@@ -18,13 +21,29 @@ const CONNECT_ENV = {
 };
 
 /** Run the CLI entry point in a child process (through tsx) with a controlled environment. */
-function run(args: string[], env: Record<string, string> = {}) {
-  const result = spawnSync(process.execPath, ["--import", "tsx", CLI, ...args], {
+function run(args: string[], env: Record<string, string> = {}, cwd?: string) {
+  const result = spawnSync(process.execPath, ["--import", TSX, CLI, ...args], {
     encoding: "utf8",
     env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...env },
     timeout: 60_000,
+    ...(cwd ? { cwd } : {}),
   });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+/** Run `body` in a new temporary directory, removed afterwards. */
+function inTempDir(body: (dir: string) => void): void {
+  const dir = mkdtempSync(join(tmpdir(), "cascet-cli-test-"));
+  try {
+    body(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** The config `cascet init` wrote in `dir`. */
+function writtenConfig(dir: string): Record<string, any> {
+  return JSON.parse(readFileSync(join(dir, "cascet.config.json"), "utf8")) as Record<string, any>;
 }
 
 describe("cascet CLI", () => {
@@ -32,11 +51,51 @@ describe("cascet CLI", () => {
     const help = run(["--help"]);
     assert.equal(help.status, 0);
     assert.match(help.stdout, /cascet account-hash <public-key>/);
+    assert.match(help.stdout, /cascet init \[name\] \[--network mainnet\|testnet\]/);
     assert.match(help.stdout, /--allow-any-seller/);
     assert.match(help.stdout, /CASCET_PREFER_STYLES/);
     const version = run(["--version"]);
     assert.equal(version.status, 0);
     assert.match(version.stdout.trim(), /^\d+\.\d+\.\d+/);
+  });
+
+  it("init --network mainnet writes the mainnet template and pins this CLI's version in the next steps", () => {
+    inTempDir(dir => {
+      const result = run(["init", "--network", "mainnet", "demo"], {}, dir);
+      assert.equal(result.status, 0, result.stderr);
+      const cfg = writtenConfig(dir);
+      assert.equal(cfg.name, "demo");
+      assert.equal(cfg.network, "casper:casper");
+      assert.equal(cfg.asset.packageHash, "hash-8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6");
+      assert.equal(cfg.facilitator.apiKey, "${CSPR_CLOUD_KEY}");
+      assert.equal("tokensPerUsd" in cfg.asset, false);
+      assert.match(PACKAGE_VERSION, /^\d+\.\d+\.\d+/);
+      assert.ok(result.stdout.includes(`npx -y @cascet/cli@${PACKAGE_VERSION} wrap`), result.stdout);
+      assert.doesNotMatch(result.stdout, /pnpm|checkout/);
+    });
+  });
+
+  it("init without --network still writes the testnet template, with CasCet's token labelled CX402", () => {
+    inTempDir(dir => {
+      const result = run(["init", "--network=testnet"], {}, dir);
+      assert.equal(result.status, 0, result.stderr);
+      const plain = writtenConfig(dir);
+      rmSync(join(dir, "cascet.config.json"));
+      assert.equal(run(["init"], {}, dir).status, 0);
+      assert.deepEqual(writtenConfig(dir), plain);
+      assert.equal(plain.network, "casper:casper-test");
+      assert.equal(plain.name, "my-paid-mcp");
+      assert.equal(plain.asset.symbol, "CX402");
+    });
+  });
+
+  it("init refuses an unknown --network and writes nothing", () => {
+    inTempDir(dir => {
+      const result = run(["init", "--network=devnet"], {}, dir);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /--network must be "mainnet" or "testnet"; got "devnet"/);
+      assert.equal(existsSync(join(dir, "cascet.config.json")), false);
+    });
   });
 
   it("account-hash prints only the 00-prefixed payTo on stdout", () => {
