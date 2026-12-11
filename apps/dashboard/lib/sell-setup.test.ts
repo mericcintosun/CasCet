@@ -13,6 +13,7 @@ import { readConnectPrefill, readConnectStart } from "./connect-config";
 import { readGatewayPrices } from "./gateway-prices";
 import { OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY, TOKEN_LABELS } from "./gateways";
 import {
+  BUYER_SESSION_CALLS,
   CX402_HASH,
   FACILITATOR_URLS,
   SETUP_TOKENS,
@@ -187,6 +188,9 @@ test("the buyer link points /connect at the public URL, never at localhost, and 
   assert.deepEqual(prefill.sellers, [PAY_TO]);
   assert.deepEqual(prefill.assets, [TEST_WCSPR]);
   assert.equal(prefill.perCall, "11.7");
+  // cascet connect does not start without a session limit: ten calls at the highest price.
+  assert.equal(BUYER_SESSION_CALLS, 10n);
+  assert.equal(prefill.session, "117");
   assert.equal(prefill.decimals, "9");
   assert.equal(prefill.requestedMainnet, false);
 });
@@ -202,14 +206,14 @@ test("/connect opens the buyer link on its Another gateway tab, on testnet, unde
   assert.ok(href);
   const start = readConnectStart(new URLSearchParams(href.slice("/connect?".length)));
   assert.equal(start.tab, "other");
-  assert.deepEqual(start.prefill.applied, ["gateway URL", "seller", "token", "token decimals", "per-call cap"]);
+  assert.deepEqual(start.prefill.applied, ["gateway URL", "seller", "token", "token decimals", "per-call cap", "session cap"]);
   assert.equal(start.other.network, "testnet");
   assert.equal(start.other.gatewayUrl, "https://mcp.example.com/mcp");
   assert.equal(start.other.sellers, PAY_TO);
   assert.equal(start.other.assets, TEST_WCSPR);
   assert.equal(start.other.decimals, "9");
   assert.equal(start.other.perCall, "11.7");
-  assert.equal(start.other.session, "", "the seller's link leaves the session limit to the buyer");
+  assert.equal(start.other.session, "117", "every limit cascet connect needs is filled in, for the buyer to check");
 });
 
 test("there is no buyer link without a public https URL", () => {

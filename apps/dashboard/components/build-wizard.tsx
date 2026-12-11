@@ -169,7 +169,7 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
     setS((p) => ({ ...p, ...settlementPreset(v, rates) }));
   };
 
-  // Hand the buyer side to /connect: the public gateway URL, seller, asset and the highest per-call price.
+  // Hand the buyer side to /connect: the public gateway URL, seller, asset, the highest per-call price and a session limit.
   const maxPrice = s.tools.reduce<bigint | null>((m, t) => {
     const raw = priceOf(t.price);
     return raw !== null && (m === null || raw > m) ? raw : m;
@@ -598,7 +598,7 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
             ) : (
               <p className="text-[11px] leading-relaxed text-muted-foreground">
                 Add your gateway&apos;s public https URL above to get a buyer setup link: it opens the buyer setup with your seller
-                account, token and highest price filled in.
+                account, token, highest price as the per-call limit, and ten calls at that price as the session limit filled in.
               </p>
             )}
           </CardContent>

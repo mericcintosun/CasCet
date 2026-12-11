@@ -33,12 +33,13 @@ export function TrySection({ prices }: { prices: GatewayPrices | null }) {
               It takes one command on the setup page and needs no funds yet.
             </Step>
             <Step n={2} title="Add the bridge to Claude Code or Cursor.">
-              The setup page already lists the test gateway&apos;s seller and token: copy one line.
+              The setup page already lists the test gateway&apos;s seller and token: copy one line (Claude Code) or one JSON
+              block (Cursor).
             </Step>
             <Step n={3} title="Ask your agent for the CSPR price.">
               The tool costs {EXAMPLE_TOOL.price} test WCSPR, more than your limit of {PRESET_PER_CALL}, so the bridge refuses
-              and nothing is signed. Then get test tokens, set the per-call limit to {EXAMPLE_LIMITS.perCall} and ask again.
-              This time it pays, and the payment shows on{" "}
+              and nothing is signed. Then get test tokens, set the per-call limit to {EXAMPLE_LIMITS.perCall}, replace your setup
+              with the new line, and ask again. This time it pays, and the payment shows on{" "}
               <ExternalLink href={TESTNET_EXPLORER_URL} className="font-medium text-foreground underline underline-offset-4">
                 testnet.cspr.live
               </ExternalLink>

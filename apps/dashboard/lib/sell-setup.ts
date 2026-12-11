@@ -175,9 +175,17 @@ export interface BuyerLinkInput {
 }
 
 /**
- * The /connect link that sets up a buyer for this gateway (its seller, token
- * and highest price filled in), or null without a valid public https URL.
- * /connect treats these values as untrusted and asks the buyer to check them.
+ * The session limit the buyer link suggests: this many calls at the highest
+ * price. cascet connect does not start without a session limit, so the link
+ * fills one in; the buyer checks it like every other value of the link.
+ */
+export const BUYER_SESSION_CALLS = 10n;
+
+/**
+ * The /connect link that sets up a buyer for this gateway (its seller, token,
+ * highest price, and a session limit of BUYER_SESSION_CALLS calls at that
+ * price filled in), or null without a valid public https URL. /connect treats
+ * these values as untrusted and asks the buyer to check them.
  */
 export function buyerSetupHref(o: BuyerLinkInput): string | null {
   const url = readPublicUrl(o.publicUrl);
@@ -187,6 +195,7 @@ export function buyerSetupHref(o: BuyerLinkInput): string | null {
   if (o.assetHash) query.set("asset", o.assetHash);
   if (o.perCallRaw !== null) {
     query.set("perCall", rawToTokens(o.perCallRaw, o.decimals));
+    query.set("session", rawToTokens(o.perCallRaw * BUYER_SESSION_CALLS, o.decimals));
     query.set("decimals", String(o.decimals));
   }
   return `/connect?${query.toString()}`;

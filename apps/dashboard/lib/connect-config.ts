@@ -242,7 +242,7 @@ export function sanitizeServerName(name: string): string {
 
 /**
  * What a /connect link may prefill (the setup form on /sell hands its seller,
- * token and highest price over this way). A link is untrusted input: the page shows which fields
+ * token, highest price and a session limit over this way). A link is untrusted input: the page shows which fields
  * it filled in until the user has looked at them. The network is never taken
  * from a link: the page always starts on testnet, and mainnet takes a click.
  */
@@ -375,13 +375,14 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
       message: "Local gateway: plain http is accepted on this machine only. A remote gateway must use https.",
     });
   }
-  if (!isAbsolutePath(s.keyPath)) {
+  if (s.keyPath.startsWith("~/")) {
+    // The two commands write a leading ~/ as "$HOME/…" (shellPath): only the JSON config cannot use it.
+    out.push({ level: "warning", field: "key", message: jsonKeyPathNote(s.keyPath)!, output: "json" });
+  } else if (!isAbsolutePath(s.keyPath)) {
     out.push({
       level: "info",
       field: "key",
-      message: "MCP clients start the bridge in their own working directory and do not expand ~, so use an absolute key path in the JSON config.",
-      // The two commands write a leading ~/ as "$HOME/…" (shellPath), so only the JSON config keeps the ~.
-      ...(s.keyPath.startsWith("~/") ? { output: "json" as const } : {}),
+      message: "The key file path is relative, so it depends on the folder the bridge starts in. Use the full path, starting with /.",
     });
   }
   if (s.toolPinsPath && !isAbsolutePath(s.toolPinsPath) && !s.toolPinsPath.startsWith("~/")) {
@@ -395,7 +396,36 @@ export function connectWarnings(s: ConnectSettings, gatewayIsLocal = false): Con
   return out;
 }
 
-const isAbsolutePath = (p: string): boolean => p.startsWith("/") || /^[A-Za-z]:[\\/]/.test(p);
+/** A full path: "/…", or "C:\…" on Windows. */
+export const isAbsolutePath = (p: string): boolean => p.startsWith("/") || /^[A-Za-z]:[\\/]/.test(p);
+
+/**
+ * Why the JSON config cannot use this key path, or null when it can. Cursor,
+ * Claude Desktop and other MCP hosts start the bridge in a folder of their own
+ * and expand no ~, and @cascet/cli 0.1.1 does not expand ~ in CASCET_KEY_PATH:
+ * with anything but a full path, the bridge does not start. /connect then shows
+ * this instead of the JSON.
+ */
+export function jsonKeyPathNote(keyPath: string): string | null {
+  if (isAbsolutePath(keyPath)) return null;
+  const command = fullPathCommand(keyPath);
+  return command
+    ? `Cursor, Claude Desktop and other MCP hosts do not expand ~, so the JSON needs the full path. Run ${command} in a terminal and paste what it prints into Key file.`
+    : "Cursor, Claude Desktop and other MCP hosts start the bridge in a folder of their own, so the JSON needs the full path to the key file, starting with /. Enter it in Key file.";
+}
+
+/** The command that prints the full path of a "~/…" key path, e.g. echo "$HOME/.cascet/agent.pem"; null for any other path. */
+export function fullPathCommand(keyPath: string): string | null {
+  return keyPath.startsWith("~/") ? `echo ${shellPath(keyPath)}` : null;
+}
+
+/**
+ * The command that takes the bridge out of Claude Code before its line is
+ * added again with new limits: `claude mcp add` refuses a name that exists.
+ */
+export function buildClaudeCodeRemoveCommand(s: Pick<ConnectSettings, "serverName">): string {
+  return `claude mcp remove ${shellQuote(sanitizeServerName(s.serverName))}`;
+}
 
 export type AmountResult = { ok: true; raw: string } | { ok: false; error: string };
 
@@ -691,9 +721,10 @@ export function perCallHint(capRaw: string, token: QuotedToken, testnet: boolean
   const amount = (raw: bigint) => `${rawToTokens(raw, token.decimals)} ${token.symbol}`;
   if (above === prices.length) {
     const enough = (max + unit - 1n) / unit;
+    // The limit lives in the MCP host's config: a new value needs the new setup line, not just this field.
     return (
       `${amount(cap)} is below every price on this gateway, so your first call is refused. ` +
-      `That is the limit working. ${testnet ? "Got test tokens? " : ""}Set ${enough} and ask again.`
+      `That is the limit working. ${testnet ? "Got test tokens? " : ""}Set ${enough}, replace your setup with the new line, and ask again.`
     );
   }
   if (above === 0) return `Every tool on this gateway costs ${amount(max)} or less, so this limit lets each call through.`;

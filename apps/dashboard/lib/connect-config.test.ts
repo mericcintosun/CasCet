@@ -11,6 +11,7 @@ import {
   allowedPayToOf,
   approxUsd,
   buildClaudeCodeCommand,
+  buildClaudeCodeRemoveCommand,
   buildMcpConfig,
   buildShellCommand,
   CLI_PIN_NOTE,
@@ -25,8 +26,11 @@ import {
   DEFAULT_KEY_PATH,
   EMPTY_LIMITS,
   formatQuoteDate,
+  fullPathCommand,
   gatewayQuote,
   HONEST_LIMITS,
+  isAbsolutePath,
+  jsonKeyPathNote,
   KEYGEN_COMMAND,
   KEYGEN_SCRIPT,
   knownToken,
@@ -244,11 +248,55 @@ test("other warnings: per-call above session, mainnet, local gateway, relative k
     ["warning:budget", "warning:network", "info:gateway", "info:key", "info:key"],
   );
   assert.deepEqual(connectWarnings({ ...base, keyPath: "C:\\keys\\agent.pem", toolPinsPath: "/home/me/pins.json" }), []);
-  // The CLI expands ~/ in CASCET_TOOL_PINS itself (not in CASCET_KEY_PATH), so only the key path warns.
+  // The CLI expands ~/ in CASCET_TOOL_PINS itself (not in CASCET_KEY_PATH), so only the key path warns, for the JSON only.
   assert.deepEqual(
-    connectWarnings({ ...base, keyPath: "~/agent.pem", toolPinsPath: "~/.cascet/pins.json" }).map((x) => x.message.slice(0, 20)),
-    ["MCP clients start th"],
+    connectWarnings({ ...base, keyPath: "~/agent.pem", toolPinsPath: "~/.cascet/pins.json" }).map((x) => [x.level, x.output, x.message]),
+    [
+      [
+        "warning",
+        "json",
+        'Cursor, Claude Desktop and other MCP hosts do not expand ~, so the JSON needs the full path. Run echo "$HOME/agent.pem" in a terminal and paste what it prints into Key file.',
+      ],
+    ],
   );
+});
+
+test("the JSON config is offered only with a full key path, and the page says how to get one", () => {
+  assert.equal(jsonKeyPathNote("/home/me/.cascet/agent.pem"), null);
+  assert.equal(jsonKeyPathNote("C:\\keys\\agent.pem"), null);
+  assert.equal(
+    jsonKeyPathNote(DEFAULT_KEY_PATH),
+    'Cursor, Claude Desktop and other MCP hosts do not expand ~, so the JSON needs the full path. Run echo "$HOME/.cascet/agent.pem" in a terminal and paste what it prints into Key file.',
+  );
+  assert.match(jsonKeyPathNote("./agent.pem")!, /needs the full path to the key file, starting with \/\. Enter it in Key file\.$/);
+  assert.match(jsonKeyPathNote("agent.pem")!, /starting with \//);
+  assert.equal(fullPathCommand(DEFAULT_KEY_PATH), 'echo "$HOME/.cascet/agent.pem"');
+  assert.equal(fullPathCommand("~/my keys/a.pem"), `echo "$HOME"'/my keys/a.pem'`);
+  assert.equal(fullPathCommand("./agent.pem"), null);
+  assert.equal(fullPathCommand("/abs/agent.pem"), null);
+  assert.ok(isAbsolutePath("/abs") && isAbsolutePath("D:/keys") && !isAbsolutePath("~/a") && !isAbsolutePath("a/b"));
+});
+
+test(
+  "the full-path command prints an absolute path the JSON config accepts",
+  { skip: process.platform === "win32" ? "macOS and Linux only (on Windows, WSL)" : false },
+  () => {
+    const home = mkdtempSync(join(tmpdir(), "cascet-home-"));
+    try {
+      const printed = execFileSync("/bin/sh", ["-c", fullPathCommand(DEFAULT_KEY_PATH)!], { env: scratchEnv(home), encoding: "utf8" });
+      assert.equal(printed, `${join(home, ".cascet", "agent.pem")}\n`);
+      assert.equal(jsonKeyPathNote(printed.trim()), null);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
+
+test("to change a limit, the bridge is removed from Claude Code under its own name first", () => {
+  assert.equal(buildClaudeCodeRemoveCommand(base), "claude mcp remove my-gateway");
+  assert.equal(buildClaudeCodeRemoveCommand({ serverName: "" }), "claude mcp remove cascet");
+  // The same name the add line uses.
+  assert.ok(buildClaudeCodeCommand(base).startsWith("claude mcp add my-gateway \\"));
 });
 
 test("the session cap is per token: several allowlisted tokens, or any token, multiply what one bridge can pay", () => {
@@ -448,11 +496,13 @@ test("the preset's Claude Code line is the README's: four limits, the key under 
     ].join("\n"),
   );
   assert.equal(buildShellCommand(s).split("\n")[0], 'CASCET_KEY_PATH="$HOME/.cascet/agent.pem" \\');
-  // Only the JSON keeps the ~, so its warning is the only one, and it is marked for the JSON tab.
+  // Only the JSON would keep the ~, so its warning is the only one, and it is marked for the JSON tab,
+  // which shows it instead of the JSON (jsonKeyPathNote).
   assert.deepEqual(
     connectWarnings(s).map((w) => `${w.level}:${w.field}:${w.output ?? "every output"}`),
-    ["info:key:json"],
+    ["warning:key:json"],
   );
+  assert.equal(connectWarnings(s)[0]!.message, jsonKeyPathNote(s.keyPath));
   assert.equal(buildMcpConfig(s).mcpServers.cascet!.env.CASCET_KEY_PATH, DEFAULT_KEY_PATH);
   assert.equal(connectWarnings({ ...s, keyPath: "./agent.pem" })[0]!.output, undefined, "a relative path affects every output");
   assert.deepEqual(connectWarnings({ ...s, keyPath: "/home/me/.cascet/agent.pem" }), []);
@@ -621,7 +671,7 @@ test("the per-call hint: below every price the first call is refused, and it nam
   for (const price of t.pricesRaw) assert.ok(BigInt(price) > BigInt(PRESET.maxPerCallRaw));
   assert.equal(
     perCallHint(PRESET.maxPerCallRaw, t, true),
-    "1 WCSPR is below every price on this gateway, so your first call is refused. That is the limit working. Got test tokens? Set 12 and ask again.",
+    "1 WCSPR is below every price on this gateway, so your first call is refused. That is the limit working. Got test tokens? Set 12, replace your setup with the new line, and ask again.",
   );
   assert.equal(perCallHint(rawOf("12"), t, true), "Every tool on this gateway costs 11.7 WCSPR or less, so this limit lets each call through.");
   assert.equal(
@@ -636,7 +686,7 @@ test("the per-call hint: below every price the first call is refused, and it nam
   );
   assert.equal(
     perCallHint(rawOf("0.5"), t, false),
-    "0.5 WCSPR is below every price on this gateway, so your first call is refused. That is the limit working. Set 12 and ask again.",
+    "0.5 WCSPR is below every price on this gateway, so your first call is refused. That is the limit working. Set 12, replace your setup with the new line, and ask again.",
   );
   assert.equal(perCallHint(rawOf("1"), { ...t, pricesRaw: [] }, true), null, "no prices, no claim");
   assert.equal(perCallHint("1.5", t, true), null);
@@ -648,7 +698,7 @@ test("the limit hints of the test preset: ≈ $ at the seller's dated rate, and 
     sessionUsd: "0.10",
     rate: "Dollar amounts use the seller's rate of 585 WCSPR per US dollar, read 11 Dec 2026.",
     perCall:
-      "1 WCSPR is below every price on this gateway, so your first call is refused. That is the limit working. Got test tokens? Set 12 and ask again.",
+      "1 WCSPR is below every price on this gateway, so your first call is refused. That is the limit working. Got test tokens? Set 12, replace your setup with the new line, and ask again.",
     decimals: null,
     tokens: null,
   });
@@ -677,7 +727,10 @@ test("the limit hints stay quiet when one line would mislead", () => {
   assert.equal(cx.perCallUsd, null);
   assert.equal(cx.sessionUsd, null);
   assert.equal(cx.rate, null);
-  assert.equal(cx.perCall, "0.25 CX402 is below every price on this gateway, so your first call is refused. That is the limit working. Got test tokens? Set 1 and ask again.");
+  assert.equal(
+    cx.perCall,
+    "0.25 CX402 is below every price on this gateway, so your first call is refused. That is the limit working. Got test tokens? Set 1, replace your setup with the new line, and ask again.",
+  );
   // A quote without dollar prices (/pricing could not be read): no ≈ $, the refusal hint still holds.
   const noUsd = { ...QUOTE!, tokens: QUOTE!.tokens.map((t) => ({ ...t, perUsd: null })) };
   const h = limitHints(noUsd, PRESET.allowedAssets, 9, cap, cap);

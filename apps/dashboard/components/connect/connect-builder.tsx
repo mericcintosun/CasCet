@@ -18,6 +18,7 @@ import { checkGatewayUrl, parseAssetInput, parsePayeeInput } from "@/lib/casper/
 import {
   allowedPayToOf,
   buildClaudeCodeCommand,
+  buildClaudeCodeRemoveCommand,
   buildMcpConfig,
   buildShellCommand,
   CLI_PIN_NOTE,
@@ -26,7 +27,9 @@ import {
   connectWarnings,
   DEFAULT_KEY_PATH,
   formatQuoteDate,
+  fullPathCommand,
   HONEST_LIMITS,
+  jsonKeyPathNote,
   knownToken,
   limitHints,
   listedSellerName,
@@ -48,7 +51,7 @@ import {
   type LimitValues,
 } from "@/lib/connect-config";
 import type { TokenSuggestion } from "@/lib/connect-tokens";
-import { getGateway, NETWORK_LABELS, type Gateway } from "@/lib/gateways";
+import { gatewaysOn, getGateway, NETWORK_LABELS, PUBLIC_TEST_GATEWAY, type Gateway } from "@/lib/gateways";
 import { MAINNET_PLANNED_TEXT } from "@/lib/site";
 import { useAccountHashes } from "@/lib/use-account-hashes";
 import { cn, shortHex } from "@/lib/utils";
@@ -80,6 +83,13 @@ const INITIAL_SHARED: SharedState = {
 };
 
 type SetupTab = "claude" | "json" | "shell";
+
+/**
+ * Whether the Mainnet tab is offered: only once Paid tools lists a mainnet
+ * gateway. Until then the page sets up testnet only and says when mainnet is
+ * planned, so it never builds an unproven mainnet setup.
+ */
+const MAINNET_LISTED = gatewaysOn("casper:casper").length > 0;
 
 const splitList = (s: string): string[] => [...new Set(s.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean))];
 
@@ -170,14 +180,21 @@ function Builder({ start, quotes, suggestions }: ConnectBuilderProps & { start: 
   const keyError = !shared.keyPath.trim() ? "required" : /[\r\n]/.test(shared.keyPath) ? "one line only" : null;
   const pinsError = /[\r\n]/.test(shared.toolPins) ? "one line only" : null;
 
+  // cascet connect refuses to start without sellers, tokens and both limits, unless their opt-out is on:
+  // an empty one is still needed, so the page never offers a setup that cannot start.
+  const missingSellers = !shared.allowAnySeller && sellerRows.length === 0;
+  const missingAssets = !shared.allowAnySeller && assetRows.length === 0;
+  const missingLimits = !shared.allowUnlimitedBudget && (!perCall || !session);
   const blocking = [
     gatewayError && "gateway URL",
     sellersError && "seller accounts",
     sellersPending && "seller accounts (converting)",
+    missingSellers && "seller accounts",
     assetsError && "tokens",
+    missingAssets && "tokens",
     !decimalsOk && "token decimals (Advanced)",
-    perCall && !perCall.ok && "most per call",
-    session && !session.ok && "most per session",
+    perCall ? !perCall.ok && "most per call" : !shared.allowUnlimitedBudget && "most per call",
+    session ? !session.ok && "most per session" : !shared.allowUnlimitedBudget && "most per session",
     pinsError && "tool pin file (Advanced)",
     keyError && "key file",
   ].filter(Boolean) as string[];
@@ -200,8 +217,12 @@ function Builder({ start, quotes, suggestions }: ConnectBuilderProps & { start: 
         }
       : null;
   const warnings = settings ? connectWarnings(settings, gateway?.ok ? gateway.local : false) : [];
+  // A warning for one output (the JSON's key path) shows in that output's tab, which then offers no JSON.
   const pageWarnings = warnings.filter((w) => !w.output);
-  const jsonWarnings = warnings.filter((w) => w.output === "json");
+  const jsonKeyNote = settings ? jsonKeyPathNote(settings.keyPath) : null;
+  const keyPathCommand = settings ? fullPathCommand(settings.keyPath) : null;
+  // "Your limits are set" only when the setup in the open tab can start.
+  const outputReady = setupTab !== "json" || jsonKeyNote === null;
   const showPrefillWarning = !usingListed && prefilled && !prefillChecked;
   const assured = usingListed || !prefilled || edited || prefillChecked;
 
@@ -231,6 +252,22 @@ function Builder({ start, quotes, suggestions }: ConnectBuilderProps & { start: 
     </Field>
   );
 
+  // The testnet gateways: the reviewed preset's, or another by URL.
+  const testnetGateways = (
+    <Tabs value={gatewayTab} onValueChange={(t) => setGatewayTab(t === "other" ? "other" : "listed")}>
+      <TabsList aria-label="Gateway" className="grid h-auto w-full grid-cols-2 sm:inline-flex sm:w-auto">
+        <TabsTrigger value="listed" className="justify-center text-center">
+          {PRESET_TAB_LABELS[preset.id]}
+        </TabsTrigger>
+        <TabsTrigger value="other" className="justify-center text-center">
+          Another gateway
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="listed">{presetGateway && <ListedGateway gateway={presetGateway} quote={presetQuote} />}</TabsContent>
+      <TabsContent value="other">{gatewayUrlField}</TabsContent>
+    </Tabs>
+  );
+
   return (
     <div className="space-y-12">
       {/* ── Gateway ── */}
@@ -248,7 +285,9 @@ function Builder({ start, quotes, suggestions }: ConnectBuilderProps & { start: 
                 The link filled in the {listNames(prefill.applied)} under Another gateway. Check every seller, token and limit before
                 you copy anything: a link decides where your agent&apos;s payments may go.
                 {prefill.requestedMainnet &&
-                  " It also asked for mainnet. This page always starts on testnet; switch to mainnet yourself only if you mean to."}
+                  (MAINNET_LISTED
+                    ? " It also asked for mainnet. This page always starts on testnet; switch to mainnet yourself only if you mean to."
+                    : " It also asked for mainnet, which this page does not set up until a mainnet gateway is listed.")}
               </p>
               <Button type="button" size="sm" variant="outline" onClick={() => setPrefillChecked(true)}>
                 I have checked them
@@ -258,45 +297,48 @@ function Builder({ start, quotes, suggestions }: ConnectBuilderProps & { start: 
         )}
         <Card>
           <CardContent className="space-y-4 p-4 sm:p-6">
-            <div className="space-y-2">
-              <p id="network-label" className="text-sm font-medium">
-                Network
-              </p>
-              <Tabs value={network} onValueChange={(n) => setNetwork(n === "mainnet" ? "mainnet" : "testnet")}>
-                <TabsList aria-labelledby="network-label" className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto">
-                  <TabsTrigger value="testnet" className="justify-center">
-                    Testnet
-                  </TabsTrigger>
-                  <TabsTrigger value="mainnet" className="justify-center">
-                    Mainnet
-                  </TabsTrigger>
-                </TabsList>
-                <TabsContent value="testnet" className="space-y-4">
-                  <Tabs value={gatewayTab} onValueChange={(t) => setGatewayTab(t === "other" ? "other" : "listed")}>
-                    <TabsList aria-label="Gateway" className="grid h-auto w-full grid-cols-2 sm:inline-flex sm:w-auto">
-                      <TabsTrigger value="listed" className="justify-center text-center">
-                        {PRESET_TAB_LABELS[preset.id]}
-                      </TabsTrigger>
-                      <TabsTrigger value="other" className="justify-center text-center">
-                        Another gateway
-                      </TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="listed">
-                      {presetGateway && <ListedGateway gateway={presetGateway} quote={presetQuote} />}
-                    </TabsContent>
-                    <TabsContent value="other">{gatewayUrlField}</TabsContent>
-                  </Tabs>
-                </TabsContent>
-                <TabsContent value="mainnet" className="space-y-4 text-sm">
-                  <p className="font-medium">{MAINNET_PLANNED_TEXT}.</p>
-                  <p className="text-muted-foreground">
-                    No gateway on {NETWORK_LABELS["casper:casper"]} is listed here yet. To pay one you already trust, enter its URL.
-                    Its tokens have value, so keep the limits small.
-                  </p>
-                  {gatewayUrlField}
-                </TabsContent>
-              </Tabs>
-            </div>
+            {MAINNET_LISTED ? (
+              <div className="space-y-2">
+                <p id="network-label" className="text-sm font-medium">
+                  Network
+                </p>
+                <Tabs value={network} onValueChange={(n) => setNetwork(n === "mainnet" ? "mainnet" : "testnet")}>
+                  <TabsList aria-labelledby="network-label" className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto">
+                    <TabsTrigger value="testnet" className="justify-center">
+                      Testnet
+                    </TabsTrigger>
+                    <TabsTrigger value="mainnet" className="justify-center">
+                      Mainnet
+                    </TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="testnet" className="space-y-4">
+                    {testnetGateways}
+                  </TabsContent>
+                  <TabsContent value="mainnet" className="space-y-4 text-sm">
+                    <p className="text-muted-foreground">
+                      Tokens on {NETWORK_LABELS["casper:casper"]} have value, so keep the limits small. Enter the URL of a gateway
+                      listed on{" "}
+                      <Link href="/tools#mainnet" className="font-medium text-primary underline underline-offset-4">
+                        Paid tools
+                      </Link>{" "}
+                      or of one you trust.
+                    </p>
+                    {gatewayUrlField}
+                  </TabsContent>
+                </Tabs>
+              </div>
+            ) : (
+              <>
+                {testnetGateways}
+                <p className="text-sm text-muted-foreground">
+                  {MAINNET_PLANNED_TEXT}. Mainnet gateways will be listed on{" "}
+                  <Link href="/tools#mainnet" className="font-medium text-primary underline underline-offset-4">
+                    Paid tools
+                  </Link>
+                  .
+                </p>
+              </>
+            )}
             <p className="text-xs text-muted-foreground">
               <code className="font-mono">CASCET_NETWORK={CONNECT_NETWORKS[network].id}</code>. The bridge refuses a payment on any
               other network.
@@ -476,10 +518,130 @@ function Builder({ start, quotes, suggestions }: ConnectBuilderProps & { start: 
         </Card>
       </section>
 
+      {/* ── Your setup ── */}
+      <section aria-labelledby="setup-title" className="space-y-4">
+        <SectionHeading id="setup-title" title="Your setup">
+          Copy one of these. Each one starts the bridge with the same limits.
+        </SectionHeading>
+        <Card>
+          <CardContent className="space-y-5 p-4 sm:p-6">
+            <Field
+              id="key-path"
+              label="Key file"
+              setting="CASCET_KEY_PATH"
+              hint="Where step 1 saved the key. The two commands write ~ as $HOME; the JSON needs the full path."
+              error={shared.keyPath && keyError ? keyError : null}
+            >
+              {(a) => (
+                <Input
+                  id="key-path"
+                  value={shared.keyPath}
+                  onChange={(e) => setOption("keyPath", e.target.value)}
+                  placeholder={DEFAULT_KEY_PATH}
+                  spellCheck={false}
+                  autoComplete="off"
+                  className="font-mono text-xs"
+                  {...a}
+                />
+              )}
+            </Field>
+
+            <div aria-live="polite" className="space-y-2">
+              {!settings ? (
+                <Note title="Fill in the form to get your setup">
+                  {blocking.length > 0 ? `Still needed: ${blocking.join(", ")}.` : "Enter the gateway URL."}
+                  {(missingSellers || missingAssets || missingLimits) &&
+                    " cascet connect does not start without them. To leave one out on purpose, use Opt-outs under Advanced."}
+                </Note>
+              ) : pageWarnings.length > 0 ? (
+                pageWarnings.map((w) => <WarningNote key={`${w.field}:${w.message}`} warning={w} />)
+              ) : assured && outputReady ? (
+                <Note variant="success" title="Your limits are set">
+                  The bridge pays only these sellers, in these tokens, up to these amounts.
+                </Note>
+              ) : null}
+            </div>
+
+            {settings && (
+              <Tabs value={setupTab} onValueChange={(t) => setSetupTab(t === "json" || t === "shell" ? t : "claude")}>
+                <TabsList aria-label="Where to add the bridge" className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:w-auto">
+                  <TabsTrigger value="claude" className="justify-center text-center">
+                    Claude Code
+                  </TabsTrigger>
+                  <TabsTrigger value="json" className="justify-center text-center">
+                    Cursor and other hosts
+                  </TabsTrigger>
+                  <TabsTrigger value="shell" className="justify-center text-center">
+                    Shell
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="claude" className="space-y-2">
+                  <CopyCode code={buildClaudeCodeCommand(settings)} label="the Claude Code command" />
+                  <p className="text-xs text-muted-foreground">
+                    Run it in a terminal. It adds the bridge to Claude Code for the folder you run it in; to use it in every project,
+                    add <code className="font-mono">-s user</code> after <code className="font-mono">claude mcp add</code>.
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    To change a limit later, run <code className="font-mono">{buildClaudeCodeRemoveCommand(settings)}</code> (add{" "}
+                    <code className="font-mono">-s user</code> if you used it), run the new line, then start a new Claude Code session.
+                  </p>
+                </TabsContent>
+                <TabsContent value="json" className="space-y-2">
+                  {jsonKeyNote ? (
+                    <>
+                      <Note variant="warning" title="Enter the full path to your key file">
+                        {jsonKeyNote}
+                      </Note>
+                      {keyPathCommand && <CopyCode code={keyPathCommand} label="the command that prints the full path" />}
+                    </>
+                  ) : (
+                    <CopyCode code={JSON.stringify(buildMcpConfig(settings), null, 2)} label="the MCP config" />
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Cursor: add it to <code className="font-mono">~/.cursor/mcp.json</code>, or to{" "}
+                    <code className="font-mono">.cursor/mcp.json</code> in a project. Claude Desktop:{" "}
+                    <code className="font-mono">claude_desktop_config.json</code>. Claude Code also reads it from{" "}
+                    <code className="font-mono">.mcp.json</code> in a project. Other MCP hosts use the same{" "}
+                    <code className="font-mono">mcpServers</code> shape; if your file has one already, add this entry to it.
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    To change a limit later, replace this entry with the new one and restart the host.
+                  </p>
+                </TabsContent>
+                <TabsContent value="shell" className="space-y-2">
+                  <CopyCode code={buildShellCommand(settings)} label="the shell command" />
+                  <p className="text-xs text-muted-foreground">
+                    Starts the bridge in a terminal: to test your setup, or for a host that takes a command line.
+                  </p>
+                </TabsContent>
+              </Tabs>
+            )}
+
+            {settings && usingListed && presetGateway?.id === PUBLIC_TEST_GATEWAY.id && (
+              <p className="text-sm text-muted-foreground">
+                Then ask your agent: &ldquo;What is the CSPR price?&rdquo; If the price is above your per-call limit, the bridge
+                refuses the call and signs nothing: that is the limit working.
+              </p>
+            )}
+
+            <p className="text-xs text-muted-foreground">{CLI_PIN_NOTE}</p>
+
+            <div className="rounded-md border border-border p-4">
+              <h3 className="text-sm font-semibold">What these limits are, and are not</h3>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                {HONEST_LIMITS.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
       {/* ── Advanced ── */}
       <section aria-labelledby="advanced-title" className="space-y-4">
         <SectionHeading id="advanced-title" title="Advanced">
-          The defaults suit most setups.
+          The defaults suit most setups. A change here updates your setup above.
         </SectionHeading>
         <Card>
           <CardContent className="px-4 py-0 sm:px-6">
@@ -624,104 +786,6 @@ function Builder({ start, quotes, suggestions }: ConnectBuilderProps & { start: 
           </CardContent>
         </Card>
       </section>
-
-      {/* ── Your setup ── */}
-      <section aria-labelledby="setup-title" className="space-y-4">
-        <SectionHeading id="setup-title" title="Your setup">
-          Copy one of these. Each one starts the bridge with the same limits.
-        </SectionHeading>
-        <Card>
-          <CardContent className="space-y-5 p-4 sm:p-6">
-            <Field
-              id="key-path"
-              label="Key file"
-              setting="CASCET_KEY_PATH"
-              hint="Where step 1 saved the key. The two commands write ~ as $HOME; the JSON needs the full path."
-              error={shared.keyPath && keyError ? keyError : null}
-            >
-              {(a) => (
-                <Input
-                  id="key-path"
-                  value={shared.keyPath}
-                  onChange={(e) => setOption("keyPath", e.target.value)}
-                  placeholder={DEFAULT_KEY_PATH}
-                  spellCheck={false}
-                  autoComplete="off"
-                  className="font-mono text-xs"
-                  {...a}
-                />
-              )}
-            </Field>
-
-            <div aria-live="polite" className="space-y-2">
-              {!settings ? (
-                <Note title="Fill in the form to get your setup">
-                  {blocking.length > 0 ? `Still needed: ${blocking.join(", ")}.` : "Enter the gateway URL."}
-                </Note>
-              ) : pageWarnings.length > 0 ? (
-                pageWarnings.map((w) => <WarningNote key={`${w.field}:${w.message}`} warning={w} />)
-              ) : assured ? (
-                <Note variant="success" title="Your limits are set">
-                  The bridge pays only these sellers, in these tokens, up to these amounts.
-                </Note>
-              ) : null}
-            </div>
-
-            {settings && (
-              <Tabs value={setupTab} onValueChange={(t) => setSetupTab(t === "json" || t === "shell" ? t : "claude")}>
-                <TabsList aria-label="Where to add the bridge" className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:w-auto">
-                  <TabsTrigger value="claude" className="justify-center text-center">
-                    Claude Code
-                  </TabsTrigger>
-                  <TabsTrigger value="json" className="justify-center text-center">
-                    Cursor and other hosts
-                  </TabsTrigger>
-                  <TabsTrigger value="shell" className="justify-center text-center">
-                    Shell
-                  </TabsTrigger>
-                </TabsList>
-                <TabsContent value="claude" className="space-y-2">
-                  <CopyCode code={buildClaudeCodeCommand(settings)} label="the Claude Code command" />
-                  <p className="text-xs text-muted-foreground">
-                    Run it in a terminal. It adds the bridge to Claude Code for the folder you run it in; to use it in every project,
-                    add <code className="font-mono">-s user</code> after <code className="font-mono">claude mcp add</code>.
-                  </p>
-                </TabsContent>
-                <TabsContent value="json" className="space-y-2">
-                  {jsonWarnings.map((w) => (
-                    <WarningNote key={w.message} warning={w} />
-                  ))}
-                  <CopyCode code={JSON.stringify(buildMcpConfig(settings), null, 2)} label="the MCP config" />
-                  <p className="text-xs text-muted-foreground">
-                    Cursor: add it to <code className="font-mono">~/.cursor/mcp.json</code>, or to{" "}
-                    <code className="font-mono">.cursor/mcp.json</code> in a project. Claude Desktop:{" "}
-                    <code className="font-mono">claude_desktop_config.json</code>. Claude Code also reads it from{" "}
-                    <code className="font-mono">.mcp.json</code> in a project. Other MCP hosts use the same{" "}
-                    <code className="font-mono">mcpServers</code> shape; if your file has one already, add this entry to it.
-                  </p>
-                </TabsContent>
-                <TabsContent value="shell" className="space-y-2">
-                  <CopyCode code={buildShellCommand(settings)} label="the shell command" />
-                  <p className="text-xs text-muted-foreground">
-                    Starts the bridge in a terminal: to test your setup, or for a host that takes a command line.
-                  </p>
-                </TabsContent>
-              </Tabs>
-            )}
-
-            <p className="text-xs text-muted-foreground">{CLI_PIN_NOTE}</p>
-
-            <div className="rounded-md border border-border p-4">
-              <h3 className="text-sm font-semibold">What these limits are, and are not</h3>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                {HONEST_LIMITS.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
     </div>
   );
 }
@@ -746,6 +810,13 @@ function ListedGateway({ gateway, quote }: { gateway: Gateway; quote: GatewayQuo
         <Link href={`/tools#${gateway.id}`} className="font-medium text-primary underline underline-offset-4">
           See its tools and live checks
         </Link>
+      </p>
+      <p className="text-muted-foreground">
+        Everything below is filled in for this gateway.{" "}
+        {/* An in-page anchor: a plain link, so the browser scrolls to the setup. */}
+        <a href="#setup-title" className="font-medium text-primary underline underline-offset-4">
+          Skip to your setup
+        </a>
       </p>
     </div>
   );
