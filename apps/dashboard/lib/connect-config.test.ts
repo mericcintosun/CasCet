@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, existsSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -816,12 +816,22 @@ test(
       assert.match(printed, /^public key: 01[0-9a-f]{64}\n$/);
       const pem = join(home, ".cascet", "agent.pem");
       assert.equal(statSync(join(home, ".cascet")).mode & 0o777, 0o700);
-      assert.equal(statSync(pem).mode & 0o777, 0o600, "readable only by you");
-      const written = readFileSync(pem, "utf8");
+      // Mode and contents come from one open file, so both describe the same file.
+      const readKey = () => {
+        const fd = openSync(pem, "r");
+        try {
+          return { mode: fstatSync(fd).mode & 0o777, text: readFileSync(fd, "utf8") };
+        } finally {
+          closeSync(fd);
+        }
+      };
+      const first = readKey();
+      assert.equal(first.mode, 0o600, "readable only by you");
+      const written = first.text;
       // assert.ok, not match/equal: a failure must never print the (throwaway) private key.
       assert.ok(/^-----BEGIN PRIVATE KEY-----\n[A-Za-z0-9+/=\n]+-----END PRIVATE KEY-----\n$/.test(written), "a PKCS#8 PEM file");
       assert.throws(run, /EEXIST/, "a second run refuses to overwrite the key");
-      assert.ok(readFileSync(pem, "utf8") === written, "and leaves it as it was");
+      assert.ok(readKey().text === written, "and leaves it as it was");
       // The bridge loads the key with casper-js-sdk (packages/client/src/casper-scheme.ts): same algorithm, same public key.
       const key = PrivateKey.fromPem(written, KeyAlgorithm.ED25519);
       assert.equal(`public key: ${key.publicKey.toHex()}\n`, printed);
