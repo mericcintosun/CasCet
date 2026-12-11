@@ -14,7 +14,6 @@ import {
   INITIAL_SHARED,
   sellerEntries,
   sellerPublicKeys,
-  stepStates,
   type SetupOutput,
   type SharedSettings,
 } from "@/lib/connect-form";
@@ -62,7 +61,6 @@ export function useConnectForm(start: ConnectStart, quotes: readonly GatewayQuot
   const prefilled = prefill.applied.length > 0;
   const prefillUnchecked = !usingListed && prefilled && !prefillChecked;
   const assured = usingListed || !prefilled || edited || prefillChecked;
-  const states = stepStates(form, { output, prefillUnchecked, quote });
 
   return {
     start,
@@ -83,7 +81,6 @@ export function useConnectForm(start: ConnectStart, quotes: readonly GatewayQuot
     prefillUnchecked,
     confirmPrefill: () => setPrefillChecked(true),
     assured,
-    states,
   };
 }
 

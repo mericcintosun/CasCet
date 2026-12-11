@@ -2,8 +2,8 @@
  * The /connect setup form as data. What the visitor typed goes in (the values of the chosen gateway tab, the
  * settings every gateway shares, the network and the seller-key conversions); everything the page shows comes
  * out: parsed sellers and tokens, errors, what is still missing, the ConnectSettings once nothing blocks, the
- * warnings, and the state of each of the five setup steps. Pure and unit-tested: the stepper
- * (components/pages/connect/setup-stepper) keeps the React state and words the result with the dictionary.
+ * warnings, and which inputs live behind the "Show setup details" disclosure. Pure and unit-tested: the setup
+ * (components/pages/connect/setup) keeps the React state and words the result with the dictionary.
  * lib/connect-config.ts stays the one source of the settings, the commands and the warnings.
  */
 import { checkGatewayUrl, parseAssetInput, parsePayeeInput, type AssetInput, type GatewayUrlCheck, type KeyConversion, type PayeeInput } from "./casper/keys";
@@ -13,7 +13,6 @@ import {
   connectWarnings,
   DEFAULT_KEY_PATH,
   knownToken,
-  limitHints,
   needsBudgetOverride,
   needsSellerOverride,
   sellerRow,
@@ -47,50 +46,17 @@ export const INITIAL_SHARED: Readonly<SharedSettings> = {
   allowUnlimitedBudget: false,
 };
 
-/** The five steps of the setup, in order (design-v5.md §9 /connect). */
-export const CONNECT_STEPS = ["gateway", "key", "limits", "tokens", "client"] as const;
-export type ConnectStepId = (typeof CONNECT_STEPS)[number];
-
 /** The three outputs of the setup: a `claude mcp add` line, an MCP config (JSON) and a shell command. */
 export const SETUP_OUTPUTS = ["claude", "json", "shell"] as const;
 export type SetupOutput = (typeof SETUP_OUTPUTS)[number];
 
 export const isSetupOutput = (value: string): value is SetupOutput => (SETUP_OUTPUTS as readonly string[]).includes(value);
-export const isConnectStep = (value: string): value is ConnectStepId => (CONNECT_STEPS as readonly string[]).includes(value);
 
 /** A field that still blocks the setup. */
 export type MissingField = "gatewayUrl" | "keyFile" | "sellers" | "sellersConverting" | "perCall" | "perSession" | "tokens" | "decimals" | "pins";
 
-/** The step that holds each field. */
-export const FIELD_STEP: Readonly<Record<MissingField, ConnectStepId>> = {
-  gatewayUrl: "gateway",
-  keyFile: "key",
-  sellers: "limits",
-  sellersConverting: "limits",
-  perCall: "limits",
-  perSession: "limits",
-  tokens: "tokens",
-  decimals: "tokens",
-  pins: "client",
-};
-
-/** The step where a warning is fixed. */
-export const WARNING_STEP: Readonly<Record<ConnectWarningCode, ConnectStepId>> = {
-  noSellers: "limits",
-  noSellersOptedOut: "limits",
-  noTokens: "tokens",
-  noTokensOptedOut: "tokens",
-  noLimit: "limits",
-  noLimitOptedOut: "limits",
-  perCallOverSession: "limits",
-  sessionPerToken: "tokens",
-  sessionAnyToken: "tokens",
-  mainnet: "gateway",
-  localHttp: "gateway",
-  jsonKeyPath: "key",
-  keyPathRelative: "key",
-  pinPathRelative: "client",
-};
+/** The fields whose input waits behind the "Show setup details" disclosure; the rest are on the page. */
+export const FIELD_IN_DETAILS: ReadonlySet<MissingField> = new Set<MissingField>(["keyFile", "decimals", "pins"]);
 
 /** The entries of a list field: one per line or comma, trimmed, without repeats. */
 export const splitList = (text: string): string[] => [...new Set(text.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean))];
@@ -149,7 +115,7 @@ export interface ConnectForm {
   missingSellers: boolean;
   missingAssets: boolean;
   missingLimits: boolean;
-  /** What still blocks the setup, in step order, without repeats. */
+  /** What still blocks the setup, in page order, without repeats. */
   blocking: MissingField[];
   /** The settings once nothing blocks; null until then. */
   settings: ConnectSettings | null;
@@ -271,46 +237,6 @@ export function deriveConnectForm({ values: v, shared, network, conversions }: C
 export const warningsFor = (form: ConnectForm, output: SetupOutput): ConnectWarning[] =>
   form.warnings.filter((w) => !w.output || w.output === output);
 
-/** ready: nothing to do. warning: usable, but read the note. pending: a seller key is still converting. missing: blocks the setup. */
-export type StepState = "ready" | "warning" | "pending" | "missing";
-
-const RANK: Readonly<Record<StepState, number>> = { ready: 0, warning: 1, pending: 2, missing: 3 };
-
-export interface StepStateContext {
-  /** The output the visitor looks at: the JSON's key-path warning only matters there. */
-  output: SetupOutput;
-  /** A link filled in fields that the visitor has not checked yet. */
-  prefillUnchecked: boolean;
-  /** The live prices of the chosen gateway, when it is listed: a token it does not take, or other decimals, is a warning. */
-  quote: GatewayQuote | null;
-}
-
-/** The state of each step, for the step list: the worst of its missing fields and warnings. Info-level notes do not count. */
-export function stepStates(form: ConnectForm, { output, prefillUnchecked, quote }: StepStateContext): Record<ConnectStepId, StepState> {
-  const states = Object.fromEntries(CONNECT_STEPS.map((step) => [step, "ready"])) as Record<ConnectStepId, StepState>;
-  const raise = (step: ConnectStepId, state: StepState) => {
-    if (RANK[state] > RANK[states[step]]) states[step] = state;
-  };
-  for (const w of warningsFor(form, output)) if (w.level !== "info") raise(WARNING_STEP[w.code], "warning");
-  if (prefillUnchecked) raise("gateway", "warning");
-  if (form.otherNetworkAssets.length > 0) raise("tokens", "warning");
-  const hints = limitHints(quote, form.allowedAssets, form.decimals, form.perCallRaw, form.sessionRaw);
-  if (hints.tokens || hints.decimals) raise("tokens", "warning");
-  for (const field of form.blocking) raise(FIELD_STEP[field], field === "sellersConverting" ? "pending" : "missing");
-  return states;
-}
-
-/** The step after `step`, or null after the last one. */
-export function nextStep(step: ConnectStepId): ConnectStepId | null {
-  return CONNECT_STEPS[CONNECT_STEPS.indexOf(step) + 1] ?? null;
-}
-
-/** The step before `step`, or null before the first one. */
-export function previousStep(step: ConnectStepId): ConnectStepId | null {
-  const i = CONNECT_STEPS.indexOf(step);
-  return i > 0 ? CONNECT_STEPS[i - 1]! : null;
-}
-
 /** The input id of each field, for "go to" links that put the cursor in it. */
 export const FIELD_INPUT_ID: Readonly<Record<MissingField, string>> = {
   gatewayUrl: "gateway-url",
@@ -325,8 +251,8 @@ export const FIELD_INPUT_ID: Readonly<Record<MissingField, string>> = {
 };
 
 /**
- * The control a warning's "go to" link puts the cursor in: the field to fill in, or the opt-out switch that
- * caused it (both under the Limits step's Advanced). Null: the step itself (mainnet is a choice, not a field).
+ * The control a warning points to: the field to fill in, or the opt-out switch that caused it. Null: no single
+ * control (mainnet is a choice, not a field).
  */
 export const WARNING_INPUT_ID: Readonly<Record<ConnectWarningCode, string | null>> = {
   noSellers: "sellers",
@@ -344,3 +270,12 @@ export const WARNING_INPUT_ID: Readonly<Record<ConnectWarningCode, string | null
   keyPathRelative: "key-path",
   pinPathRelative: "tool-pins",
 };
+
+/** The inputs that live behind the "Show setup details" disclosure: a link to one of them opens it first. */
+export const DETAILS_INPUT_IDS: ReadonlySet<string> = new Set([
+  ...[...FIELD_IN_DETAILS].map((field) => FIELD_INPUT_ID[field]),
+  "key-type",
+  "server-name",
+  "opt-any-seller",
+  "opt-unlimited",
+]);

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { gatewayQuote } from "./connect-config";
 import { readGatewayPrices } from "./gateway-prices";
 import { OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY } from "./gateways";
-import { limitCoverage, quoteToolsOf, rulerEnd, rulerPercent, rulerStep, stepValueText } from "./limit-coverage";
+import { limitCoverage, quoteToolsOf } from "./limit-coverage";
 
 const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
 const PRICES = readGatewayPrices(
@@ -65,21 +65,4 @@ test("no answer without exactly one priced token with the form's decimals, or fo
   assert.equal(cx.symbol, "CX402");
   assert.deepEqual(cx.tools.map((t) => t.tokens), ["0.5", "1", "1"]);
   assert.equal(cx.passCount, 3);
-});
-
-test("the ruler: a round end half again above the dearest tool, a fine step, clean values", () => {
-  assert.equal(rulerEnd(11.7), 20);
-  assert.equal(rulerEnd(1), 1.5);
-  assert.equal(rulerEnd(0), 1);
-  assert.equal(rulerStep(20), 0.05);
-  assert.equal(rulerStep(1.5), 0.005);
-  assert.equal(rulerStep(1000), 5);
-  assert.equal(stepValueText(5.8500000001, 0.05), "5.85");
-  assert.equal(stepValueText(12, 0.05), "12");
-  assert.equal(stepValueText(0.30000000000000004, 0.05), "0.3");
-  assert.equal(stepValueText(7, 5), "7");
-  assert.equal(rulerPercent(5, 20), 25);
-  assert.equal(rulerPercent(40, 20), 100);
-  assert.equal(rulerPercent(-1, 20), 0);
-  assert.equal(rulerPercent(1, 0), 0);
 });

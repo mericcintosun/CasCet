@@ -1,12 +1,10 @@
 "use client";
 
 import * as React from "react";
-import type { ConnectSettings } from "@/lib/connect-config";
-import type { ConnectStepId } from "@/lib/connect-form";
-import { changedLines, lineStep } from "@/lib/connect-preview";
+import { changedLines } from "@/lib/connect-preview";
 import { cn } from "@/lib/utils";
 
-/** The lime of the old terminal (TERM.value): the values of the marked step. */
+/** The lime of the stage terminals: the values. */
 const LIME = "text-[#C6F94E]";
 /** Flags, "=", ":" and line continuations: quiet, still 5:1 on the stage. */
 const PUNCT = "text-white/50";
@@ -38,23 +36,19 @@ function useLineDiff(text: string): LineDiff {
 
 export interface CodeLinesProps {
   text: string;
-  settings: Pick<ConnectSettings, "gatewayUrl" | "serverName">;
-  /** The step whose lines are marked: a lime bar, and its values in lime. */
-  markStep: ConnectStepId | null;
 }
 
 /**
  * The setup as numbered lines on the stage. Lines that a change added or edited flash lime for 600ms (instant with
- * reduced motion); the lines of the marked step carry a lime bar. Long lines wrap with a hanging indent, so a hash
+ * reduced motion). Long lines wrap with a hanging indent, so a hash
  * stays readable on a phone. The text is program text (lang="en"); the numbers are not selectable or announced.
  */
-export function CodeLines({ text, settings, markStep }: CodeLinesProps) {
+export function CodeLines({ text }: CodeLinesProps) {
   const diff = useLineDiff(text);
   return (
     <pre lang="en" className="py-3 font-mono text-[12px] leading-[1.7] text-white/80">
       <code className="block">
         {diff.lines.map((line, i) => {
-          const marked = markStep !== null && lineStep(line, settings) === markStep;
           const flash = diff.changed[i] === true;
           const hang = line.length - line.trimStart().length + 2;
           return (
@@ -62,17 +56,15 @@ export function CodeLines({ text, settings, markStep }: CodeLinesProps) {
               key={flash ? `${diff.version}:${i}:${line}` : `${i}:${line}`}
               className={cn(
                 "relative grid grid-cols-[2.5rem_minmax(0,1fr)] transition-colors duration-short",
-                marked && "bg-white/[0.045]",
                 flash && "animate-line-flash",
               )}
             >
-              <span aria-hidden className={cn("select-none pr-3 text-right tabular-nums transition-colors duration-short", marked ? "text-primary" : "text-white/50")}>
+              <span aria-hidden className="select-none pr-3 text-right tabular-nums text-white/50">
                 {i + 1}
               </span>
               <span className="whitespace-pre-wrap break-all pr-4" style={{ paddingLeft: `${hang}ch`, textIndent: `-${hang}ch` }}>
-                <LineText line={line} marked={marked} />
+                <LineText line={line} />
               </span>
-              <span aria-hidden className={cn("absolute inset-y-0 left-0 w-0.5 origin-center bg-primary transition-transform duration-short ease-out-expo", marked ? "scale-y-100" : "scale-y-0")} />
             </span>
           );
         })}
@@ -81,9 +73,9 @@ export function CodeLines({ text, settings, markStep }: CodeLinesProps) {
   );
 }
 
-/** One line, colored by its parts: env var names bright, flags and punctuation quiet, the marked step's values lime. */
-function LineText({ line, marked }: { line: string; marked: boolean }) {
-  const value = marked ? LIME : "text-white/80";
+/** One line, colored by its parts: names bright, flags and punctuation quiet, values lime. */
+function LineText({ line }: { line: string }) {
+  const value = LIME;
   const env = ENV_LINE.exec(line);
   if (env) {
     const [, lead, flag, name, val, more] = env;
@@ -105,7 +97,7 @@ function LineText({ line, marked }: { line: string; marked: boolean }) {
     return (
       <>
         {lead}
-        <span className={marked && opens ? LIME : "text-white/95"}>{key}</span>
+        <span className="text-white/95">{key}</span>
         <span className={PUNCT}>{colon}</span>
         <span className={opens ? PUNCT : value}>{val}</span>
         {comma && <span className={PUNCT}>{comma}</span>}
@@ -115,7 +107,7 @@ function LineText({ line, marked }: { line: string; marked: boolean }) {
   const more = line.endsWith(" \\") ? " \\" : "";
   return (
     <>
-      <span className={marked ? LIME : undefined}>{more ? line.slice(0, -2) : line}</span>
+      <span>{more ? line.slice(0, -2) : line}</span>
       {more && <span className={PUNCT}>{more}</span>}
     </>
   );

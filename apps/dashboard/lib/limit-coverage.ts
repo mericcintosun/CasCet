@@ -1,6 +1,6 @@
 /**
  * The per-call and session limits against a listed gateway's live prices: which tools one call may pay for, and
- * how many paid calls the session limit covers. It drives the price ruler of the /connect Limits step. Exact
+ * how many paid calls the session limit covers. It drives the line under the amounts of the /connect setup. Exact
  * integer math (BigInt), pure and unit-tested. It answers only when exactly one allowed token is priced for every
  * tool with the decimals of the form, the same rule as limitHints() in lib/connect-config.ts.
  */
@@ -78,37 +78,4 @@ export function limitCoverage(
     maxRaw: rows[rows.length - 1]!.raw,
     sessionCalls,
   };
-}
-
-/**
- * The far end of the price ruler, in whole tokens: a round number half again above the highest price, so the
- * dearest tool never sits on the edge. It depends on the prices only: a limit past it pins the slider at the end
- * instead of stretching the scale under the visitor's pointer. Display only (floating point).
- */
-export function rulerEnd(maxPriceTokens: number): number {
-  const top = maxPriceTokens * 1.5;
-  if (!(top > 0) || !Number.isFinite(top)) return 1;
-  const half = 10 ** Math.floor(Math.log10(top)) / 2;
-  return Number((Math.ceil(top / half) * half).toPrecision(12));
-}
-
-/** The slider step of a ruler: about 1/400 of it, rounded to 1, 2 or 5 times a power of ten (0.05 for a 20-token ruler). */
-export function rulerStep(end: number): number {
-  const raw = end / 400;
-  if (!(raw > 0) || !Number.isFinite(raw)) return 1;
-  const power = 10 ** Math.floor(Math.log10(raw));
-  const nice = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= raw * 0.999) ?? 10 * power;
-  return Number(nice.toPrecision(12));
-}
-
-/** A slider value as the amount field writes it: the step's decimals at most, no float noise ("5.85", not "5.8500000001"). */
-export function stepValueText(value: number, step: number): string {
-  const digits = Math.max(0, Math.min(18, Math.ceil(-Math.log10(step) - 1e-9)));
-  return value.toFixed(digits).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
-}
-
-/** Where a value sits on the ruler, from 0 to 100 (percent of its width), clamped. */
-export function rulerPercent(value: number, end: number): number {
-  if (!(end > 0) || !Number.isFinite(value)) return 0;
-  return Math.min(100, Math.max(0, (value / end) * 100));
 }

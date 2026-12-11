@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { Info, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,8 +26,6 @@ export interface FieldA11y {
 export interface FieldProps {
   id: string;
   label: React.ReactNode;
-  /** The env var the field writes, shown small next to the label. */
-  setting?: string;
   hint?: React.ReactNode;
   error?: string | null;
   /** The error is the key parser's own English text (program output): lang="en". */
@@ -37,20 +34,13 @@ export interface FieldProps {
   children: (a: FieldA11y) => React.ReactNode;
 }
 
-/** A label, its env var, the control, then a hint or an error, wired with aria-describedby and aria-invalid. */
-export function Field({ id, label, setting, hint, error, errorIsProgram = false, className, children }: FieldProps) {
-  const described = [setting && `${id}-setting`, error ? `${id}-error` : hint ? `${id}-hint` : null].filter(Boolean).join(" ");
+/** A label, the control, then a hint or an error, wired with aria-describedby and aria-invalid. */
+export function Field({ id, label, hint, error, errorIsProgram = false, className, children }: FieldProps) {
+  const described = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
     <div className={cn("space-y-2", className)}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <Label htmlFor={id}>{label}</Label>
-        {setting && (
-          <code id={`${id}-setting`} lang="en" className="font-mono text-label text-muted-foreground">
-            {setting}
-          </code>
-        )}
-      </div>
-      {children({ "aria-describedby": described || undefined, "aria-invalid": error ? true : undefined })}
+      <Label htmlFor={id}>{label}</Label>
+      {children({ "aria-describedby": described, "aria-invalid": error ? true : undefined })}
       {(error || hint) && (
         <p
           id={error ? `${id}-error` : `${id}-hint`}
@@ -67,22 +57,19 @@ export function Field({ id, label, setting, hint, error, errorIsProgram = false,
 export interface AmountFieldProps {
   id: string;
   label: string;
-  setting: string;
   unit: string;
   value: string;
   onChange: (value: string) => void;
   result: AmountResult | null;
-  /** "≈ $" of the amount at the seller's rate, or null. */
+  /** "about $0.02": the amount at the seller's rate, or null. */
   usd: string | null;
   placeholder: string;
   t: ConnectText;
 }
 
-/** "Most per call" / "Most per session": whole tokens, with the token's symbol, ≈ $ and the raw value the setup gets. */
-export function AmountField({ id, label, setting, unit, value, onChange, result, usd, placeholder, t }: AmountFieldProps) {
-  const hint = result?.ok
-    ? [usd && `≈ $${usd}`, format(t.limits.writtenAs, { raw: result.raw })].filter(Boolean).join(" · ")
-    : format(t.limits.example, { unit, example: placeholder });
+/** "Most per call" / "Most per session": whole tokens with the token's symbol, and about how many dollars that is. */
+export function AmountField({ id, label, unit, value, onChange, result, usd, placeholder, t }: AmountFieldProps) {
+  const hint = result?.ok ? usd : format(t.limits.example, { example: `${placeholder} ${unit}` });
   return (
     <Field
       id={id}
@@ -92,8 +79,7 @@ export function AmountField({ id, label, setting, unit, value, onChange, result,
           <span className="sr-only">{format(t.limits.unitSr, { unit })}</span>
         </>
       }
-      setting={setting}
-      hint={<span className="font-mono tabular-nums">{hint}</span>}
+      hint={hint ? <span className="tabular-nums">{hint}</span> : undefined}
       error={result && !result.ok ? amountErrorText(result, t) : null}
     >
       {(a) => (
@@ -105,7 +91,7 @@ export function AmountField({ id, label, setting, unit, value, onChange, result,
             inputMode="decimal"
             autoComplete="off"
             placeholder={placeholder}
-            className="h-10 pr-20 font-mono text-[15px] tabular-nums"
+            className="h-11 pr-24 font-mono text-base tabular-nums"
             {...a}
           />
           <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-mono text-xs text-muted-foreground">
@@ -136,7 +122,7 @@ export function Note({
 }: {
   variant?: NoteVariant;
   title?: string;
-  /** A small button under the text (a "go to" link). */
+  /** A small button under the text. */
   action?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
@@ -159,28 +145,12 @@ export const RADIO_CARD = cn(
   "data-[state=on]:border-primary/70 data-[state=on]:bg-primary/[0.06] data-[state=on]:shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.35)]",
 );
 
-/** The inside of a RADIO_CARD: the title and the dot, then an optional line and a mono detail. */
-export function RadioCardText({
-  title,
-  line,
-  detail,
-  program = false,
-  detailProgram = false,
-}: {
-  title: string;
-  line?: string;
-  detail?: string;
-  /** The title is program text (lang="en"). */
-  program?: boolean;
-  /** The detail is program text (lang="en"): a command, a file name. */
-  detailProgram?: boolean;
-}) {
+/** The inside of a RADIO_CARD: the title and the dot, then an optional line. */
+export function RadioCardText({ title, line }: { title: string; line?: string }) {
   return (
     <>
       <span className="flex w-full items-start justify-between gap-3">
-        <span lang={program ? "en" : undefined} className="text-sm font-semibold leading-5 text-foreground">
-          {title}
-        </span>
+        <span className="text-sm font-semibold leading-5 text-foreground">{title}</span>
         <span
           aria-hidden
           className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border border-muted-foreground/60 transition-colors duration-short [[data-state=on]_&]:border-primary"
@@ -189,11 +159,6 @@ export function RadioCardText({
         </span>
       </span>
       {line && <span className="text-xs font-normal leading-snug text-muted-foreground">{line}</span>}
-      {detail && (
-        <span lang={detailProgram ? "en" : undefined} className="font-mono text-[11px] font-normal leading-snug text-muted-foreground">
-          {detail}
-        </span>
-      )}
     </>
   );
 }
@@ -201,47 +166,4 @@ export function RadioCardText({
 /** A small muted line under a group of fields. */
 export function Small({ children, className }: { children: React.ReactNode; className?: string }) {
   return <p className={cn("text-pretty text-xs leading-relaxed text-muted-foreground", className)}>{children}</p>;
-}
-
-/**
- * The trigger of a step's "Advanced" disclosure: the word on the left, the current values on the right, so a
- * closed disclosure still says what it holds. `program`: the values are program text (a key type, a path).
- */
-export function AdvancedTrigger({ label, value, program = false }: { label: string; value: string; program?: boolean }) {
-  return (
-    <span className="flex min-w-0 flex-1 items-baseline justify-between gap-x-4 pr-3">
-      <span>{label}</span>
-      <span lang={program ? "en" : undefined} className="min-w-0 truncate font-mono text-xs font-normal text-muted-foreground">
-        {value}
-      </span>
-    </span>
-  );
-}
-
-/** A step's "Advanced" disclosure: closed by default, one per step (the warnings say "under Advanced"). */
-export function AdvancedSection({
-  label,
-  value,
-  program,
-  open,
-  onOpenChange,
-  children,
-}: {
-  label: string;
-  value: string;
-  program?: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <Accordion type="single" collapsible value={open ? "advanced" : ""} onValueChange={(v) => onOpenChange(v === "advanced")}>
-      <AccordionItem value="advanced" className="rounded-xl border border-border px-4">
-        <AccordionTrigger className="py-3.5 text-sm">
-          <AdvancedTrigger label={label} value={value} program={program} />
-        </AccordionTrigger>
-        <AccordionContent className="space-y-5 pr-0 pt-1">{children}</AccordionContent>
-      </AccordionItem>
-    </Accordion>
-  );
 }

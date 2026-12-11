@@ -6,13 +6,12 @@ import { Button } from "@/components/ui/button";
 import { CONTRACT_SELLER_ERROR, listedSellerName, type SellerRow } from "@/lib/connect-config";
 import type { ConnectText } from "@/lib/connect-text";
 import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways";
-import { format } from "@/lib/i18n/format";
 import { shortHex } from "@/lib/utils";
 
 /** A seller error in the page's language where the site has the words; the key parser's own text otherwise (program output). */
 export const sellerErrorText = (error: string, t: ConnectText) => (error === CONTRACT_SELLER_ERROR ? t.limits.sellers.contractPackage : error);
 
-/** The seller lines as the bridge will read them: a listed seller by name, a converted key, a pending or bad line. */
+/** The seller lines as the bridge will read them: a listed seller by name, an account, a pending or bad line. */
 export function SellerList({ rows, onRetry, t }: { rows: readonly SellerRow[]; onRetry: () => void; t: ConnectText }) {
   if (rows.length === 0) return null;
   return (
@@ -29,11 +28,6 @@ export function SellerList({ rows, onRetry, t }: { rows: readonly SellerRow[]; o
                 <code lang="en" className="font-mono text-muted-foreground" title={r.value}>
                   {shortHex(r.value, 10, 6)}
                 </code>
-                {r.note === "converted from public key" && (
-                  <span className="text-muted-foreground" title={r.input}>
-                    {format(t.limits.sellers.converted, { key: shortHex(r.input, 8, 4) })}
-                  </span>
-                )}
               </>
             ) : (
               <>

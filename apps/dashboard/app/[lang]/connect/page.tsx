@@ -11,9 +11,9 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { pageMetadata } from "@/lib/i18n/metadata";
 import { quoteToolsOf, type QuoteTools } from "@/lib/limit-coverage";
 
-/** /connect and /tr/connect: the buyer's spending limits, as a five-step setup beside a live preview (copy deck §3). */
+/** /connect and /tr/connect: the buyer's spending limits as a short setup (where, how much, one box to copy). */
 export const dynamicParams = false;
-// The live prices behind "≈ $", the price ruler and the per-call hint: rebuilt as often as lib/gateway-prices.ts reads them.
+// The live prices behind "about $" and the line under the amounts: rebuilt as often as lib/gateway-prices.ts reads them.
 export const revalidate = 120;
 
 type PageParams = { params: Promise<{ lang: string }> };
@@ -48,7 +48,7 @@ export default async function ConnectPage({ params }: PageParams) {
   return (
     <>
       <ConnectHeader t={t} />
-      <Preflight t={t.preflight} copy={t.preview} facts={d.common.facts} />
+      <Preflight t={t.preflight} copied={t.box.copied} facts={d.common.facts} />
       <SetupSection t={t} quotes={quotes} quoteTools={tools} suggestions={tokenSuggestions()} />
     </>
   );

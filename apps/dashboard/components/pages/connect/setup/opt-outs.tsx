@@ -5,14 +5,14 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { ConnectText } from "@/lib/connect-text";
 import { cn } from "@/lib/utils";
-import type { ConnectFormState } from "../use-connect-form";
+import type { ConnectFormState } from "./use-connect-form";
 
 /**
- * The two explicit opt-outs of `cascet connect`. A switch is on only while its opt-out is in effect (the field it
+ * The two checks the bridge lets you turn off. A switch is on only while its opt-out is in effect (the field it
  * replaces is empty); with the fields filled in it is off, disabled, and says it is not needed.
  */
 export function OptOuts({ f, t }: { f: ConnectFormState; t: ConnectText }) {
-  const o = t.advanced.optOuts;
+  const o = t.details.optOuts;
   return (
     <div className="space-y-3">
       <p className="text-pretty text-xs leading-relaxed text-muted-foreground">{o.intro}</p>
@@ -22,7 +22,6 @@ export function OptOuts({ f, t }: { f: ConnectFormState; t: ConnectText }) {
         needed={f.form.sellerOverrideNeeded}
         onChange={(on) => f.setOption("allowAnySeller", on)}
         label={o.anySeller.label}
-        envVar="CASCET_ALLOW_ANY_SELLER=1"
         warning={o.anySeller.warning}
         notNeeded={o.anySeller.notNeeded}
       />
@@ -32,7 +31,6 @@ export function OptOuts({ f, t }: { f: ConnectFormState; t: ConnectText }) {
         needed={f.form.budgetOverrideNeeded}
         onChange={(on) => f.setOption("allowUnlimitedBudget", on)}
         label={o.unlimited.label}
-        envVar="CASCET_ALLOW_UNLIMITED_BUDGET=1"
         warning={o.unlimited.warning}
         notNeeded={o.unlimited.notNeeded}
       />
@@ -46,7 +44,6 @@ function OptOut({
   needed,
   onChange,
   label,
-  envVar,
   warning,
   notNeeded,
 }: {
@@ -55,7 +52,6 @@ function OptOut({
   needed: boolean;
   onChange: (on: boolean) => void;
   label: string;
-  envVar: string;
   warning: string;
   notNeeded: string;
 }) {
@@ -67,9 +63,6 @@ function OptOut({
           <Label htmlFor={id} className={cn(!needed && "text-muted-foreground")}>
             {label}
           </Label>
-          <code lang="en" className="block break-all font-mono text-label text-muted-foreground">
-            {envVar}
-          </code>
         </div>
         <Switch
           id={id}
