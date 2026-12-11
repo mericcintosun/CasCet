@@ -7,12 +7,10 @@ export const tools: ToolsDictionary = {
     description:
       "Yapay zekâ ajanının CasCet ile kullanabileceği ücretli MCP araçları: canlı fiyatlar, canlı kontroller ve limitleri doldurulmuş hazır bir kurulum.",
   },
-  heading: "Yapay zekâ ajanının kullanabileceği ücretli araçlar",
 
   header: {
-    eyebrow: "Ücretli araçlar",
     title: "Yapay zekâ ajanının kullanabileceği ücretli araçlar",
-    lead: "Aşağıdaki her gateway, bir MCP sunucusunun önündeki bir ödeme kapısıdır: ajanın ona çağrı başına öder. Fiyatlar ve kontroller, bu sayfayı açtığında canlı olarak okunur.",
+    lead: "Aşağıdaki her gateway, bir <term>mcp</term> sunucusunun önündeki bir ödeme kapısıdır: ajanın ona çağrı başına öder. Fiyatlar ve kontroller, bu sayfayı açtığında canlı olarak okunur.",
   },
 
   networks: {
@@ -23,18 +21,26 @@ export const tools: ToolsDictionary = {
     wcsprTestnet: "Wrapped CSPR (resmî, test ağı)",
     wcsprMainnet: "Wrapped CSPR (resmî)",
     cx402: "CX402 (CasCet test token'ı)",
+    cx402Note: "CasCet'in kendi test token'ı. Değeri yoktur ve yalnızca test ağında bulunur.",
   },
 
   gatewayNames: {
     "public-test-gateway": "CasCet herkese açık test gateway'i",
   },
 
+  status: {
+    passing: "kontrol geçti",
+    median: "ortanca yanıt süresi",
+    facts: "Gateway {version} · x402 sürümü {x402}",
+    seeChecks: "Kontrolleri tek tek gör",
+  },
+
   testnet: {
-    heading: "{network} · değeri olmayan test token'ları",
+    heading: "{network} <em>· değeri olmayan test token'ları</em>",
     empty: "Şu an listelenmiş bir test ağı gateway'i yok.",
   },
   mainnet: {
-    heading: "{network} · Ocak 2027'de planlanıyor",
+    heading: "{network} · henüz açılmadı",
     body: "Henüz ana ağ gateway'i yok. Tasarım ortaklarının araçları, ana ağda ödeme almaya başladıklarında burada görünecek.",
     sellHere: "Araçlarını burada sat",
   },
@@ -42,6 +48,18 @@ export const tools: ToolsDictionary = {
   card: {
     runBy: "İşleten: {operator} · Ağ: {network}",
     endpoint: "MCP adresi",
+    copyEndpoint: "MCP adresi",
+    facts: {
+      network: "Ağ",
+      tokens: "Token'lar",
+      settle: "Kesinleşme süresi",
+      settleValue: "{min}–{max} sn",
+      settleNote:
+        "Ücretli bir çağrı, ödeme Casper'da kesinleşirken birkaç saniye daha sürer: test ağı denemelerimizde {min} ile {max} saniye arası.",
+      payTo: "Ödeme alan",
+      payToNote: "Satıcının kendi hesabı: her ödeme doğrudan ona gider. Kurulum bu hesabı ajanının izin verilen satıcılar listesine ekler.",
+      copyPayTo: "satıcı hesabı",
+    },
     tableCaption: "Ücretli araçlar ve tek çağrının fiyatı: {gateway}",
     colTool: "Araç",
     colPrice: "Çağrı başına fiyat",
@@ -55,8 +73,13 @@ export const tools: ToolsDictionary = {
     asOfNoDate: "Fiyatlar gateway'in kendi listesinden.",
     unread: "Gateway'in fiyatları şu an okunamadı. Gateway yanıt verince yeniden görünecek.",
     addToAgent: "Ajanıma ekle",
-    settleLatency:
-      "Ücretli bir çağrı, ödeme Casper'da kesinleşirken birkaç saniye daha sürer: test ağı denemelerimizde 4 ile 14 saniye arası.",
+    details: {
+      toggle: "{tool}: 402 yanıtının istediği ödeme",
+      title: "402 yanıtının istediği ödeme",
+      route: "Uç nokta",
+      raw: "ham birim",
+      decimals: "{decimals} ondalık",
+    },
   },
 
   toolDescriptions: {
@@ -66,23 +89,25 @@ export const tools: ToolsDictionary = {
   },
 
   checks: {
-    trigger: "Canlı kontroller",
+    title: "Canlı kontroller, <em>şu an</em>",
+    lead: "Bu sitenin gateway'e gönderdiği beş istek. Birini seç; ne sorduğunu ve ne yanıt geldiğini gör.",
+    listLabel: "Beş kontrol",
     loading: "Gateway kontrol ediliyor…",
     failedLoad: "Canlı kontroller şu an yüklenemedi.",
     checkedAt: "Kontrol saati: {time}",
     refresh: "Yeniden kontrol et",
-    caption: "Gateway'in canlı kontrolleri, sonuçları ve yanıt süreleri",
-    colCheck: "Kontrol",
-    colResult: "Sonuç",
-    colTime: "Yanıt süresi",
     responseSr: "Yanıt süresi:",
     none: "yok",
+    request: "İstek",
+    result: "Son sonuç",
+    noResult: "Henüz sonuç yok.",
     json: "Aynı rapor JSON olarak:",
     states: {
       up: "geçti",
       degraded: "uyarı",
       down: "başarısız",
       skipped: "kontrol edilmedi",
+      pending: "kontrol ediliyor",
     },
     summary: {
       none: "Henüz kontrol sonucu yok.",
@@ -120,7 +145,7 @@ export const tools: ToolsDictionary = {
       selfHosted: "CasCet'in kendi çalıştırdığı facilitator",
     },
     notes: {
-      timing: "Kontroller bu siteden en fazla {ttl} çalışır. Bu panel açık kaldığı sürece {poll} yeniden sorar.",
+      timing: "Kontroller bu siteden en fazla {ttl} çalışır. Bu sayfa açık kaldığı sürece {poll} yeniden sorar.",
       everyMinute: "dakikada bir",
       everySeconds: "{seconds} saniyede bir",
       noHistory: "Geçmiş tutulmaz: dünü değil, şu anki durumu görürsün.",
@@ -130,15 +155,19 @@ export const tools: ToolsDictionary = {
   },
 
   checkYourself: {
-    title: "Kendin kontrol et",
-    lead: "Aynı istekleri kendi terminalinden gönder.",
+    title: "Kendin <em>kontrol et</em>",
+    lead: "Aynı istekleri kendi terminalinden gönder. Tek ihtiyacın curl.",
+    tabsLabel: "İstekler",
     list: {
-      what: "Ücretli araçları ve fiyatlarını listele",
+      tab: "Araçları listele",
       copyLabel: "fiyat listesi komutu",
+      comment: '# Fiyatlar ham birimle yazılır: "amount": "{raw}", {amount} {symbol} demektir.',
+      commentPlain: "# Her ücretli aracı ve fiyatını ham birimle yazdırır.",
     },
     unpaid: {
-      what: "Ücretli bir aracı ödemeden çağır: 402 yazdırır",
+      tab: "402'yi gör",
       copyLabel: "ödemesiz çağrı komutu",
+      comment: "# 402 Payment Required: araç fiyatını bildirir ve ödenmeyi bekler.",
     },
   },
 };

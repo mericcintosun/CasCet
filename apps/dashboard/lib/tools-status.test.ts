@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CHECK_IDS } from "./status";
-import { checksSummary, readLiveReport } from "./tools-status";
+import { readLiveReport } from "./tools-status";
 
 const IDS: readonly string[] = CHECK_IDS;
 
@@ -17,7 +17,7 @@ const body = {
     { id: "upstream", state: "up", latencyMs: 478, detail: "tool server connected, 3 paid tools" },
     { id: "feePayer", state: "up", latencyMs: 640, detail: "fee payer 81d557c9… holds 9,976.86 CSPR" },
   ],
-  facts: { gatewayVersion: "0.1.1" },
+  facts: { gatewayVersion: "0.1.1", x402Version: 2, paidTools: 3 },
 };
 
 test("readLiveReport reads every check of a report, in its order", () => {
@@ -59,15 +59,22 @@ test("readLiveReport refuses anything that is not a status report", () => {
   for (const value of [null, "text", [], {}, { overall: "fine", checks: [] }, { overall: "up" }]) {
     assert.equal(readLiveReport(value, IDS), null, JSON.stringify(value));
   }
-  // A report without checks, or without a valid time, is still a report.
-  assert.deepEqual(readLiveReport({ overall: "down", checkedAt: "never" }, IDS), { overall: "down", checkedAt: null, checks: [] });
+  // A report without checks, facts or a valid time is still a report.
+  assert.deepEqual(readLiveReport({ overall: "down", checkedAt: "never" }, IDS), {
+    overall: "down",
+    checkedAt: null,
+    checks: [],
+    facts: { gatewayVersion: null, x402Version: null },
+  });
 });
 
-test("checksSummary says how many checks pass, and what the others did", () => {
-  const states = (...s: ("up" | "degraded" | "down" | "skipped")[]) => s.map((state) => ({ state }));
-  assert.equal(checksSummary(states("up", "up", "up", "up", "up")), "All 5 checks pass.");
-  assert.equal(checksSummary(states("up", "up", "up", "up", "skipped")), "4 of 5 checks pass, 1 not checked.");
-  assert.equal(checksSummary(states("up", "up", "down", "up", "degraded")), "3 of 5 checks pass, 1 fails, 1 with a warning.");
-  assert.equal(checksSummary(states("down", "down", "skipped", "down", "skipped")), "0 of 5 checks pass, 3 fail, 2 not checked.");
-  assert.equal(checksSummary([]), "No check results yet.");
+test("readLiveReport keeps the gateway's version and x402 version only when they are well formed", () => {
+  assert.deepEqual(readLiveReport(body, IDS)?.facts, { gatewayVersion: "0.1.1", x402Version: 2 });
+  const facts = (value: unknown) => readLiveReport({ ...body, facts: value }, IDS)?.facts;
+  assert.deepEqual(facts(undefined), { gatewayVersion: null, x402Version: null });
+  assert.deepEqual(facts("0.1.1"), { gatewayVersion: null, x402Version: null });
+  assert.deepEqual(facts({ gatewayVersion: "<b>1</b>", x402Version: 2.5 }), { gatewayVersion: null, x402Version: null });
+  assert.deepEqual(facts({ gatewayVersion: "1.0.0-rc.1+build", x402Version: 0 }), { gatewayVersion: "1.0.0-rc.1+build", x402Version: null });
+  assert.deepEqual(facts({ gatewayVersion: "x".repeat(33), x402Version: 100 }), { gatewayVersion: null, x402Version: null });
+  assert.deepEqual(facts({ gatewayVersion: 1, x402Version: "2" }), { gatewayVersion: null, x402Version: null });
 });

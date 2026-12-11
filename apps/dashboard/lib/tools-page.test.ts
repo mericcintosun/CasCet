@@ -1,20 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readGatewayPrices, type GatewayPrices, type ToolPrice } from "./gateway-prices";
+import { readGatewayPrices, type ToolPrice } from "./gateway-prices";
 import { OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY, TOKEN_LABELS, type Gateway } from "./gateways";
-import { BANNED_PHRASES, SET_LIMITS_HREF } from "./site";
+import { SET_LIMITS_HREF } from "./site";
 import {
-  TOOLS_COPY,
+  CHECK_YOURSELF_ANCHOR,
+  LIVE_CHECKS_ANCHOR,
+  PAYMENT_REQUIRED_STATUS,
+  SETTLE_SECONDS,
   checkCommands,
-  checksNotes,
   hasLiveChecks,
-  networkHeading,
-  paymentNote,
   presetHrefFor,
-  priceText,
-  priceView,
-  pricesAsOfText,
+  priceState,
+  toolRoute,
 } from "./tools-page";
 
 /** Copies of the public test gateway's live documents of 2026-12-11. */
@@ -22,7 +21,7 @@ const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${
 const DISCOVERY = fixture("public-test-gateway.x402.json") as { items: { resource: string }[] };
 const LIVE_PRICES = readGatewayPrices(PUBLIC_TEST_GATEWAY, DISCOVERY, fixture("public-test-gateway.pricing.json"), new Date("2026-12-11T12:00:00Z"));
 
-/** A made-up mainnet gateway, to check the wording does not depend on the one gateway listed today. */
+/** A made-up mainnet gateway, to check the facts do not depend on the one gateway listed today. */
 const MAINNET_GATEWAY: Gateway = {
   ...PUBLIC_TEST_GATEWAY,
   id: "example-mainnet",
@@ -33,30 +32,7 @@ const MAINNET_GATEWAY: Gateway = {
   assets: [{ hash: OFFICIAL_WCSPR["casper:casper"], label: TOKEN_LABELS.wcsprMainnet, symbol: "WCSPR", decimals: 9, issuer: "official" }],
 };
 
-test("the page's wording never uses a banned phrase", () => {
-  const texts = [
-    ...Object.values(TOOLS_COPY),
-    ...checksNotes(),
-    networkHeading("casper:casper-test"),
-    networkHeading("casper:casper"),
-    paymentNote(PUBLIC_TEST_GATEWAY),
-    paymentNote(MAINNET_GATEWAY),
-    pricesAsOfText(null),
-    pricesAsOfText(LIVE_PRICES),
-  ];
-  for (const text of texts) {
-    for (const phrase of BANNED_PHRASES) assert.ok(!text.toLowerCase().includes(phrase.toLowerCase()), `"${text}" contains "${phrase}"`);
-  }
-  assert.equal(TOOLS_COPY.heading, "Paid tools your agent can use");
-  assert.equal(TOOLS_COPY.title, "Paid tools for AI agents");
-});
-
-test("the section headings name the network and say mainnet is planned, never open", () => {
-  assert.equal(networkHeading("casper:casper-test"), "Casper testnet · test tokens with no value");
-  assert.equal(networkHeading("casper:casper"), "Casper mainnet · planned for January 2027");
-});
-
-test("the public test gateway's card links to its /connect preset and shows the live checks", () => {
+test("the public test gateway links to its /connect preset and has live checks", () => {
   assert.equal(presetHrefFor(PUBLIC_TEST_GATEWAY), "/connect?preset=public-test");
   assert.equal(presetHrefFor(PUBLIC_TEST_GATEWAY), SET_LIMITS_HREF);
   assert.equal(hasLiveChecks(PUBLIC_TEST_GATEWAY), true);
@@ -65,58 +41,67 @@ test("the public test gateway's card links to its /connect preset and shows the 
   assert.equal(hasLiveChecks(MAINNET_GATEWAY), false);
 });
 
-test("each tool shows its USD price and its price in each token, from the live documents", () => {
+test("each tool of the live documents has a price; one that cannot be shown says why", () => {
   assert.ok(LIVE_PRICES);
-  const texts = PUBLIC_TEST_GATEWAY.tools.map((tool) => priceText(priceView(LIVE_PRICES.tools.find((t) => t.toolId === tool.id), true)));
-  assert.deepEqual(texts, ["$0.01 · 5.85 WCSPR or 0.5 CX402", "$0.02 · 11.7 WCSPR or 1 CX402", "$0.02 · 11.7 WCSPR or 1 CX402"]);
-  assert.deepEqual(priceView(LIVE_PRICES.tools[0], true), { kind: "price", usd: "$0.01", tokens: ["5.85 WCSPR", "0.5 CX402"] });
-});
-
-test("a price that cannot be shown says so", () => {
-  const listed: ToolPrice = LIVE_PRICES!.tools[0]!;
-  assert.equal(priceText(priceView(listed, false)), "Price not available");
-  assert.equal(priceText(priceView(undefined, true)), "Price not available");
-  assert.equal(priceText(priceView({ ...listed, listed: false, usd: null, prices: [] }, true)), "Not offered right now");
-  assert.equal(priceText(priceView({ ...listed, prices: [] }, true)), "Price not available");
-  // Without /pricing the token amounts still show, with no dollar value.
-  assert.equal(priceText(priceView({ ...listed, usd: null }, true)), "5.85 WCSPR or 0.5 CX402");
-});
-
-test("the payment note names the tokens as the registry does, and says test tokens have no value", () => {
-  assert.equal(paymentNote(PUBLIC_TEST_GATEWAY), "Paid in Wrapped CSPR (official, testnet) or CX402 (CasCet test token): test tokens with no value.");
-  assert.equal(paymentNote(MAINNET_GATEWAY), "Paid in Wrapped CSPR (official).");
-  const three = { ...PUBLIC_TEST_GATEWAY, assets: [...PUBLIC_TEST_GATEWAY.assets, { ...PUBLIC_TEST_GATEWAY.assets[1]!, label: "Third" }] };
-  assert.equal(paymentNote(three), "Paid in Wrapped CSPR (official, testnet), CX402 (CasCet test token) or Third: test tokens with no value.");
-});
-
-test("the line under the prices gives their date, or says they could not be read", () => {
-  const prices: GatewayPrices = { gatewayId: PUBLIC_TEST_GATEWAY.id, asOf: "2026-12-10T22:45:26.198Z", tools: [] };
-  assert.equal(pricesAsOfText(prices), "Prices from the gateway's own list, as of 10 Dec 2026, 22:45 UTC.");
-  assert.equal(pricesAsOfText({ ...prices, asOf: "not a date" }), "Prices from the gateway's own list.");
-  assert.equal(pricesAsOfText(null), "The gateway's prices could not be read just now. They show again once it answers.");
+  assert.deepEqual(
+    PUBLIC_TEST_GATEWAY.tools.map((tool) => priceState(LIVE_PRICES.tools.find((p) => p.toolId === tool.id), true)),
+    ["priced", "priced", "priced"],
+  );
+  const listed: ToolPrice = LIVE_PRICES.tools[0]!;
+  assert.equal(priceState(listed, false), "unread");
+  assert.equal(priceState(undefined, true), "unread");
+  assert.equal(priceState({ ...listed, listed: false, usd: null, prices: [] }, true), "notOffered");
+  assert.equal(priceState({ ...listed, prices: [] }, true), "noPrice");
+  // Without /pricing the token amounts still count as a price.
+  assert.equal(priceState({ ...listed, usd: null }, true), "priced");
 });
 
 test("the 'Check it yourself' commands list the prices and call a paid tool the gateway really lists", () => {
   const commands = checkCommands(PUBLIC_TEST_GATEWAY);
   assert.deepEqual(
-    commands.map((c) => c.code),
+    commands.map((c) => [c.id, c.code, c.output]),
     [
-      "curl -s https://cascet.mericcintosun.com/.well-known/x402.json",
-      'curl -s -o /dev/null -w "%{http_code}\\n" -X POST https://cascet.mericcintosun.com/tools/get_cspr_market_data -H "content-type: application/json" -d "{}"',
+      ["list", "curl -s https://cascet.mericcintosun.com/.well-known/x402.json", []],
+      [
+        "unpaid",
+        'curl -s -o /dev/null -w "%{http_code}\\n" -X POST https://cascet.mericcintosun.com/tools/get_cspr_market_data -H "content-type: application/json" -d "{}"',
+        ["402"],
+      ],
     ],
   );
+  assert.equal(PAYMENT_REQUIRED_STATUS, 402);
   assert.ok(DISCOVERY.items.some((item) => item.resource === "https://cascet.mericcintosun.com/tools/get_cspr_market_data"));
-  assert.deepEqual(checkCommands({ ...PUBLIC_TEST_GATEWAY, tools: [] }).length, 1);
-  // Each copy button says which command it copies.
+  // The terminal shows the long command on three lines that run as they are; joined, they are the copied line.
+  assert.deepEqual(commands[0]!.lines, [commands[0]!.code]);
+  assert.deepEqual(commands[1]!.lines, [
+    'curl -s -o /dev/null -w "%{http_code}\\n" \\',
+    "-X POST https://cascet.mericcintosun.com/tools/get_cspr_market_data \\",
+    '-H "content-type: application/json" -d "{}"',
+  ]);
+  for (const command of commands) assert.equal(command.lines.map((line) => line.replace(/ \\$/, "")).join(" "), command.code);
+  // A gateway with no tools has only the price list.
   assert.deepEqual(
-    commands.map((c) => c.label),
-    ["the price list command", "the unpaid call command"],
+    checkCommands({ ...PUBLIC_TEST_GATEWAY, tools: [] }).map((c) => c.id),
+    ["list"],
   );
+  // A URL the shell would split is quoted whole.
+  const odd = checkCommands({ ...MAINNET_GATEWAY, discoveryUrl: "https://gateway.example/x402.json?a=1&b=2" });
+  assert.equal(odd[0]!.code, "curl -s 'https://gateway.example/x402.json?a=1&b=2'");
 });
 
-test("the notes under the live checks give the real timings", () => {
-  const [timing, history, paid] = checksNotes();
-  assert.equal(timing, "The checks run from this website at most every 30 seconds. This panel asks again every minute while it is open.");
-  assert.match(history!, /No history/);
-  assert.match(paid!, /No check pays/);
+test("a tool's route is the resource its 402 names, with the name encoded", () => {
+  assert.equal(toolRoute("get_cspr_market_data"), "/tools/get_cspr_market_data");
+  assert.equal(toolRoute("a b/c"), "/tools/a%20b%2Fc");
+});
+
+test("the settle time is the range of our measured testnet payments, as /sell states it", () => {
+  assert.deepEqual(SETTLE_SECONDS, { min: 4, max: 14 });
+  const sell = readFileSync(new URL("./sell-content.ts", import.meta.url), "utf8");
+  assert.ok(sell.includes(`${SETTLE_SECONDS.min} to ${SETTLE_SECONDS.max} s`));
+});
+
+test("the page's anchors are distinct, valid ids that do not collide with the network sections", () => {
+  const anchors = [LIVE_CHECKS_ANCHOR, CHECK_YOURSELF_ANCHOR, PUBLIC_TEST_GATEWAY.id, "testnet", "mainnet"];
+  assert.equal(new Set(anchors).size, anchors.length);
+  for (const anchor of anchors) assert.match(anchor, /^[a-z][a-z0-9-]*$/);
 });
