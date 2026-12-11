@@ -11,7 +11,7 @@ test("localizedHref prefixes Turkish pages and leaves everything else alone", ()
   assert.equal(localizedHref("en", "/tr/connect"), "/connect");
   assert.equal(localizedHref("en", "/connect"), "/connect");
   assert.equal(localizedHref("tr", "/tr/tools"), "/tr/tools");
-  for (const href of ["/api/status", "/og.png", "/logo.png", "/sitemap.xml", "/_next/static/x.js", "/.well-known/x", "#apply", "https://x.com/cascet_xyz", "mailto:a@b.c", "//evil.example"]) {
+  for (const href of ["/api/status", "/og.png", "/logo.png", "/sitemap.xml", "/_next/static/x.js", "/.well-known/x", "#apply", "https://x.com/cascet_app", "mailto:a@b.c", "//evil.example"]) {
     assert.equal(localizedHref("tr", href), href, href);
   }
 });

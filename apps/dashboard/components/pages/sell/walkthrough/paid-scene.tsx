@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { User, Wallet } from "lucide-react";
-import { LogoMark } from "@/components/logo";
+import { LogoMark } from "@/components/site/logo";
 import type { SellDictionary } from "@/lib/i18n/en/sell";
 import { SceneHop, SceneNode, type SceneCue } from "./scene-parts";
 import { useSceneStep } from "./use-scene-step";

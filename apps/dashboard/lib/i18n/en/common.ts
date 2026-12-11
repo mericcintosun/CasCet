@@ -2,24 +2,32 @@
  * Strings every page shares, in English: the source of the dictionary type (CommonDictionary).
  * Rules: plain strings only (no functions, so any slice can be a client component's prop); "{name}" is a
  * value the code fills in with format(); "<em>…</em>", "<link>…</link>" are parts the component renders
- * with rich(). URLs, commands, ids and numbers stay in lib/ (site.ts, gateways.ts…), never in here.
+ * with rich(). URLs, commands, ids, key caps and numbers stay in lib/ (site.ts, site-nav.ts…), never in here.
  * No `as const`: the literals widen to string, so the Turkish file may say something else.
  */
 export const common = {
   meta: {
     title: "CasCet · Agent payments, under control",
     description:
-      "CasCet lets AI agents pay for MCP tools on Casper, one call at a time over x402, within spending limits you set: which sellers, which tokens, how much per call and per session.",
-    shareDescription: "Let your AI agent pay, without losing control. Pay-per-call MCP tools on Casper over x402, within limits you set.",
+      "CasCet lets your AI agent pay for tools one call at a time, within limits you set: who it can pay, which token, and the most per call and per session. It runs on the Casper test network today.",
+    shareDescription: "Let your AI agent pay, without losing control. Pay-per-call tools on Casper, within limits you set.",
     shareImageAlt: "CasCet: let your AI agent pay, without losing control",
   },
 
-  /** Header and mobile menu. Hrefs live in components/site-nav.ts. */
+  /** The header, the mobile menu and the footer's Product column. Hrefs live in lib/site-nav.ts. */
   nav: {
     label: "Main",
     homeLabel: "CasCet home",
-    howItWorks: "How it works",
-    tools: "Paid tools",
+    /** The trigger of the Product panel (desktop) and the heading of the same links in the mobile menu. */
+    product: "Product",
+    /** The Product links (lib/site-nav.ts PRODUCT_LINKS): a title and one line each. */
+    items: {
+      howItWorks: { title: "How it works", body: "See one payment go from your agent to a tool." },
+      playground: { title: "Limits playground", body: "Try the four limits on a simulated agent." },
+      tools: { title: "Paid tools", body: "Tools your agent can pay for, priced in dollars." },
+    },
+    /** The featured tile of the Product panel, under cta.setLimits. */
+    featured: "Choose who it can pay, in which token, and how much at most.",
     sell: "Sell your tools",
     docs: "Docs",
     github: "GitHub",
@@ -32,6 +40,64 @@ export const common = {
     setLimitsShort: "Set limits",
   },
 
+  /** The Cmd+K / Ctrl+K command palette (components/site/command-palette.tsx). Key caps come from lib/command-palette.ts. */
+  palette: {
+    /** Dialog title and description, for screen readers. */
+    title: "Search the site",
+    description: "Go to a page or a section, or change the language or theme. Arrow keys move, Enter opens.",
+    placeholder: "Search pages and sections…",
+    empty: "Nothing matches “{query}”.",
+    groups: {
+      pages: "Go to",
+      sections: "On this page",
+      actions: "Language and theme",
+      elsewhere: "Links",
+    },
+    pages: {
+      home: "Home",
+      connect: "Set your agent's limits",
+      tools: "Paid tools",
+      sell: "Sell your tools",
+    },
+    /** Sections of each page (lib/site-nav.ts PAGE_SECTIONS); FAQ answers are listed by their question. */
+    sections: {
+      howItWorks: "How it works",
+      limits: "Limits playground",
+      tryIt: "Try it",
+      sellers: "For sellers",
+      faq: "Questions",
+      setup: "Your setup",
+      testnet: "Tools on the test network",
+      publicTestGateway: "Test gateway",
+      mainnet: "Main network",
+      howSellingWorks: "How selling works",
+      apply: "Design partners",
+      doItYourself: "Do it yourself",
+    },
+    actions: {
+      /** {language} = the other language, named in itself ("Türkçe"). */
+      language: "Switch to {language}",
+      theme: {
+        light: "Use the light theme",
+        dark: "Use the dark theme",
+        system: "Follow the system theme",
+      },
+    },
+    elsewhere: {
+      docs: "Docs",
+      github: "CasCet on GitHub",
+      x: "{handle} on X",
+    },
+    /** Marks the page you are on and the theme in use. */
+    current: "Current",
+    /** The key hints at the bottom of the palette, after each key cap. */
+    hints: {
+      move: "to move",
+      open: "to open",
+      close: "to close",
+    },
+  },
+
   /** Lines several pages repeat word for word. Owner-approved wording (2026-12-11): do not paraphrase. */
   facts: {
     tagline: "Agent payments, under control",
@@ -39,7 +105,7 @@ export const common = {
     securityLine: "Internal security reviews, not externally audited",
     testToken: "CX402 (CasCet test token)",
     csprUsdLine: "csprUSD is still in development, with no confirmed mainnet launch date or timeline.",
-    partners: "We are looking for three design partners (January to March 2027).",
+    partners: "We are looking for three design partners.",
     becomePartner: "Become a design partner",
     replyTime: "We reply within two business days.",
     requestTestTokens: "Request test tokens",
@@ -48,32 +114,21 @@ export const common = {
     buildathon: "2nd place, Casper Agentic Buildathon 2026",
   },
 
+  /** The footer: the brand, two short link lists and the language and theme controls. */
   footer: {
-    blurb: "Paid MCP tools on Casper, with spending limits for the AI agents that buy them.",
+    blurb: "Let your AI agent pay for tools, within limits you set.",
     navLabel: "Footer",
-    product: {
-      title: "Product",
-      howItWorks: "How it works",
-      tools: "Paid tools",
-      sell: "Sell your tools",
+    /** Column headings: the site's pages, then docs, GitHub, X and the partner offer. */
+    titles: {
+      pages: "Pages",
+      links: "Links",
     },
-    developers: {
-      title: "Developers",
-      docs: "Docs",
-      npm: "@cascet/cli on npm",
-      spec: "x402-MCP spec",
-      releaseNotes: "Release notes v{version}",
-      security: "Security policy",
-    },
-    contact: {
-      title: "Contact",
-      x: "X {handle}",
-      issues: "GitHub issues",
-      securityReports: "Security reports: privately, as <link>SECURITY.md</link> describes",
-    },
+    x: "X {handle}",
     socialLabel: "CasCet elsewhere",
     credentialsLabel: "Credentials",
-    license: "Apache-2.0 · Built on Casper",
+    license: "Open source · Built on Casper",
+    /** The language and theme controls at the bottom of the footer. */
+    preferencesLabel: "Site preferences",
   },
 
   /** Read by client components through I18nProvider (app/[lang]/layout.tsx). */
@@ -88,6 +143,18 @@ export const common = {
       dark: "dark",
       system: "system",
       systemResolved: "system ({resolved})",
+      /** The three-way theme control of the mobile menu and the footer. */
+      choice: {
+        label: "Theme",
+        light: "Light",
+        dark: "Dark",
+        system: "System",
+      },
+    },
+    /** The buttons that open the command palette (header, menu, footer, 404): visible text and full name. */
+    search: {
+      text: "Search",
+      label: "Search the site",
     },
     newTab: "(opens in a new tab)",
     /** The close button of a dialog, sheet or popover (Dialog/Sheet closeLabel). */
@@ -110,16 +177,15 @@ export const common = {
     },
     notFound: {
       title: "Page not found",
-      body: "There is no page at this address. It may have moved when the site was simplified.",
+      body: "There is no page at this address.",
       home: "Go to the home page",
       tools: "See the paid tools",
     },
     error: {
       title: "Something went wrong",
-      body: "This page could not load. Try again; if it keeps failing, tell us on GitHub.",
+      body: "This page could not load. Please try again.",
       retry: "Try again",
       home: "Go to the home page",
-      digest: "Error reference: {digest}",
     },
   },
 };

@@ -5,16 +5,21 @@ export const common: CommonDictionary = {
   meta: {
     title: "CasCet · Ajan ödemeleri kontrolünde",
     description:
-      "CasCet, yapay zekâ ajanlarının Casper'daki MCP araçlarına x402 ile çağrı başına ödeme yapmasını sağlar. Harcama limitlerini sen belirlersin: hangi satıcıya, hangi token'la, çağrı başına ve oturum başına ne kadar.",
-    shareDescription: "Yapay zekâ ajanın ödeme yapsın, kontrol sende kalsın. Casper'da çağrı başına ücretli MCP araçları, x402 ile ve senin koyduğun limitlerle.",
+      "CasCet, yapay zekâ ajanının araçlara çağrı başına ödeme yapmasını sağlar. Limitleri sen koyarsın: kime ödeyebilir, hangi token'la, çağrı ve oturum başına en fazla ne kadar. Bugün Casper test ağında çalışıyor.",
+    shareDescription: "Yapay zekâ ajanın ödeme yapsın, kontrol sende kalsın. Casper'da çağrı başına ücretli araçlar, senin koyduğun limitlerle.",
     shareImageAlt: "CasCet: yapay zekâ ajanın ödeme yapsın, kontrol sende kalsın",
   },
 
   nav: {
     label: "Ana menü",
     homeLabel: "CasCet ana sayfa",
-    howItWorks: "Nasıl çalışır",
-    tools: "Ücretli araçlar",
+    product: "Ürün",
+    items: {
+      howItWorks: { title: "Nasıl çalışır", body: "Bir ödemenin ajanından araca nasıl gittiğini gör." },
+      playground: { title: "Limit deneme alanı", body: "Dört limiti simüle edilen bir ajanda dene." },
+      tools: { title: "Ücretli araçlar", body: "Ajanının ödeme yapabileceği araçlar ve dolar fiyatları." },
+    },
+    featured: "Kime, hangi token'la ve en fazla ne kadar ödeyeceğini sen seç.",
     sell: "Araçlarını sat",
     docs: "Belgeler",
     github: "GitHub",
@@ -26,13 +31,65 @@ export const common: CommonDictionary = {
     setLimitsShort: "Limitleri belirle",
   },
 
+  palette: {
+    title: "Sitede ara",
+    description: "Bir sayfaya ya da bölüme git veya dili ya da temayı değiştir. Ok tuşlarıyla gezin, Enter ile aç.",
+    placeholder: "Sayfa ya da bölüm ara…",
+    empty: "“{query}” ile eşleşen bir şey yok.",
+    groups: {
+      pages: "Git",
+      sections: "Bu sayfada",
+      actions: "Dil ve tema",
+      elsewhere: "Bağlantılar",
+    },
+    pages: {
+      home: "Ana sayfa",
+      connect: "Ajanının limitlerini belirle",
+      tools: "Ücretli araçlar",
+      sell: "Araçlarını sat",
+    },
+    sections: {
+      howItWorks: "Nasıl çalışır",
+      limits: "Limit deneme alanı",
+      tryIt: "Dene",
+      sellers: "Satıcılar için",
+      faq: "Sorular",
+      setup: "Kurulumun",
+      testnet: "Test ağındaki araçlar",
+      publicTestGateway: "Test gateway'i",
+      mainnet: "Ana ağ",
+      howSellingWorks: "Satış nasıl işler",
+      apply: "Tasarım ortakları",
+      doItYourself: "Kendin yap",
+    },
+    actions: {
+      language: "Dili değiştir: {language}",
+      theme: {
+        light: "Açık temayı kullan",
+        dark: "Koyu temayı kullan",
+        system: "Sistem temasını izle",
+      },
+    },
+    elsewhere: {
+      docs: "Belgeler (İngilizce)",
+      github: "GitHub'da CasCet",
+      x: "X'te {handle}",
+    },
+    current: "Şu anki",
+    hints: {
+      move: "gezin",
+      open: "aç",
+      close: "kapat",
+    },
+  },
+
   facts: {
     tagline: "Ajan ödemeleri kontrolünde",
     feeLine: "Pilot süresince ücret yok: ödemeler doğrudan alıcıdan satıcıya gider.",
     securityLine: "İç güvenlik incelemeleri yapıldı; bağımsız bir denetim yapılmadı",
     testToken: "CX402 (CasCet'in test token'ı)",
     csprUsdLine: "csprUSD hâlâ geliştiriliyor; ana ağ için kesinleşmiş bir çıkış tarihi ya da takvimi yok.",
-    partners: "Ocak–Mart 2027 dönemi için üç tasarım ortağı arıyoruz.",
+    partners: "Üç tasarım ortağı arıyoruz.",
     becomePartner: "Tasarım ortağımız ol",
     replyTime: "İki iş günü içinde yanıt veriyoruz.",
     requestTestTokens: "Test token'ı iste",
@@ -42,31 +99,17 @@ export const common: CommonDictionary = {
   },
 
   footer: {
-    blurb: "Casper'da ücretli MCP araçları; onları satın alan yapay zekâ ajanları için de harcama limitleri.",
+    blurb: "Yapay zekâ ajanın araçlar için ödeme yapsın, limitleri sen koy.",
     navLabel: "Alt menü",
-    product: {
-      title: "Ürün",
-      howItWorks: "Nasıl çalışır",
-      tools: "Ücretli araçlar",
-      sell: "Araçlarını sat",
+    titles: {
+      pages: "Sayfalar",
+      links: "Bağlantılar",
     },
-    developers: {
-      title: "Geliştiriciler",
-      docs: "Belgeler (İngilizce)",
-      npm: "npm'de @cascet/cli",
-      spec: "x402-MCP belirtimi (İngilizce)",
-      releaseNotes: "Sürüm notları v{version}",
-      security: "Güvenlik politikası",
-    },
-    contact: {
-      title: "İletişim",
-      x: "X'te {handle}",
-      issues: "GitHub'da soru ve sorunlar",
-      securityReports: "Güvenlik açıklarını <link>SECURITY.md</link> dosyasında anlatıldığı gibi gizlice bildir",
-    },
+    x: "X'te {handle}",
     socialLabel: "CasCet başka nerede",
     credentialsLabel: "Başarılar",
-    license: "Apache-2.0 · Casper üzerinde geliştirildi",
+    license: "Açık kaynak · Casper üzerinde geliştirildi",
+    preferencesLabel: "Site tercihleri",
   },
 
   ui: {
@@ -80,6 +123,16 @@ export const common: CommonDictionary = {
       dark: "koyu",
       system: "sistem",
       systemResolved: "sistem ({resolved})",
+      choice: {
+        label: "Tema",
+        light: "Açık",
+        dark: "Koyu",
+        system: "Sistem",
+      },
+    },
+    search: {
+      text: "Ara",
+      label: "Sitede ara",
     },
     newTab: "(yeni sekmede açılır)",
     close: "Kapat",
@@ -100,16 +153,15 @@ export const common: CommonDictionary = {
     },
     notFound: {
       title: "Sayfa bulunamadı",
-      body: "Bu adreste bir sayfa yok. Site sadeleşirken taşınmış olabilir.",
+      body: "Bu adreste bir sayfa yok.",
       home: "Ana sayfaya dön",
       tools: "Ücretli araçlara bak",
     },
     error: {
       title: "Bir şeyler ters gitti",
-      body: "Bu sayfa yüklenemedi. Tekrar dene; sorun sürerse bize GitHub'dan yaz.",
+      body: "Bu sayfa yüklenemedi. Lütfen tekrar dene.",
       retry: "Tekrar dene",
       home: "Ana sayfaya dön",
-      digest: "Hata kodu: {digest}",
     },
   },
 };
