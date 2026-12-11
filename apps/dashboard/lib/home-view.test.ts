@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readGatewayPrices } from "./gateway-prices";
 import { PUBLIC_TEST_GATEWAY } from "./gateways";
-import { FAQ_IDS, MAX_AUTHORIZATION_MINUTES, homeView, localNumber, refusalOutput } from "./home-view";
+import { FAQ_GLOSSARY, FAQ_IDS, HOME_IDS, MAX_AUTHORIZATION_MINUTES, homeView, localNumber, refusalOutput, tickerValue } from "./home-view";
+import { GLOSSARY_KEYS } from "./glossary";
 import { BANNED } from "./i18n/banned";
 import { home as enHome } from "./i18n/en/home";
 import { home as trHome } from "./i18n/tr/home";
@@ -70,9 +71,12 @@ test("the first screen says what CasCet is and the main button, in both language
 test("the worked example fills the placeholders from lib, with a decimal comma in Turkish", () => {
   const en = homeView("en", null).try.steps[2]!.body;
   const tr = homeView("tr", null).try.steps[2]!.body;
-  assert.match(en, /costs 5\.85 test WCSPR, more than your limit of 1,/);
-  assert.match(en, /raise the per-call limit to 12,/);
-  assert.match(tr, /Araç 5,85 test WCSPR istiyor, senin limitin ise 1\./);
+  assert.equal(en, "Refused at your limit of 1. Raise it to 12, ask again, and it pays.");
+  assert.equal(tr, "Limitin 1 iken reddedilir. Limiti 12 yap, yeniden sor: bu kez öder.");
+  const session = (lang: "en" | "tr") => homeView(lang, null).try.session.lines.map((line) => line.text);
+  assert.ok(session("en").includes("✓ paid 5.85 test WCSPR, straight to the seller"));
+  assert.ok(session("tr").includes("✓ 5,85 test WCSPR ödendi, doğrudan satıcıya"));
+  assert.ok(session("en").includes("# your limit: 1 test WCSPR per call"));
   assert.equal(localNumber("tr", "$0.01 and 11.7"), "$0,01 and 11,7");
   assert.equal(localNumber("en", "11.7"), "11.7");
   assert.equal(MAX_AUTHORIZATION_MINUTES, 15);
@@ -80,23 +84,59 @@ test("the worked example fills the placeholders from lib, with a decimal comma i
   assert.match(homeView("tr", null).limits.details.items[4]!, /15 dakikadan uzun/);
 });
 
-test("the refusal card quotes the bridge's own refusal, the same in both languages", () => {
+test("the flow diagram and the session quote the bridge's own refusal, the same in both languages", () => {
   const out = refusalOutput();
-  assert.equal(`${out.refused}${out.refusedDetail}`.replace(/\s+/g, " "), "✗ payment refused: price 5850000000 exceeds the per-call budget 1000000000");
+  const refusal = "✗ payment refused: price 5850000000 exceeds the per-call budget 1000000000";
+  assert.equal(`${out.refused}${out.refusedDetail}`.replace(/\s+/g, " "), refusal);
   assert.equal(out.perCallRaw, "1000000000");
   assert.equal(out.sessionRaw, "60000000000");
-  assert.deepEqual(homeView("tr", null).limits.refusal.output, homeView("en", null).limits.refusal.output);
-  assert.equal(homeView("en", null).limits.refusal.commentRules, "# your rules (1000000000 = 1 test WCSPR)");
-  assert.equal(homeView("tr", null).limits.refusal.commentAsk, "# get_cspr_market_data 5,85 test WCSPR istiyor");
-  assert.match(homeView("en", null).limits.refusal.footnote, /CX402 \(CasCet test token\)/);
+  const program = (lang: "en" | "tr") =>
+    homeView(lang, null)
+      .try.session.lines.filter((line) => line.lang === undefined)
+      .map((line) => line.text);
+  assert.ok(program("en").includes(refusal));
+  // Program text (commands, the 402, the refusal) is English in both languages; only notes and the question are not.
+  assert.deepEqual(program("tr"), program("en"));
+  for (const line of homeView("tr", null).try.session.lines) {
+    if (line.lang !== undefined) assert.equal(line.lang, "tr", line.text);
+  }
+});
+
+test("the steps under the session fill as it plays, and are complete before it starts", () => {
+  const { lines, progress } = homeView("en", null).try.session;
+  assert.equal(progress.length, lines.length);
+  assert.deepEqual(progress.at(-1), [1, 1, 1]);
+  assert.deepEqual(progress[0], [0.5, 0, 0]);
+  for (const row of progress) {
+    assert.equal(row.length, 3);
+    // A later step is never ahead of an earlier one.
+    for (let i = 1; i < row.length; i++) assert.ok(row[i]! <= row[i - 1]!, String(row));
+  }
 });
 
 test("the price card lists the live prices per tool, and says so when they cannot be read", () => {
   const en = homeView("en", live()).try.card;
-  assert.deepEqual(en.rows?.[0], { toolId: "get_cspr_market_data", main: "$0.01", sub: "5.85 test WCSPR", listed: true });
+  assert.deepEqual(en.rows?.[0], {
+    toolId: "get_cspr_market_data",
+    description: enHome.try.card.tools.get_cspr_market_data,
+    listed: true,
+    usd: { value: 0.01, decimals: 2 },
+    amount: { value: 5.85, decimals: 2 },
+    token: "test WCSPR",
+    note: null,
+  });
   assert.match(en.asOf ?? "", /^Prices per call as of \d+ \w{3} 2026, \d\d:\d\d UTC, from/);
   const tr = homeView("tr", live()).try.card;
-  assert.deepEqual(tr.rows?.[1], { toolId: "get_rwa_price", main: "$0,02", sub: "11,7 test WCSPR", listed: true });
+  assert.deepEqual(tr.rows?.[1], {
+    toolId: "get_rwa_price",
+    description: trHome.try.card.tools.get_rwa_price,
+    listed: true,
+    usd: { value: 0.02, decimals: 2 },
+    amount: { value: 11.7, decimals: 1 },
+    token: "test WCSPR",
+    note: null,
+  });
+  assert.deepEqual(tickerValue("12"), { value: 12, decimals: 0 });
   assert.match(tr.asOf ?? "", /^Çağrı başına fiyatlar, \d+ (Kas|Ara) 2026, \d\d:\d\d UTC itibarıyla/);
   assert.equal(tr.subtitle, "Casper test ağı · değeri olmayan test token'larıyla ödenir");
   const none = homeView("en", null).try.card;
@@ -117,6 +157,33 @@ test("the FAQ has six items with stable ids and the approved fee, security and c
     assert.ok(items.find((i) => i.id === "faq-pay-with")!.a.endsWith(facts.csprUsdLine));
     for (const item of items) assert.doesNotMatch(item.a, /\{\w+\}/);
   }
+  // Testnet today, mainnet not live yet, and no date for it (owner decision of 2026-12-11).
+  assert.match(homeView("en", null).faq.items[3]!.a, /mainnet is not live yet/);
+  assert.match(homeView("tr", null).faq.items[3]!.a, /ana ağ henüz açılmadı/);
+  for (const key of FAQ_GLOSSARY) assert.ok((GLOSSARY_KEYS as readonly string[]).includes(key), key);
+});
+
+test("the seller section starts the stepper from the live prices, or from the config example without them", () => {
+  const en = homeView("en", live()).sellers;
+  assert.deepEqual(en.price.tools[0], { toolId: "get_cspr_market_data", cents: 1, perUsd: "585", token: "test WCSPR", live: true });
+  assert.equal(en.price.tools.length, 3);
+  assert.deepEqual(homeView("tr", null).sellers.price.tools, [{ toolId: "search", cents: 2, perUsd: null, token: null, live: false }]);
+  assert.equal(en.wrap.commandText, "npx @cascet/cli@0.1.1 wrap");
+  assert.equal(en.wrap.perCall, "$0.02 a call");
+  assert.equal(homeView("tr", null).sellers.wrap.perCall, "çağrı başına $0,02");
+});
+
+test("the settle times are the ones of our testnet payments, in whole seconds, in both languages", () => {
+  const en = homeView("en", null).sellers.paid;
+  assert.equal(en.stat, "4 to 14 s, median 11 s, across 27 of our testnet payments.");
+  assert.equal(homeView("tr", null).sellers.paid.stat, "Test ağındaki 27 ödememizde 4 ile 14 sn arası, ortanca 11 sn.");
+  assert.deepEqual(en.scale.ticks, [0, 5, 10, 15]);
+  assert.equal(en.scale.median, 73.3);
+});
+
+test("the anchors other pages link to stay where they were", () => {
+  assert.deepEqual(HOME_IDS, { limits: "limits", tryIt: "try-it", sellers: "for-sellers", faq: "faq" });
+  assert.equal(FAQ_IDS.payWith, "faq-pay-with");
 });
 
 test("nothing the homepage shows uses a banned phrase, in either language", () => {
@@ -125,8 +192,10 @@ test("nothing the homepage shows uses a banned phrase, in either language", () =
     const text = strings(homeView(lang, live())).join("\n").toLocaleLowerCase(lang).replaceAll("15 minutes", "").replaceAll("15 dakika", "");
     const lists = lang === "en" ? [BANNED.en] : [BANNED.en, BANNED.tr];
     for (const phrase of lists.flat()) assert.ok(!text.includes(phrase.toLocaleLowerCase(lang)), `${lang}: "${phrase}"`);
-    for (const word of ["mainnet is live", "audit is planned", "stripe", "discord", "commission", "take-rate", "free"]) {
+    for (const word of ["mainnet is live", "audit is planned", "stripe", "discord", "commission", "take-rate", "free", "2027", "first on casper", "not a demo"]) {
       assert.ok(!text.includes(word), `${lang}: "${word}"`);
     }
+    // Nothing that looks like a transaction hash or an account key: no long hex runs.
+    assert.doesNotMatch(strings(homeView(lang, live()).try.session).join("\n"), /[0-9a-f]{20,}/i);
   }
 });
