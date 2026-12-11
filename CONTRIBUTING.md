@@ -47,7 +47,6 @@ This is a pnpm workspace monorepo:
 | `apps/dashboard` | The website, [cascet.vercel.app](https://cascet.vercel.app) (Next.js) |
 | `contracts` | Odra 2.9.1 smart contracts (`ReceiptRegistry`, `RevenueSplit`, `CascadeController`, `PaymentChannel`, `DemoToken`) and their deploy CLI; `external/` holds the contract CasCet deploys as CX402 ([details](contracts/README.md)) |
 | `tools/e2e` | CasCet's own x402 facilitator and the end-to-end demos |
-| `tools/discord` | Unused July 2026 script that sets up a Discord server. CasCet has no Discord or Telegram community; questions go to GitHub issues |
 | `examples/wrap-third-party` | Wrapping the official `server-everything` MCP server, end to end on testnet |
 | `registry` | The MCP Registry entry for the public test gateway (`server.json`) |
 | `docs` | Buyer and seller guides, architecture, on-chain record, testing playbook, and the archived July 2026 buildathon docs ([index](docs/README.md)) |

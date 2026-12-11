@@ -15,8 +15,6 @@ packages:
 #    unused on our path — we serve over Express, never the SDK's streamableHttp server
 #  - cross-spawn GHSA-ghv9-86vm-4v8m (command injection on Windows when spawning batch files);
 #    via @modelcontextprotocol/sdk, whose stdio transport starts the upstream MCP server
-#  - ws GHSA-37g9-w4hg-h9qr (memory exhaustion through unbounded automatic pong replies);
-#    via discord.js, used only by the community tooling in tools/discord
 overrides:
   postcss@<8.5.18: "^8.5.18"
   brace-expansion@<1.1.21: "^1.1.21"
@@ -24,7 +22,6 @@ overrides:
   sharp@<0.35.5: "^0.35.5"
   "@hono/node-server@<2.1.6": "^2.1.6"
   "cross-spawn@>=7.0.0 <7.1.0": "^7.1.0"
-  "ws@>=8.0.0 <8.23.0": "^8.23.0"
   # zod 3 (GHSA-mrhx-c7xc-m3w5, no patched 3.x) reaches the tree only through
   # @make-software/casper-x402 1.0.0, a test-only reference client; its
   # @x402/core 2.15 runs on zod 4 in the tests that use it.
