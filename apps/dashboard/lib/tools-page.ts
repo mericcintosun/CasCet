@@ -40,7 +40,7 @@ export function priceState(price: ToolPrice | undefined, pricesRead: boolean): P
   return price.prices.length === 0 ? "noPrice" : "priced";
 }
 
-/** The two "Check it yourself" requests: the price list, and an unpaid call to a paid tool (prints 402). */
+/** The two "Try it from a terminal" requests: the price list, and an unpaid call to a paid tool (prints 402). */
 export type CheckCommandId = "list" | "unpaid";
 
 export interface CheckCommand {
@@ -66,7 +66,7 @@ function shellCommand(id: CheckCommandId, groups: readonly string[], output: str
 }
 
 /**
- * The "Check it yourself" commands for a registry gateway: its price list, and an unpaid call to its first
+ * The "Try it from a terminal" commands for a registry gateway: its price list, and an unpaid call to its first
  * paid tool, which prints 402. Built from the registry, so they work whatever the live checks found.
  */
 export function checkCommands(gateway: Gateway): CheckCommand[] {
@@ -90,11 +90,6 @@ export function checkCommands(gateway: Gateway): CheckCommand[] {
       : []),
   ];
 }
-
-/** The anchor of the live checks on /tools (the header's "See each check", the command palette). */
-export const LIVE_CHECKS_ANCHOR = "live-checks";
-/** The anchor of "Check it yourself" on /tools. */
-export const CHECK_YOURSELF_ANCHOR = "check-yourself";
 
 /** The gateway route of a paid tool, the resource its 402 names: "/tools/get_cspr_market_data". */
 export function toolRoute(toolId: string): string {

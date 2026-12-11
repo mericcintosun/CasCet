@@ -1,8 +1,6 @@
-import { rich } from "@/components/i18n/rich";
 import { MediaFrame } from "@/components/motion/media-frame";
 import { GlossaryTerm } from "@/components/shared/glossary-term";
 import { PageHeader } from "@/components/shared/page-header";
-import { renderTerm } from "@/components/shared/render-term";
 import type { ToolsDictionary } from "@/lib/i18n/en/tools";
 import { LEDGER_IMAGE } from "../ledger-image";
 import { LiveStatusPanel } from "./live-status-panel";
@@ -11,22 +9,18 @@ export interface ToolsHeaderProps {
   t: ToolsDictionary;
   /** The name of the gateway /api/status checks, or null when no listed gateway has live checks (no panel). */
   liveName: string | null;
-  /** How many checks a report has. */
-  checkCount: number;
-  /** The anchor of the health strip. */
-  checksHref: string;
 }
 
 /**
- * The /tools title block: the network as a glossary chip (a label, not a status pill), the h1, one lead with
- * MCP explained on demand, and the live status panel beside it.
+ * The /tools title block: the network as a glossary chip (a label, not a status pill), the h1, one plain lead,
+ * and the live status panel beside it.
  *
  * The ledger image is the dark theme's backdrop from lg only, kept to the right half (56% from xl) behind the
  * panel: below lg it would run under the lead, where its lime streaks leave the text short of AA contrast. Narrower
  * screens and the light theme get the image inside the panel instead (LiveStatusPanel). Neither copy is `priority`:
  * a preload would fetch the hidden one too, while a lazy image that is not displayed is never fetched.
  */
-export function ToolsHeader({ t, liveName, checkCount, checksHref }: ToolsHeaderProps) {
+export function ToolsHeader({ t, liveName }: ToolsHeaderProps) {
   return (
     <div className="relative isolate overflow-hidden">
       <MediaFrame
@@ -47,8 +41,8 @@ export function ToolsHeader({ t, liveName, checkCount, checksHref }: ToolsHeader
           </GlossaryTerm>
         }
         title={t.header.title}
-        lead={rich(t.header.lead, { term: renderTerm })}
-        aside={liveName === null ? undefined : <LiveStatusPanel name={liveName} total={checkCount} checksHref={checksHref} t={t.status} />}
+        lead={t.header.lead}
+        aside={liveName === null ? undefined : <LiveStatusPanel name={liveName} t={t.status} />}
       />
     </div>
   );

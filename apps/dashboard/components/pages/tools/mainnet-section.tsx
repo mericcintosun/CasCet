@@ -4,11 +4,13 @@ import type { Lang } from "@/lib/i18n/config";
 import type { CommonDictionary } from "@/lib/i18n/en/common";
 import type { ToolsDictionary } from "@/lib/i18n/en/tools";
 import { localizedHref } from "@/lib/i18n/paths";
-import { networkHeadingText, type GatewayView } from "@/lib/tools-view";
-import { GatewayInstrument } from "./gateway-instrument";
+import { networkHeadingText, type CheckRowView, type GatewayView } from "@/lib/tools-view";
+import { GatewayCard } from "./gateway-card";
 
 export interface MainnetSectionProps {
   gateways: readonly GatewayView[];
+  /** The live checks, shown in the setup details of the gateway /api/status checks. */
+  checks: readonly CheckRowView[];
   lang: Lang;
   t: ToolsDictionary;
   common: CommonDictionary;
@@ -17,9 +19,9 @@ export interface MainnetSectionProps {
 /**
  * #mainnet. With no mainnet gateway (today): one hairline roadmap row, the network chip with a small track
  * (testnet filled, mainnet hollow: not live yet), one sentence and the way to sell there. With gateways: their
- * instruments, as on testnet.
+ * cards, as on testnet.
  */
-export function MainnetSection({ gateways, lang, t, common }: MainnetSectionProps) {
+export function MainnetSection({ gateways, checks, lang, t, common }: MainnetSectionProps) {
   const heading = networkHeadingText("casper:casper", t);
   if (gateways.length > 0) {
     return (
@@ -30,7 +32,7 @@ export function MainnetSection({ gateways, lang, t, common }: MainnetSectionProp
           </h2>
           <div className="mt-10 space-y-10 sm:mt-14">
             {gateways.map((gateway) => (
-              <GatewayInstrument key={gateway.id} view={gateway} lang={lang} t={t} common={common} />
+              <GatewayCard key={gateway.id} view={gateway} checks={gateway.live ? checks : []} lang={lang} t={t} common={common} />
             ))}
           </div>
         </div>

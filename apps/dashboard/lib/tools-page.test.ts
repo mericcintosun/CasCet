@@ -5,8 +5,6 @@ import { readGatewayPrices, type ToolPrice } from "./gateway-prices";
 import { OFFICIAL_WCSPR, PUBLIC_TEST_GATEWAY, TOKEN_LABELS, type Gateway } from "./gateways";
 import { SET_LIMITS_HREF } from "./site";
 import {
-  CHECK_YOURSELF_ANCHOR,
-  LIVE_CHECKS_ANCHOR,
   PAYMENT_REQUIRED_STATUS,
   SETTLE_SECONDS,
   checkCommands,
@@ -56,7 +54,7 @@ test("each tool of the live documents has a price; one that cannot be shown says
   assert.equal(priceState({ ...listed, usd: null }, true), "priced");
 });
 
-test("the 'Check it yourself' commands list the prices and call a paid tool the gateway really lists", () => {
+test("the terminal commands list the prices and call a paid tool the gateway really lists", () => {
   const commands = checkCommands(PUBLIC_TEST_GATEWAY);
   assert.deepEqual(
     commands.map((c) => [c.id, c.code, c.output]),
@@ -100,8 +98,8 @@ test("the settle time is the range of our measured testnet payments, as /sell st
   assert.ok(sell.includes(`${SETTLE_SECONDS.min} to ${SETTLE_SECONDS.max} s`));
 });
 
-test("the page's anchors are distinct, valid ids that do not collide with the network sections", () => {
-  const anchors = [LIVE_CHECKS_ANCHOR, CHECK_YOURSELF_ANCHOR, PUBLIC_TEST_GATEWAY.id, "testnet", "mainnet"];
+test("the page's anchors are distinct, valid ids", () => {
+  const anchors = [PUBLIC_TEST_GATEWAY.id, "testnet", "mainnet"];
   assert.equal(new Set(anchors).size, anchors.length);
   for (const anchor of anchors) assert.match(anchor, /^[a-z][a-z0-9-]*$/);
 });

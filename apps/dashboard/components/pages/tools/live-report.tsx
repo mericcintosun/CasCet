@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import type { PanelHealth } from "@/lib/tools-health";
 import { LIVE_CHECKS_POLL_MS, readLiveReport, type LiveReport } from "@/lib/tools-status";
 
 export interface LiveReportState {
@@ -31,7 +32,7 @@ export interface LiveReportProviderProps {
 
 /**
  * Reads the public test gateway's live checks from /api/status once for the whole page (the header's status
- * panel and the health strip share it), then every minute while the tab is visible and again when the tab
+ * panel, the tools' online dots and the checks in the setup details share it), then every minute while the tab is visible and again when the tab
  * comes back. A failed request keeps the last report. The server HTML has no report: the page renders the
  * "checking" state first and fills in once the browser has an answer.
  */
@@ -103,4 +104,10 @@ export function useLiveReport(): LiveReportState {
   const value = React.useContext(LiveReportContext);
   if (!value) throw new Error("useLiveReport() needs <LiveReportProvider> (app/[lang]/tools/page.tsx)");
   return value;
+}
+
+/** The page's state in one value: the report's overall state, or "checking" before it, "unavailable" when it failed. */
+export function usePanelHealth(): PanelHealth {
+  const { report, failed } = useLiveReport();
+  return report ? report.overall : failed ? "unavailable" : "checking";
 }
