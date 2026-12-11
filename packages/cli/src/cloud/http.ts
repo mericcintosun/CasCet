@@ -1,4 +1,5 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -96,6 +97,12 @@ export function readPem(env: Pick<CloudEnv, "keyPath">): string {
   }
 }
 
+/**
+ * The session cache (default ~/.cascet/cloud-session.json, 0600) maps
+ * "<origin>|<public key>" to the bearer token CasCet Cloud issued at sign-in
+ * for that origin and key. A cached token is only ever sent back to the origin
+ * it was issued by. The file never holds key material.
+ */
 interface CachedSession {
   token: string;
   expiresAt: string;
@@ -104,20 +111,76 @@ interface CachedSession {
 
 type SessionCache = Record<string, CachedSession>;
 
-function readCache(file: string): SessionCache {
+/** The cache is small (one entry per origin and key); a larger file is not read. */
+export const MAX_SESSION_CACHE_BYTES = 64 * 1024;
+/** A bearer token as the server accepts it (it issues 43 base64url characters). */
+const TOKEN_RE = /^[A-Za-z0-9_-]{20,200}$/;
+const PUBLIC_KEY_RE = /^(01[0-9a-f]{64}|02[0-9a-f]{66})$/;
+const ACCOUNT_ID_RE = /^acc_[0-9a-f]{16}$/;
+
+/** One cache entry rebuilt from its checked fields, or undefined when the key, the token or the expiry is off. */
+function checkedEntry(key: string, value: unknown): CachedSession | undefined {
+  const bar = key.lastIndexOf("|");
+  if (bar < 0 || !PUBLIC_KEY_RE.test(key.slice(bar + 1))) return undefined;
+  const origin = key.slice(0, bar);
   try {
-    const parsed = JSON.parse(readFileSync(file, "utf8")) as unknown;
-    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as SessionCache) : {};
+    if (cloudOrigin(origin) !== origin) return undefined;
+  } catch {
+    return undefined;
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const { token, expiresAt, accountId } = value as Record<string, unknown>;
+  if (typeof token !== "string" || !TOKEN_RE.test(token)) return undefined;
+  if (typeof expiresAt !== "string" || expiresAt.length > 40 || !Number.isFinite(Date.parse(expiresAt))) return undefined;
+  return { token, expiresAt, ...(typeof accountId === "string" && ACCOUNT_ID_RE.test(accountId) ? { accountId } : {}) };
+}
+
+/**
+ * Read the session cache through one open file: a regular file of at most
+ * MAX_SESSION_CACHE_BYTES holding a JSON object. Only entries whose origin, public
+ * key, token and expiry check out are kept; anything else is dropped (the next
+ * sign-in rewrites the file).
+ */
+function readCache(file: string): SessionCache {
+  let text: string;
+  try {
+    const fd = openSync(file, "r");
+    try {
+      const stat = fstatSync(fd);
+      if (!stat.isFile() || stat.size > MAX_SESSION_CACHE_BYTES) return {};
+      text = readFileSync(fd, "utf8");
+    } finally {
+      closeSync(fd);
+    }
   } catch {
     return {};
   }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return {};
+  }
+  const cache: SessionCache = {};
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return cache;
+  for (const [key, value] of Object.entries(parsed)) {
+    const entry = checkedEntry(key, value);
+    if (entry) cache[key] = entry;
+  }
+  return cache;
 }
 
+/** Replace the cache whole: a new 0600 file next to it, renamed over the old one, so it is never readable by others. */
 function writeCache(file: string, cache: SessionCache): void {
-  const dir = dirname(file);
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: 0o700 });
-  writeFileSync(file, `${JSON.stringify(cache, null, 2)}\n`, { mode: 0o600 });
-  chmodSync(file, 0o600);
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  const tmp = `${file}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    writeFileSync(tmp, `${JSON.stringify(cache, null, 2)}\n`, { mode: 0o600, flag: "wx" });
+    renameSync(tmp, file);
+  } catch (err) {
+    rmSync(tmp, { force: true });
+    throw err;
+  }
 }
 
 const cacheKey = (url: string, publicKey: string) => `${url}|${publicKey}`;
