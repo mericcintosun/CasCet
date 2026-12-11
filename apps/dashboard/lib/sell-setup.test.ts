@@ -157,6 +157,9 @@ test("readPublicUrl wants the https origin buyers reach, with no path", () => {
   assert.deepEqual(readPublicUrl("https://mcp.example.com:8443/"), { ok: true, origin: "https://mcp.example.com:8443" });
   assert.equal(readPublicUrl("").ok, false);
   assert.equal((readPublicUrl("") as { empty: boolean }).empty, true);
+  assert.equal((readPublicUrl("") as { code: string }).code, "empty");
+  assert.equal((readPublicUrl("http://mcp.example.com") as { code: string }).code, "notHttps");
+  assert.equal((readPublicUrl("https://mcp.example.com/mcp") as { code: string }).code, "notOrigin");
   for (const bad of ["http://mcp.example.com", "http://localhost:4402", "https://mcp.example.com/mcp", "mcp.example.com", "*"]) {
     const result = readPublicUrl(bad);
     assert.equal(result.ok, false, bad);

@@ -137,7 +137,15 @@ export function readTokensPerUsd(input: string): number | null {
 
 // ── Public URL and the buyer link ────────────────────────────────────────
 
-export type PublicUrl = { ok: true; origin: string } | { ok: false; empty: boolean; reason: string };
+/**
+ * Why a public URL is refused, as a code: the sell dictionary of each language holds its text
+ * (keyed by this code). `reason` keeps the English sentence for callers that have no dictionary.
+ */
+export type PublicUrlIssue = "empty" | "notOrigin" | "notHttps";
+
+export type PublicUrl =
+  | { ok: true; origin: string }
+  | { ok: false; empty: boolean; code: PublicUrlIssue; reason: string };
 
 /**
  * The gateway's public origin, as buyers reach it: https, with no path. It
@@ -145,11 +153,11 @@ export type PublicUrl = { ok: true; origin: string } | { ok: false; empty: boole
  */
 export function readPublicUrl(input: string): PublicUrl {
   const value = input.trim();
-  if (!value) return { ok: false, empty: true, reason: "add the https address buyers reach your gateway at" };
+  if (!value) return { ok: false, empty: true, code: "empty", reason: "add the https address buyers reach your gateway at" };
   const origin = normalizeOrigin(value);
-  if (!origin) return { ok: false, empty: false, reason: "an https address with no path, such as https://mcp.example.com" };
+  if (!origin) return { ok: false, empty: false, code: "notOrigin", reason: "an https address with no path, such as https://mcp.example.com" };
   // cascet connect talks to a remote gateway only over TLS.
-  if (!origin.startsWith("https://")) return { ok: false, empty: false, reason: "buyers reach a remote gateway only over https" };
+  if (!origin.startsWith("https://")) return { ok: false, empty: false, code: "notHttps", reason: "buyers reach a remote gateway only over https" };
   return { ok: true, origin };
 }
 
