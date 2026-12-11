@@ -106,7 +106,7 @@ upstream code itself, we will help you report it there as well.
 2. **Alternatively:** email **mericcintosunn@gmail.com** with "CasCet security"
    in the subject. This inbox is monitored.
 
-CasCet has one maintainer, Meriç Cintosun, who reads every report himself.
+CasCet has one maintainer, who reads every report.
 
 Please include:
 

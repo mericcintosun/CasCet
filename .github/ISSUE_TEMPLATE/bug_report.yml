@@ -5,8 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for filing a bug. For security-sensitive issues, follow
-        SECURITY.md (private report) instead of this form.
+        Thanks for filing a bug. Bug reports are public. For a security problem, follow
+        [SECURITY.md](https://github.com/mericcintosun/CasCet/security/policy)
+        and report it privately instead of using this form.
   - type: textarea
     id: what-happened
     attributes:
@@ -21,9 +22,8 @@ body:
       label: Steps to reproduce
       description: The exact commands or actions that trigger the bug.
       placeholder: |
-        1. pnpm install --frozen-lockfile && pnpm build
-        2. node packages/cli/dist/cli.js connect http://127.0.0.1:4410/mcp
-        3. ...
+        1. npx -y @cascet/cli@0.1.1 connect https://…/mcp (with your CASCET_* settings; leave out the key file's contents)
+        2. ...
     validations:
       required: true
   - type: dropdown
@@ -33,11 +33,11 @@ body:
       options:
         - gateway (cascet wrap)
         - client (cascet connect)
-        - agent
+        - agent (demo code)
         - cli
         - facilitator (self-hosted, tools/e2e)
         - python client
-        - dashboard
+        - website (cascet.vercel.app)
         - contracts
         - docs / other
     validations:

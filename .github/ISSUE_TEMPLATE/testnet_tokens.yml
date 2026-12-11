@@ -15,10 +15,6 @@ body:
         Unless you ask for CX402, you get official testnet Wrapped CSPR, which
         the README's example pays in. You need no CSPR to pay through a CasCet
         gateway: the facilitator pays the network fees.
-
-        You can also wrap testnet CSPR into testnet Wrapped CSPR yourself: see
-        the Wrapped CSPR variant in
-        [examples/wrap-third-party](https://github.com/mericcintosun/CasCet/tree/main/examples/wrap-third-party).
   - type: input
     id: account
     attributes:

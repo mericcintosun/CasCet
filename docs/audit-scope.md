@@ -1,18 +1,18 @@
-# CasCet smart contract audit: scope and specification
+# CasCet smart contracts: specification and review scope
 
-This document is for the auditors. It covers what is in scope, how the
-contracts are meant to behave, who can do what, and where we would like you to
-look hardest. It follows Safe Edges' audit-readiness guide for Casper Forward
-teams.
+This is the specification of CasCet's contracts, written in the shape of an
+audit scope in case an audit is ever booked. No audit is planned. It covers
+what is in scope, how the contracts are meant to behave, who can do what, and
+where a reviewer should look hardest. It follows Safe Edges' audit-readiness
+guide for Casper Forward teams.
 
-Contact: Meriç Cintosun, CasCet's only maintainer, through the channels in
+Contact: CasCet's maintainer, through the channels in
 [SECURITY.md](../SECURITY.md#reporting-a-vulnerability).
 
 **Status (2026-12-11): no external audit is scheduled, and none is planned.**
-This document stays as the specification of the contracts, in case an audit
-happens later. Mainnet is planned for January 2027 with invited design
-partners, on the x402 payment path only, paid in official Wrapped CSPR; those
-payments do not go through the contracts in this scope. `RevenueSplit`,
+Mainnet is planned for January 2027 with invited design partners, on the x402
+payment path only, paid in official Wrapped CSPR; those payments do not go
+through the contracts in this scope. `RevenueSplit`,
 `CascadeController` and `PaymentChannel` are frozen demo deployments from July
 2026: not audited, not in the payment path, no plan to hold value.
 

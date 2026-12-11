@@ -35,13 +35,44 @@ remote URL can belong to only one server name.
    `"env": { "CSPR_CLOUD_TOKEN": "<your cspr.cloud token>" }` to `upstream`:
    the gateway passes none of its own environment to the server. Your copy
    then holds a secret, so keep it out of git.
+
+   The committed file is a starting point, priced only in CX402 (CasCet test
+   token) at 50 CX402 per USD. The live gateway at `cascet.mericcintosun.com`
+   differs: it offers official testnet Wrapped CSPR first, at 585 WCSPR per
+   USD, and CX402 second. To match it, replace the `asset` block of your copy
+   with this `assets` list:
+
+   ```json
+   "assets": [
+     {
+       "packageHash": "hash-3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e",
+       "name": "Wrapped CSPR",
+       "symbol": "WCSPR",
+       "decimals": 9,
+       "version": "1",
+       "tokensPerUsd": 585,
+       "authorization": "cep3009-value"
+     },
+     {
+       "packageHash": "hash-cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3",
+       "name": "CasCet X402 Token",
+       "symbol": "CX402",
+       "decimals": 9,
+       "version": "1",
+       "tokensPerUsd": 50
+     }
+   ]
+   ```
 3. Start the self-hosted facilitator next to the gateway. It listens on
-   127.0.0.1:4501 and settles only payments to that seller in CX402, CasCet's
-   test token:
+   127.0.0.1:4501 and settles only payments to that seller. By default it
+   settles only CX402; the `CASCET_ALLOWED_ASSETS` line below adds official
+   testnet Wrapped CSPR, as the live gateway needs. Leave that line out if your
+   copy takes CX402 only:
 
    ```bash
    CASCET_FACILITATOR_KEY=/absolute/path/to/fee-payer.pem \
    CASCET_SELLER_ACCOUNT_HASH=00<seller account hash> \
+   CASCET_ALLOWED_ASSETS=hash-cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3,hash-3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e \
    pnpm --filter @cascet/e2e facilitator
    ```
 

@@ -21,10 +21,15 @@ checks that the Python output equals them. When the first file was generated,
 the TypeScript facilitator's own `verify()` accepted its payload (the file
 records the result as `facilitatorVerify`).
 
-**Proven on-chain:** a Python-signed authorization settled via
-`transfer_with_authorization` on both networks:
-- Mainnet: <https://cspr.live/transaction/754224da36db9ecaef8399e720fc04fc2bc4605b383c63964788860db25533b7>
-- Testnet: <https://testnet.cspr.live/transaction/04e54a95979152f653bcab15bd999fc7ef897e783f9cafd095ebad06353b6c76>
+**On chain:** a Python-signed authorization has settled with
+`transfer_with_authorization` on both networks, in CX402, CasCet's own test
+token, not Wrapped CSPR:
+- Mainnet, July 2026: an operator test payment, in which CasCet paid itself
+  ([details](../../docs/onchain.md#operator-test-payments-in-cascets-own-token-july-2026)):
+  <https://cspr.live/transaction/754224da36db9ecaef8399e720fc04fc2bc4605b383c63964788860db25533b7>
+- Testnet, July 2026: a settlement sent by CasCet's self-hosted facilitator
+  ([details](../../docs/onchain.md#sample-testnet-transactions-july-2026)):
+  <https://testnet.cspr.live/transaction/04e54a95979152f653bcab15bd999fc7ef897e783f9cafd095ebad06353b6c76>
 
 ## Install
 

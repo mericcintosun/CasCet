@@ -1,5 +1,6 @@
 name: Question
 description: Ask how to use CasCet, or about its status
+title: "Question: "
 labels: ["question"]
 body:
   - type: markdown
