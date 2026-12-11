@@ -1,139 +1,81 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
-import { cn } from "@/lib/utils";
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const smoothstep = (x: number) => x * x * (3 - 2 * x);
-
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
-const prefersReducedMotion = (): boolean => typeof window !== "undefined" && window.matchMedia(REDUCED_MOTION).matches;
-
-/** True when the visitor asked the OS for reduced motion; follows live changes. False during SSR. */
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = React.useState(false);
-  React.useEffect(() => {
-    const mq = window.matchMedia(REDUCED_MOTION);
-    const update = () => setReduced(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-  return reduced;
-}
+import { REDUCED_MOTION_QUERY } from "@/lib/hero-media";
+import { beatStyle, clipTime, createSeeker, easeToward, trackProgress } from "@/lib/scroll-scrub";
+import { matchesMedia, useMediaQuery } from "@/lib/use-media-query";
+import { HeroMedia } from "./hero-media";
 
 /**
- * The homepage's copy of components/scroll-video.tsx, with design-kit.md's two fixes: the poster has the
- * video's crop, and a faded caption is hidden from clicks and focus.
- *
- * A scroll-scrubbed cinematic section: the video is pinned full-screen and its
- * playhead follows scroll, eased by a rAF loop that writes styles directly (no
- * per-frame React render).
- *
- * Cost control (finding M31):
- * - nothing of the 7.5 MB clip is downloaded on load: the video gets its source
- *   only once the section is near the viewport AND the visitor scrolls (the
- *   scrub needs the clip only then). Until then the optimised poster image is
- *   the visual. Even preload="metadata" made Chrome fetch ~1.6 MB up front;
- * - the rAF loop runs only while the section is on screen AND the playhead is
- *   still easing toward the scroll target; it stops when idle or offscreen;
- * - with prefers-reduced-motion the section is static: poster plus the captions
- *   stacked, no video download, no 450vh scroll track (CSS handles the first
- *   paint, the effect skips the video).
+ * Where the stage pins: right under the site header (61px at every width, measured 2026-12-11). A header that changes
+ * its height sets --site-header-h on :root to match. Pinning at the header's bottom, not at 0, means the stage never
+ * slides on the first scroll: at scroll 0 it already sits where it stays.
  */
-export function ScrollVideo({
-  src,
-  poster,
-  captions,
-  heightVh = 300,
-  videoClassName,
-}: {
-  src: string;
-  poster: string;
-  captions: React.ReactNode[];
-  heightVh?: number;
-  videoClassName?: string;
-}) {
+const STAGE_TOP = "var(--site-header-h, 61px)";
+
+/**
+ * The homepage's scroll-scrubbed intro: a section heightVh tall whose stage (the hero media plus the captions) is
+ * pinned under the header while the visitor scrolls through it. The clip's playhead and the caption beats follow the
+ * scroll, eased by a rAF loop that writes styles directly (no per-frame React render). The math is lib/scroll-scrub.ts.
+ *
+ * Everything that takes space is set by CSS in the server HTML (section height, stage size, the media box), so
+ * nothing changes size after hydration. The loop runs only while the section is on screen and the playhead is still
+ * easing, and it keeps one seek in flight at a time.
+ *
+ * With prefers-reduced-motion the section is static: the still and the captions stacked, no clip, no scroll track
+ * (CSS handles the first paint; the effect never starts).
+ */
+export function ScrollVideo({ captions, heightVh = 300 }: { captions: React.ReactNode[]; heightVh?: number }) {
   const sectionRef = React.useRef<HTMLElement>(null);
+  const stageRef = React.useRef<HTMLDivElement>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const capRefs = React.useRef<(HTMLDivElement | null)[]>([]);
-  const reducedMotion = usePrefersReducedMotion();
-  const [videoSrc, setVideoSrc] = React.useState<string | null>(null);
+  const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
 
-  // 1. Attach the source once the section is within a viewport of the screen and the visitor scrolls.
   React.useEffect(() => {
-    if (reducedMotion || videoSrc) return;
-    const el = sectionRef.current;
-    if (!el) return;
-    let near = false;
-    const maybeLoad = () => {
-      // Read the media query directly: the hook's state may not have caught up on the first frame.
-      if (near && window.scrollY > 0 && !prefersReducedMotion()) setVideoSrc(src);
-    };
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        near = Boolean(entry?.isIntersecting);
-        maybeLoad();
-      },
-      { rootMargin: "100% 0px" },
-    );
-    io.observe(el);
-    window.addEventListener("scroll", maybeLoad, { passive: true });
-    return () => {
-      io.disconnect();
-      window.removeEventListener("scroll", maybeLoad);
-    };
-  }, [src, reducedMotion, videoSrc]);
-
-  // 2. Scrub loop, only while visible and moving.
-  React.useEffect(() => {
-    if (reducedMotion || prefersReducedMotion()) return;
+    // Read the query itself: the hook's state is still false on the first client frame.
+    if (matchesMedia(REDUCED_MOTION_QUERY)) return;
     const section = sectionRef.current;
-    if (!section) return;
+    const stage = stageRef.current;
+    const video = videoRef.current;
+    if (!section || !stage) return;
     const n = captions.length;
+    const seeker = video ? createSeeker(video) : null;
+    let stickyTop = 0;
     let target = 0;
     let current = 0;
     let raf = 0;
     let visible = false;
 
     const measure = () => {
-      const rect = section.getBoundingClientRect();
-      const scrollable = section.offsetHeight - window.innerHeight;
-      target = scrollable > 0 ? clamp(-rect.top / scrollable, 0, 1) : 0;
+      target = trackProgress({
+        sectionTop: section.getBoundingClientRect().top,
+        sectionHeight: section.offsetHeight,
+        stageHeight: stage.offsetHeight,
+        stickyTop,
+      });
+    };
+    const measureLayout = () => {
+      stickyTop = parseFloat(getComputedStyle(stage).top) || 0;
+      measure();
     };
 
     const apply = (p: number) => {
-      const vid = videoRef.current;
-      if (vid && vid.duration && Number.isFinite(vid.duration)) {
-        const t = p * (vid.duration - 0.05);
-        // only seek on a meaningful delta: repeated tiny seeks stutter
-        if (Math.abs(vid.currentTime - t) > 0.015) {
-          try {
-            vid.currentTime = t;
-          } catch {
-            /* seeking not ready */
-          }
-        }
-      }
+      if (video && seeker && video.readyState >= HTMLMediaElement.HAVE_METADATA) seeker.seek(clipTime(p, video.duration));
       for (let i = 0; i < n; i++) {
         const el = capRefs.current[i];
         if (!el) continue;
-        // first caption crisp at the top of the track, last at the bottom
-        const center = n > 1 ? i / (n - 1) : 0.5;
-        const band = n > 1 ? 0.62 / (n - 1) : 1;
-        const o = clamp(1 - Math.abs(p - center) / band, 0, 1);
-        el.style.opacity = String(smoothstep(o));
+        const beat = beatStyle(p, i, n);
+        el.style.opacity = String(beat.opacity);
         // A faded caption must not stay clickable or focusable (beat 1 holds the hero's links).
-        el.style.visibility = o > 0.001 ? "" : "hidden";
-        el.style.transform = `translateY(${(p - center) * -34}px)`;
+        el.style.visibility = beat.visible ? "" : "hidden";
+        el.style.transform = `translateY(${beat.translateY}px)`;
       }
     };
 
     const frame = () => {
       raf = 0;
-      current += (target - current) * 0.085;
-      if (Math.abs(target - current) < 0.0005) current = target;
+      current = easeToward(current, target);
       apply(current);
       if (visible && current !== target) raf = requestAnimationFrame(frame);
     };
@@ -143,6 +85,10 @@ export function ScrollVideo({
     const onScroll = () => {
       if (!visible) return;
       measure();
+      kick();
+    };
+    const onResize = () => {
+      measureLayout();
       kick();
     };
 
@@ -158,14 +104,15 @@ export function ScrollVideo({
     });
     io.observe(section);
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
+    window.addEventListener("resize", onResize);
 
-    // Once metadata arrives, show the frame for the current scroll position.
-    const vid = videoRef.current;
+    // A new source (first load, or the other rendition after a rotation): show the frame for the current scroll.
     const onMeta = () => apply(current);
-    vid?.addEventListener("loadedmetadata", onMeta);
+    const onSeeked = () => seeker?.onSeeked();
+    video?.addEventListener("loadedmetadata", onMeta);
+    video?.addEventListener("seeked", onSeeked);
 
-    measure();
+    measureLayout();
     current = target;
     apply(current);
 
@@ -173,40 +120,29 @@ export function ScrollVideo({
       io.disconnect();
       if (raf) cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      vid?.removeEventListener("loadedmetadata", onMeta);
+      window.removeEventListener("resize", onResize);
+      video?.removeEventListener("loadedmetadata", onMeta);
+      video?.removeEventListener("seeked", onSeeked);
     };
-  }, [captions.length, reducedMotion, videoSrc]);
+  }, [captions.length, reducedMotion]);
 
   return (
     <section
       ref={sectionRef}
       className="relative h-[var(--sv-height)] motion-reduce:!h-auto"
-      style={{ "--sv-height": `${heightVh}vh` } as React.CSSProperties}
+      style={{ "--sv-height": `${heightVh}vh`, "--sv-top": STAGE_TOP } as React.CSSProperties}
     >
-      <div className="sticky top-0 flex h-screen items-center justify-center overflow-hidden bg-[hsl(228_16%_4%)] motion-reduce:static motion-reduce:h-auto motion-reduce:min-h-[70vh] motion-reduce:flex-col motion-reduce:gap-16 motion-reduce:py-24">
-        {/* optimised poster underlay (the LCP image): shown until the video decodes, and the only visual with reduced motion */}
-        {/* the poster gets the video's crop (taller than the stage, anchored to the top), which hides the
-            generator's mark in its lower right corner (design-kit.md 5.3) */}
-        <div className="absolute left-0 top-0 h-[120%] w-full">
-          <Image src={poster} alt="" fill priority sizes="100vw" className="object-cover object-top opacity-70" />
-        </div>
-        {!reducedMotion && (
-          <video
-            ref={videoRef}
-            muted
-            playsInline
-            // No source (and nothing fetched) until the visitor scrolls; then buffer the clip for scrubbing.
-            preload={videoSrc ? "auto" : "none"}
-            src={videoSrc ?? undefined}
-            className={cn("absolute inset-0 h-full w-full bg-transparent object-cover motion-reduce:hidden", videoClassName)}
-            aria-hidden
-          />
-        )}
+      <div
+        ref={stageRef}
+        className="sticky top-[var(--sv-top)] flex h-[calc(100vh_-_var(--sv-top))] items-center justify-center overflow-hidden bg-[hsl(228_16%_4%)] motion-reduce:static motion-reduce:h-auto motion-reduce:min-h-[70vh] motion-reduce:flex-col motion-reduce:gap-16 motion-reduce:py-24"
+      >
+        <HeroMedia videoRef={videoRef} />
 
         {/* legibility scrims: the stage is dark in both themes (dark clip, light captions), and its
-            bottom edge fades into the page background */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[hsl(228_16%_5%/0.55)] via-[hsl(228_16%_5%/0.35)] to-[hsl(228_16%_5%/0.7)]" />
+            bottom edge fades into the page background. Measured through the whole track (desktop and phone), the
+            caption column's 95th-percentile luminance stays at or under 0.14: white body text keeps 4.5:1. Muted
+            small text needs a backing of its own (it needs 0.034). */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[hsl(228_16%_5%/0.68)] via-[hsl(228_16%_5%/0.55)] to-[hsl(228_16%_5%/0.8)]" />
         <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-background" />
         <div className="grain absolute inset-0" />
 
