@@ -137,14 +137,14 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@x402/casper':
-        specifier: 2.29.0
-        version: 2.29.0
+        specifier: 2.33.0
+        version: 2.33.0
       '@x402/core':
-        specifier: 2.29.0
-        version: 2.29.0
+        specifier: 2.33.0
+        version: 2.33.0
       '@x402/fetch':
-        specifier: 2.29.0
-        version: 2.29.0
+        specifier: 2.33.0
+        version: 2.33.0
       casper-js-sdk:
         specifier: ^5.3.1
         version: 5.3.1
@@ -164,11 +164,11 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@x402/casper':
-        specifier: 2.29.0
-        version: 2.29.0
+        specifier: 2.33.0
+        version: 2.33.0
       '@x402/core':
-        specifier: 2.29.0
-        version: 2.29.0
+        specifier: 2.33.0
+        version: 2.33.0
       casper-js-sdk:
         specifier: ^5.3.1
         version: 5.3.1
@@ -239,11 +239,11 @@ importers:
         specifier: workspace:*
         version: link:../../packages/gateway
       '@x402/casper':
-        specifier: 2.29.0
-        version: 2.29.0
+        specifier: 2.33.0
+        version: 2.33.0
       '@x402/core':
-        specifier: 2.29.0
-        version: 2.29.0
+        specifier: 2.33.0
+        version: 2.33.0
       casper-js-sdk:
         specifier: ^5.3.1
         version: 5.3.1
@@ -1190,17 +1190,17 @@ packages:
     resolution: {integrity: sha512-Xfe6rpCTxSxfbswi/W/Pz7zp1WWSNn4A0eW4mLkQUewCrXXtMj31lCg+iQyTkh/CkusZSq9eDflu7tjEDXUY6g==}
     engines: {node: '>=v14.0.0', npm: '>=7.0.0'}
 
-  '@x402/casper@2.29.0':
-    resolution: {integrity: sha512-KvmEJlVdyWcKHoimhvF6mpcW7HAdJFkrQ9+V/8XGkO5Aa19vynceaT1TI4NfW8DmuHORb97m49Al5M+EDMSJ5A==}
+  '@x402/casper@2.33.0':
+    resolution: {integrity: sha512-6lWpJtDyzDVn+eaQIgNT2Fkc7C4YALz/5qVMBQUDFvlyGlh7bB/I6+aJMkx/2032+NX2BhXjeciPjP7FSRzHug==}
 
   '@x402/core@2.15.0':
     resolution: {integrity: sha512-Hwop1cu80sf3H4dpNdiMJt7ay30Jf7JUjgx7dXHxQm/nYqOjTcm71FC/ZhpnIpeg6RSAUt7EI/rFTXx/lafHhw==}
 
-  '@x402/core@2.29.0':
-    resolution: {integrity: sha512-fkS0JqVwHgczteDlwItLRipOlIzm28U9HWLvYnYpnNbfmepoBT/4ux7LjrR0xGD51JHoC8/r+Qo7uCfoAQYeuw==}
+  '@x402/core@2.33.0':
+    resolution: {integrity: sha512-F25PMAxQjcxvqg9ZqpQlyevOhvY2nRRkXBaRIP02wnG2fmVKjEMjChW3t22QBom8HmLolUJf3JfKNW+BmjPqHA==}
 
-  '@x402/fetch@2.29.0':
-    resolution: {integrity: sha512-ym/+6Cg7uUqScrE/pCV0sfmKecX46KTk5B/VKyJo579Xn1Z6dq2KiLd04rTvvO2xldLKKluU/3SqpDIgkp6T9Q==}
+  '@x402/fetch@2.33.0':
+    resolution: {integrity: sha512-jnV0ZE8gQ7/0u6Se2EM7nszVJp0aeL1WwCLOWp/8vAglXLPyPMXJfV/xVaNbBfEiFCMKKW/85TQaKB7z7aPIUA==}
 
   accepts@2.0.0:
     resolution: {integrity: sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==}
@@ -2981,10 +2981,10 @@ snapshots:
 
   '@vladfrangu/async_event_emitter@2.4.7': {}
 
-  '@x402/casper@2.29.0':
+  '@x402/casper@2.33.0':
     dependencies:
       '@casper-ecosystem/casper-eip-712': 1.2.1
-      '@x402/core': 2.29.0
+      '@x402/core': 2.33.0
       casper-js-sdk: 5.1.1
     transitivePeerDependencies:
       - debug
@@ -2994,13 +2994,13 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@x402/core@2.29.0':
+  '@x402/core@2.33.0':
     dependencies:
       zod: 4.6.7
 
-  '@x402/fetch@2.29.0':
+  '@x402/fetch@2.33.0':
     dependencies:
-      '@x402/core': 2.29.0
+      '@x402/core': 2.33.0
 
   accepts@2.0.0:
     dependencies:
