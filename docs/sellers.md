@@ -146,8 +146,9 @@ For example, the public test gateway charges $0.01 for `get_cspr_market_data` an
 585 WCSPR per USD: 0.01 × 585 × 10^9 = 5850000000 raw units, or 5.85 WCSPR. If you leave
 `tokensPerUsd` out, it is 50, a demo rate for testnet.
 
-The rate is yours to set and to keep current. CasCet does not look up market prices. When
-the token's price moves, update `tokensPerUsd` and restart the gateway.
+The rate is yours to set and to keep current. CasCet does not look up market prices. One
+Wrapped CSPR is one CSPR wrapped, so for Wrapped CSPR, `tokensPerUsd` is 1 divided by
+CSPR's price in USD. When that price moves, update `tokensPerUsd` and restart the gateway.
 
 ## How you get paid
 
@@ -199,7 +200,8 @@ names are not. If that matters to you, block `/receipts` at your proxy.
 ## Mainnet
 
 Mainnet is planned for January 2027 with invited design partners, paid in official Wrapped
-CSPR. csprUSD is still in development, with no confirmed mainnet launch date or timeline.
+CSPR. No payment in official Wrapped CSPR has been settled on mainnet yet. csprUSD is still
+in development, with no confirmed mainnet launch date or timeline.
 Design partners get free setup by the maintainer, help with pricing, a feedback call every
 two weeks, and results published together with their OK.
 [Become a design partner](https://cascet.vercel.app/sell#apply).
