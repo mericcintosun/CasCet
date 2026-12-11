@@ -3,7 +3,6 @@ import { Reveal } from "@/components/motion/reveal";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { HOME_IDS, type HomeView } from "@/lib/home-view";
 import type { PlaygroundDictionary } from "@/lib/i18n/en/playground";
-import type { PlaygroundScenario } from "@/lib/playground/scenario";
 import { HomeSection } from "./home-section";
 import { LimitsPlayground } from "./playground";
 
@@ -11,7 +10,7 @@ import { LimitsPlayground } from "./playground";
  * #limits: the heading beside the limits image (a strand through four rings, one amber: a blocked payment), then
  * the limits playground (components/pages/home/playground) across the full width.
  */
-export function Limits({ view, playground, scenario }: { view: HomeView; playground: PlaygroundDictionary; scenario: PlaygroundScenario }) {
+export function Limits({ view, playground }: { view: HomeView; playground: PlaygroundDictionary }) {
   const t = view.limits;
   return (
     <HomeSection id={HOME_IDS.limits} labelledBy="limits-title" rule>
@@ -28,12 +27,12 @@ export function Limits({ view, playground, scenario }: { view: HomeView; playgro
             position="50% 56%"
             mask="fade-l"
             parallax={12}
-            className="aspect-[16/9] lg:aspect-[4/3]"
+            className="aspect-[16/9] lg:aspect-[2/1]"
           />
         </Reveal>
       </div>
 
-      <LimitsPlayground t={playground} items={t.items} scenario={scenario} lang={view.lang} className="mt-10 lg:mt-14" />
+      <LimitsPlayground t={playground} items={t.items} lang={view.lang} className="mt-10 lg:mt-14" />
     </HomeSection>
   );
 }

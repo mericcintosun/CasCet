@@ -7,11 +7,11 @@ import { matchesMedia, useMediaQuery } from "@/lib/use-media-query";
 import { HeroMedia } from "./hero-media";
 
 /**
- * Where the stage pins: right under the site header (61px at every width, measured 2026-12-11). A header that changes
- * its height sets --site-header-h on :root to match. Pinning at the header's bottom, not at 0, means the stage never
- * slides on the first scroll: at scroll 0 it already sits where it stays.
+ * Where the stage pins: right under the site header, whose height :root gives as --site-header-h (65px,
+ * app/globals.css). Pinning at the header's bottom, not at 0, means the stage never slides on the first scroll: at
+ * scroll 0 it already sits where it stays.
  */
-const STAGE_TOP = "var(--site-header-h, 61px)";
+const STAGE_TOP = "var(--site-header-h, 65px)";
 
 /**
  * The homepage's scroll-scrubbed intro: a section heightVh tall whose stage (the hero media plus the captions) is
@@ -41,6 +41,7 @@ export function ScrollVideo({ captions, heightVh = 300 }: { captions: React.Reac
     if (!section || !stage) return;
     const n = captions.length;
     const seeker = video ? createSeeker(video) : null;
+    const shown: (boolean | undefined)[] = [];
     let stickyTop = 0;
     let target = 0;
     let current = 0;
@@ -67,9 +68,17 @@ export function ScrollVideo({ captions, heightVh = 300 }: { captions: React.Reac
         if (!el) continue;
         const beat = beatStyle(p, i, n);
         el.style.opacity = String(beat.opacity);
-        // A faded caption must not stay clickable or focusable (beat 1 holds the hero's links).
-        el.style.visibility = beat.visible ? "" : "hidden";
         el.style.transform = `translateY(${beat.translateY}px)`;
+        // A faded caption must not stay clickable or focusable (beat 1 holds the hero's links), but it stays in the
+        // accessibility tree: a screen reader finds the page's h1 wherever the visitor has scrolled to.
+        if (shown[i] !== beat.visible) {
+          shown[i] = beat.visible;
+          el.style.pointerEvents = beat.visible ? "" : "none";
+          for (const link of el.querySelectorAll("a, button")) {
+            if (beat.visible) link.removeAttribute("tabindex");
+            else link.setAttribute("tabindex", "-1");
+          }
+        }
       }
     };
 
@@ -153,10 +162,10 @@ export function ScrollVideo({ captions, heightVh = 300 }: { captions: React.Reac
             ref={(el) => {
               capRefs.current[i] = el;
             }}
-            className="absolute inset-0 flex items-center justify-center px-6 will-change-[opacity,transform] motion-reduce:relative motion-reduce:inset-auto motion-reduce:!visible motion-reduce:!transform-none motion-reduce:!opacity-100"
+            className="absolute inset-0 flex items-center justify-center px-6 will-change-[opacity,transform] motion-reduce:!pointer-events-auto motion-reduce:relative motion-reduce:inset-auto motion-reduce:!transform-none motion-reduce:!opacity-100"
             // The first caption is the one visible at scroll position 0, so it is
             // rendered visible (no blank hero before JS runs, L100).
-            style={{ opacity: i === 0 ? 1 : 0, visibility: i === 0 ? undefined : "hidden" }}
+            style={{ opacity: i === 0 ? 1 : 0, pointerEvents: i === 0 ? undefined : "none" }}
           >
             {/* `dark` scopes the dark-theme tokens to the captions, so they stay light on the dark stage in light mode too */}
             <div className="dark w-full max-w-4xl text-center text-foreground">{c}</div>

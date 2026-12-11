@@ -3,35 +3,32 @@
 import * as React from "react";
 import { useReducedMotionAfterMount } from "@/lib/motion/use-reduced-motion";
 import { flightSeconds, flightSteps } from "@/lib/playground/choreography";
-import type { PlaygroundCall, PlaygroundScenario } from "@/lib/playground/scenario";
+import type { PlaygroundCall, PlaygroundControls } from "@/lib/playground/scenario";
 import {
   EMPTY_SESSION,
   LIMIT_IDS,
-  controlsToLimits,
+  RESTING_GATES,
   initialControls,
   isInitial,
   latestEntry,
-  restingGates,
   sessionReducer,
   type GateMark,
   type LogEntry,
-  type PlaygroundControls,
 } from "@/lib/playground/session";
 
 /** Extra time a flight may take before the session lands it anyway (a hidden tab pauses animation frames). */
 const LANDING_GRACE_SECONDS = 1.5;
 
 /**
- * The playground's state: the controls (with a version that changes on every edit), the session of calls, and
+ * The playground's state: the four limits (with a version that changes on every edit), the session of calls, and
  * what the instrument shows right now. Decisions and bookkeeping live in lib/playground/session.ts; this hook only
  * stores them and times the travelling call. With reduced motion a call lands the moment it is made.
  */
-export function usePlayground(scenario: PlaygroundScenario) {
+export function usePlayground() {
   const reduce = useReducedMotionAfterMount();
-  const [{ controls, version }, setControlState] = React.useState(() => ({ controls: initialControls(scenario.defaults), version: 0 }));
-  const limits = React.useMemo(() => controlsToLimits(controls), [controls]);
+  const [{ controls, version }, setControlState] = React.useState(() => ({ controls: initialControls(), version: 0 }));
   const [session, dispatch] = React.useReducer(sessionReducer, EMPTY_SESSION);
-  // How many gates of the travelling call the bridge has checked so far.
+  // How many checks of the travelling call have run so far.
   const [revealed, setRevealed] = React.useState<number>(LIMIT_IDS.length);
 
   /** Apply an edit; one that returns the same controls object is a no-op and keeps the version. */
@@ -42,17 +39,12 @@ export function usePlayground(scenario: PlaygroundScenario) {
     });
   }, []);
 
-  /** Back to the starting limits; at the start already, nothing changes (the track keeps its call). */
-  const resetControls = React.useCallback(() => {
-    editControls((current) => (isInitial(current, scenario.defaults) ? current : initialControls(scenario.defaults)));
-  }, [editControls, scenario.defaults]);
-
   const fire = React.useCallback(
     (call: PlaygroundCall) => {
-      dispatch({ type: "fire", call, limits, version, instant: reduce });
+      dispatch({ type: "fire", call, controls, version, instant: reduce });
       setRevealed(reduce ? LIMIT_IDS.length : 0);
     },
-    [limits, version, reduce],
+    [controls, version, reduce],
   );
 
   const land = React.useCallback((seq: number) => {
@@ -62,10 +54,12 @@ export function usePlayground(scenario: PlaygroundScenario) {
 
   const reveal = React.useCallback((index: number) => setRevealed((count) => Math.max(count, index + 1)), []);
 
-  const newSession = React.useCallback(() => {
+  /** Start over: the starting limits, nothing spent, an empty log. */
+  const startOver = React.useCallback(() => {
+    editControls((current) => (isInitial(current) ? current : initialControls()));
     dispatch({ type: "newSession" });
     setRevealed(LIMIT_IDS.length);
-  }, []);
+  }, [editControls]);
 
   const flying: LogEntry | null = session.flight?.entry ?? null;
   const steps = React.useMemo(() => (flying ? flightSteps(flying.trace) : null), [flying]);
@@ -80,28 +74,24 @@ export function usePlayground(scenario: PlaygroundScenario) {
   // The call the instrument shows: the travelling one, else the newest one if the limits have not changed since.
   const latest = latestEntry(session);
   const shown = flying ?? (latest && latest.version === version ? latest : null);
-  const marks: GateMark[] = shown
-    ? shown.trace.map((mark, i) => (flying && i >= revealed ? (mark === "off" ? "off" : "idle") : mark))
-    : restingGates(limits);
+  const marks: readonly GateMark[] = shown ? shown.trace.map((mark, i) => (flying && i >= revealed ? "idle" : mark)) : RESTING_GATES;
 
   return {
     reduce,
     controls,
-    limits,
     editControls,
-    resetControls,
-    /** The limits differ from the starting ones (Reset has something to do). */
-    changed: !isInitial(controls, scenario.defaults),
+    startOver,
+    /** There is something to start over from: a changed limit or a call. */
+    touched: !isInitial(controls) || latest !== null,
     session,
     fire,
     land,
     reveal,
-    newSession,
     /** The call on the track (travelling or resting), or null. */
     shown,
     /** The travelling call and its steps, or null. */
     flight: flying && steps ? { seq: flying.seq, steps } : null,
-    /** The four gates as the track and the limit rows show them now, in LIMIT_IDS order. */
+    /** The four checks as the track and the limit rows show them now, in LIMIT_IDS order. */
     marks,
   };
 }

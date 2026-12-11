@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 /** text-* resolves to the contrast-safe twin of each accent, so border-current stays visible on the light card. */
 const MARK: Record<GateMark, string> = {
   idle: "border-muted-foreground/40",
-  off: "border-dashed border-muted-foreground/40",
   pass: "border-current bg-primary/15 text-primary shadow-[0_0_14px_-2px_hsl(var(--primary)/0.7)]",
   refuse: "border-current bg-warning/20 text-warning shadow-[0_0_14px_-2px_hsl(var(--warning)/0.75)]",
 };
@@ -22,9 +21,9 @@ const SIZE = {
 const TILT = 18;
 
 /**
- * One gate of the bridge, drawn as a ring a payment passes through (the rings of media/sections/limits.webp):
- * waiting, open (switched off), passed (lime) or refused (amber). It pops once when it lights up. Decorative:
- * the session log says the same in words.
+ * One of the four checks, drawn as a ring a payment passes through (the rings of media/sections/limits.webp):
+ * waiting, passed (lime) or blocked (amber). It pops once when it lights up. Decorative: the list of outcomes
+ * says the same in words.
  */
 export function GateRing({ mark, size = "md", className }: { mark: GateMark; size?: keyof typeof SIZE; className?: string }) {
   const lit = mark === "pass" || mark === "refuse";

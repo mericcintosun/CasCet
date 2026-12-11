@@ -4,39 +4,29 @@ import type { PlaygroundDictionary } from "../en/playground";
 export const playground: PlaygroundDictionary = {
   label: "Limit deneme alanı",
   simulation: "Simülasyon · para hareket etmez",
-  reset: "Sıfırla",
+  startOver: "Baştan başla",
 
   limits: {
     title: "Limitlerin",
-    switchLabel: "“{limit}” kontrol edilsin",
-    off: {
-      payTo: "Kapalı: her satıcıya öder.",
-      assets: "Kapalı: her token'la öder.",
-      perCall: "Kapalı: hiçbir fiyat fazla sayılmaz.",
-      perSession: "Kapalı: toplam limit yok.",
-    },
     emptyList: "Hiçbiri seçili değil: her çağrı engellenir.",
-    unit: "token",
-    fieldLabel: "{limit}, {unit} cinsinden",
-    invalidAmount: "Sıfırdan büyük bir miktar gir.",
   },
 
   sellers: {
     data: "Veri araçları",
     research: "Araştırma masası",
-    lookalike: "Taklitçi",
+    unknown: "Bilinmeyen satıcı",
   },
 
   tokens: {
     wcspr: "WCSPR",
-    cx402: "test token",
+    other: "Başka bir token",
   },
 
   tools: {
-    get_cspr_market_data: "CSPR fiyatı",
-    get_rwa_price: "Altın fiyatı",
-    get_defi_yields: "Staking getirileri",
-    deep_research_report: "Araştırma raporu",
+    cspr: "CSPR fiyatı",
+    gold: "Altın fiyatı",
+    yields: "Staking getirileri",
+    report: "Araştırma raporu",
   },
 
   track: {
@@ -45,9 +35,9 @@ export const playground: PlaygroundDictionary = {
   },
 
   session: {
-    title: "Ajanın (simülasyon)",
+    title: "Ajanın",
     callsTitle: "Bir çağrı yap",
-    callLabel: "{seller} satıcısından {tool} çağır, {price}",
+    callLabel: "{tool} aracını çağır. Satıcı: {seller}. Fiyat: {price}, {token} ile ödenir",
     logTitle: "Ne oldu",
     logEmpty: "Henüz çağrı yok. Yukarıdan bir tane yap.",
     paid: "{price} ödendi",
@@ -58,9 +48,6 @@ export const playground: PlaygroundDictionary = {
       perSession: "Engellendi: oturum limitine ulaşıldı",
     },
     budgetTitle: "Bu oturumda kalan",
-    budgetLeft: "{total} içinden {left} kaldı",
-    budgetOff: "Oturum limiti yok",
-    spent: "{amount} harcandı",
-    newSession: "Yeni oturum",
+    budgetLeft: "{left} / {total}",
   },
 };

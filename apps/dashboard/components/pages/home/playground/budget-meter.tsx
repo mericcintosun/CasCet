@@ -1,86 +1,64 @@
 "use client";
 
 import * as React from "react";
-import { RotateCcw } from "lucide-react";
-import { NumberTicker } from "@/components/motion/number-ticker";
-import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import type { Lang } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
-import { fractionDigits, showAmount } from "@/lib/playground/amounts";
-import type { BudgetRow } from "@/lib/playground/session";
 import { cn } from "@/lib/utils";
 
+export interface BudgetMeterRow {
+  id: string;
+  /** The token's name ("WCSPR"); written only when there is more than one row. */
+  token: string;
+  /** "$0.03" */
+  left: string;
+  /** "$0.05" */
+  total: string;
+  /** What is left, 0..1. */
+  share: number;
+  /** Nearly empty: the bar turns amber. */
+  low: boolean;
+}
+
 export interface BudgetMeterProps {
-  t: {
-    budgetTitle: string;
-    budgetLeft: string;
-    budgetOff: string;
-    spent: string;
-    newSession: string;
-  };
-  rows: readonly BudgetRow[];
-  lang: Lang;
-  onNewSession: () => void;
-  /** The session limit just refused a call: the new-session button steps forward. */
-  exhausted: boolean;
+  /** "Left this session" */
+  title: string;
+  /** "{left} of {total}" */
+  leftOf: string;
+  rows: readonly BudgetMeterRow[];
   className?: string;
 }
 
 /**
- * The session budget, one meter per token (the bridge caps each token separately): the bar drains and the number
- * counts down as calls are paid, and turns amber when a quarter or less is left. Without a session cap it shows
- * what each token has spent instead. "Start a new session" empties the log and the spending, as a bridge restart.
+ * What is left of the session limit: a bar that drains as calls are paid and turns amber when a quarter or less
+ * is left. One bar while the agent pays in one token; a bar per token once it may pay in two.
  */
-export function BudgetMeter({ t, rows, lang, onNewSession, exhausted, className }: BudgetMeterProps) {
-  const capped = rows.some((row) => row.cap !== null);
+export function BudgetMeter({ title, leftOf, rows, className }: BudgetMeterProps) {
+  const many = rows.length > 1;
   return (
     <div className={className}>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className="text-xs font-medium text-muted-foreground">
-          {t.budgetTitle}
-          {!capped && <span className="font-normal"> · {t.budgetOff}</span>}
-        </p>
-        <Button
-          type="button"
-          variant={exhausted ? "outline" : "ghost"}
-          size="sm"
-          onClick={onNewSession}
-          className={cn("-my-1 h-7 gap-1.5 px-2.5", exhausted && "border-primary/60 text-foreground")}
-        >
-          <RotateCcw aria-hidden className="h-3.5 w-3.5" />
-          {t.newSession}
-        </Button>
-      </div>
-      <dl className="mt-3 grid gap-2.5">
-        {rows.map((row) => (
-          <div key={row.tokenId} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-x-3">
-            <dt className="truncate text-xs text-muted-foreground">{row.symbol}</dt>
-            <dd>
-              {row.cap !== null && row.left !== null ? (
+      <p className="text-xs font-medium text-muted-foreground">{title}</p>
+      <dl className="mt-2.5 grid gap-2.5">
+        {rows.map((row) => {
+          const text = format(leftOf, { left: row.left, total: row.total });
+          return (
+            <div key={row.id} className={cn("grid items-center gap-x-3", many ? "grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto]")}>
+              {many && <dt className="truncate text-xs text-muted-foreground">{row.token}</dt>}
+              {!many && <dt className="sr-only">{row.token}</dt>}
+              <dd>
                 <Progress
-                  className="h-1"
+                  className="h-1.5"
                   value={row.share * 100}
                   tone={row.low ? "warn" : "signal"}
-                  aria-label={`${t.budgetTitle} · ${row.symbol}`}
-                  getValueLabel={() => format(t.budgetLeft, { left: showAmount(row.left!, lang), total: showAmount(row.cap!, lang) })}
+                  aria-label={many ? `${title} · ${row.token}` : title}
+                  getValueLabel={() => text}
                 />
-              ) : (
-                <span aria-hidden className="block h-1.5 rounded-full border border-dashed border-muted-foreground/40" />
-              )}
-            </dd>
-            <dd className="min-w-[6.5rem] text-right font-mono text-xs tabular-nums text-foreground">
-              {row.cap !== null && row.left !== null ? (
-                <>
-                  <NumberTicker value={Number(row.left)} from={Number(row.left)} locale={lang} decimals={fractionDigits(row.left)} />
-                  <span className="text-muted-foreground"> / {showAmount(row.cap, lang)}</span>
-                </>
-              ) : (
-                <span className="text-muted-foreground">{format(t.spent, { amount: showAmount(row.spent, lang) })}</span>
-              )}
-            </dd>
-          </div>
-        ))}
+              </dd>
+              <dd aria-hidden className="min-w-[7rem] text-right font-mono text-xs tabular-nums text-foreground">
+                {text}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
     </div>
   );

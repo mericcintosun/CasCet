@@ -40,14 +40,6 @@ export type SimDecision =
   | { ok: true; amountRaw: string; spentAfterRaw: string }
   | { ok: false; limit: SimLimitId; reason: string };
 
-/** What the bridge prints before the reason (packages/client/src/paying-fetch.ts). */
-export const REFUSAL_PREFIX = "payment refused: ";
-
-/** The bridge's whole refusal line: "payment refused: price 5850000000 exceeds the per-call budget 1000000000". */
-export function refusalMessage(reason: string): string {
-  return `${REFUSAL_PREFIX}${reason}`;
-}
-
 function raw(value: string, label: string): bigint {
   if (!RAW.test(value)) throw new Error(`${label} must be a whole number of raw token units; got ${JSON.stringify(value)}`);
   return BigInt(value);
@@ -97,9 +89,4 @@ export function authorizeCall(limits: SimLimits, call: SimCall, spent: SimSpent 
   const decision = checkCall(limits, call, spent);
   if (!decision.ok) return { decision, spent };
   return { decision, spent: { ...spent, [call.asset.toLowerCase()]: decision.spentAfterRaw } };
-}
-
-/** Raw units authorized this session over every token. */
-export function spentTotal(spent: SimSpent): bigint {
-  return Object.values(spent).reduce((sum, value) => sum + raw(value, "spent"), 0n);
 }

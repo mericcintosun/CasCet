@@ -1,18 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import {
-  REFUSAL_PREFIX,
   authorizeCall,
   checkCall,
-  refusalMessage,
-  spentTotal,
   type SimCall,
   type SimDecision,
   type SimLimits,
   type SimSpent,
 } from "./policy-sim";
-import { SIM_SELLERS, SIM_TOKENS, toRawUnits } from "./scenario";
+import { SIM_SELLERS, SIM_TOKENS } from "./scenario";
 
 /**
  * The real buyer-side policy of the bridge. Loaded from its source at run time (tsx compiles it), so this
@@ -62,10 +58,14 @@ const same = (sim: SimDecision, real: RealDecision, where: string) => {
 
 const DATA = SIM_SELLERS.data.payTo;
 const RESEARCH = SIM_SELLERS.research.payTo;
-const LOOKALIKE = SIM_SELLERS.lookalike.payTo;
+const LOOKALIKE = SIM_SELLERS.unknown.payTo;
 const WCSPR = SIM_TOKENS.wcspr.hash;
-const CX402 = SIM_TOKENS.cx402.hash;
-const raw = (whole: string) => toRawUnits(whole);
+const CX402 = SIM_TOKENS.other.hash;
+/** Whole tokens with 9 decimals → raw units, as the bridge counts a real token ("5.85" → "5850000000"). */
+const raw = (whole: string) => {
+  const [units, fraction = ""] = whole.split(".");
+  return BigInt(`${units}${fraction.padEnd(9, "0")}`).toString();
+};
 
 const LIMITS: Record<string, SimLimits> = {
   none: { allowedPayTo: null, allowedAssets: null, maxPerCallRaw: null, maxSessionRaw: null },
@@ -121,17 +121,7 @@ test("a refusal names the limit that refused", () => {
   assert.equal(at({ payTo: DATA, asset: WCSPR, amountRaw: raw("5.85") }, { [WCSPR]: raw("29.25") }), "session");
 });
 
-test("the bridge's refusal line starts with the same prefix", () => {
-  const source = readFileSync(new URL("paying-fetch.ts", CLIENT_SRC), "utf8");
-  assert.ok(source.includes("new PaymentRefusedError(`payment refused: ${refusal}`)"));
-  assert.equal(REFUSAL_PREFIX, "payment refused: ");
-  assert.equal(
-    refusalMessage(`price ${raw("5.85")} exceeds the per-call budget ${raw("1")}`),
-    "payment refused: price 5850000000 exceeds the per-call budget 1000000000",
-  );
-});
-
-test("a refused call is not counted, a paid one is, and the total adds every token", () => {
+test("a refused call is not counted, and a paid one is", () => {
   const limits = LIMITS.defaults!;
   const first = authorizeCall(limits, { payTo: DATA, asset: WCSPR, amountRaw: raw("5.85") }, {});
   assert.equal(first.decision.ok, true);
@@ -139,8 +129,6 @@ test("a refused call is not counted, a paid one is, and the total adds every tok
   const refused = authorizeCall(limits, { payTo: RESEARCH, asset: WCSPR, amountRaw: raw("20") }, first.spent);
   assert.equal(refused.decision.ok, false);
   assert.equal(refused.spent, first.spent);
-  assert.equal(spentTotal({ [WCSPR]: raw("5.85"), [CX402]: raw("0.5") }), 6_350_000_000n);
-  assert.equal(spentTotal({}), 0n);
 });
 
 test("amounts and budgets the bridge would not accept throw instead of deciding", () => {

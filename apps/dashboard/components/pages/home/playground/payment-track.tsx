@@ -18,7 +18,7 @@ export interface PaymentTrackProps {
   labels: { agent: string; tool: string };
   /** The four gates as they look now (the travelling call reveals them one by one). */
   marks: readonly GateMark[];
-  /** The call on the track: its tool in plain words and a "Data tools · 5.85 WCSPR" line; null before the first call. */
+  /** The call on the track: its tool in plain words and a "Data tools · $0.02" line; null before the first call. */
   call: { tool: string; detail: string } | null;
   /** How the call on the track ended, once it rests there; null while it travels or when there is none. */
   outcome: Outcome;
