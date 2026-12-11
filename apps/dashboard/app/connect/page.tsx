@@ -9,23 +9,22 @@ export const metadata = {
 };
 
 export default function ConnectPage() {
+  // The root layout puts this inside the shared header, <main id="main"> and the footer,
+  // and stretches <main> to fill the screen.
   return (
-    <div className="min-h-screen">
-
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Connect an agent, with a budget</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            <code className="text-xs">cascet connect</code> lets Claude, Cursor or any MCP host call paid tools: it answers each
-            x402 challenge by signing a payment from your agent&apos;s key. Decide here who it may pay, in which token, and how much
-            per call and per session, then copy the command or the MCP client config.
-          </p>
-        </div>
-
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-          <ConnectBuilder />
-        </Suspense>
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Connect an agent, with a budget</h1>
+        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+          <code className="text-xs">cascet connect</code> lets Claude, Cursor or any MCP host call paid tools: it answers each
+          x402 challenge by signing a payment from your agent&apos;s key. Decide here who it may pay, in which token, and how much
+          per call and per session, then copy the command or the MCP client config.
+        </p>
       </div>
+
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+        <ConnectBuilder />
+      </Suspense>
     </div>
   );
 }
