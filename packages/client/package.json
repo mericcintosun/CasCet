@@ -1,7 +1,7 @@
 {
   "name": "@cascet/client",
   "version": "0.1.1",
-  "description": "CasCet buyer-side client — lets any MCP host or agent pay x402 micropayments on Casper, with budgets and cascading payment support",
+  "description": "Spending limits for AI agents that pay for MCP tools: answers x402 payment requests on Casper only for allowed sellers and tokens, within per-call and session budgets",
   "type": "module",
   "license": "Apache-2.0",
   "homepage": "https://cascet.vercel.app",
@@ -10,7 +10,10 @@
     "url": "git+https://github.com/mericcintosun/CasCet.git",
     "directory": "packages/client"
   },
-  "keywords": ["mcp", "x402", "casper", "micropayments", "ai-agents"],
+  "bugs": {
+    "url": "https://github.com/mericcintosun/CasCet/issues"
+  },
+  "keywords": ["mcp", "model-context-protocol", "x402", "casper", "agent-payments", "spending-limits", "ai-agents"],
   "engines": { "node": ">=20" },
   "publishConfig": { "access": "public" },
   "main": "./dist/index.js",

@@ -1,7 +1,7 @@
 {
   "name": "@cascet/core",
   "version": "0.1.1",
-  "description": "Shared types, config schema and constants for CasCet — the paid-MCP gateway on Casper",
+  "description": "Shared config schema, types and constants for CasCet: agent payments for MCP tools on Casper (x402), under spending limits",
   "type": "module",
   "license": "Apache-2.0",
   "homepage": "https://cascet.vercel.app",
@@ -10,7 +10,10 @@
     "url": "git+https://github.com/mericcintosun/CasCet.git",
     "directory": "packages/core"
   },
-  "keywords": ["mcp", "x402", "casper", "micropayments", "ai-agents", "cep-18"],
+  "bugs": {
+    "url": "https://github.com/mericcintosun/CasCet/issues"
+  },
+  "keywords": ["mcp", "model-context-protocol", "x402", "casper", "agent-payments", "spending-limits", "cep-18"],
   "engines": { "node": ">=20" },
   "publishConfig": { "access": "public" },
   "main": "./dist/index.js",
