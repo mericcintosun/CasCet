@@ -16,6 +16,8 @@
     "fund-token": "tsx src/fund-token.ts",
     "wrap-wcspr": "tsx src/wrap-wcspr.ts",
     "settle-report": "tsx src/settle-report.ts",
+    "facilitator-watch": "tsx src/facilitator-watch.ts",
+    "probe-mainnet-wcspr": "tsx src/probe-mainnet-wcspr.ts",
     "facilitator": "tsx src/run-facilitator.ts",
     "agent": "tsx src/run-agent-demo.ts",
     "connect-demo": "tsx src/run-connect-demo.ts"
