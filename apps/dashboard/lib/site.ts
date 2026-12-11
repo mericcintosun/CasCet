@@ -41,9 +41,9 @@ export const GITHUB_URL = "https://github.com/mericcintosun/CasCet";
 export const DOCS_URL = "https://github.com/mericcintosun/CasCet/blob/main/docs/README.md";
 /** G6-2 official links (the CLI package page): owner decision 2026-12-11. */
 export const NPM_CLI_URL = "https://www.npmjs.com/package/@cascet/cli";
-/** G6-1/G6-3 the one official X account: owner decision 2026-12-11. */
-export const X_URL = "https://x.com/cascet_xyz";
-/** The handle of X_URL ("@cascet_xyz"), for twitter:site and the footer. */
+/** G6-1/G6-3 the one official X account: owner decision 2026-12-11, moved to @cascet_app the same day. */
+export const X_URL = "https://x.com/cascet_app";
+/** The handle of X_URL ("@cascet_app"), for twitter:site, the footer and the command palette. */
 export const X_HANDLE = `@${new URL(X_URL).pathname.split("/").filter(Boolean)[0]}`;
 
 /** Files and pages in the repository, derived from GITHUB_URL. */
@@ -68,7 +68,7 @@ export const ONCHAIN_DOC_URL = `${GITHUB_URL}/blob/main/docs/onchain.md`;
 /** D4 partner contact channel and reply time: owner decision 2026-12-11. */
 export const PARTNER_CONTACT = {
   label: "Become a design partner",
-  href: "https://x.com/cascet_xyz",
+  href: X_URL,
   replyTime: "We reply within two business days.",
 } as const;
 
@@ -93,9 +93,13 @@ export const FEE_LINE = "No fees during the pilot: payments go straight from the
 /** D7 offer wording: how many design partners the site names: owner decision 2026-12-11. */
 export const PARTNER_COUNT_TEXT = "three";
 
-/** CHAIN-2 mainnet wording until the first official Wrapped CSPR payment on mainnet is recorded in docs/onchain.md: owner decision 2026-12-11. */
-export const MAINNET_PLANNED_TEXT = "Mainnet planned for January 2027";
-/** CHAIN-2 the one status line (hero pill, /sell, README): owner decision 2026-12-11. */
+/**
+ * CHAIN-2 mainnet wording until the first official Wrapped CSPR payment on mainnet is recorded in docs/onchain.md.
+ * Owner decision 2026-12-11 (evening): no date at all, no "soon", no quarter; say that mainnet is not live yet.
+ * The name is kept so older imports keep compiling.
+ */
+export const MAINNET_PLANNED_TEXT = "Mainnet not live yet";
+/** CHAIN-2 the one status line (README, /sell): testnet today, mainnet not live yet, no date. Never a pill on the site. */
 export const STATUS_LINE = `Live on Casper testnet · ${MAINNET_PLANNED_TEXT}`;
 
 /** The approved audit wording: internal reviews only (SECURITY.md); never "audited" or an audit plan. */
@@ -152,22 +156,8 @@ export const BANNED_PHRASES_TR = [
 
 // ── Navigation ───────────────────────────────────────────────────────────
 
-/** Where every "Set your agent's limits" button goes: /connect with the public test gateway filled in (lib/gateways.ts). */
+/**
+ * Where every "Set your agent's limits" button goes: /connect with the public test gateway filled in (lib/gateways.ts).
+ * Its label is common.cta.setLimits; the header, the menu and the command palette read their links from lib/site-nav.ts.
+ */
 export const SET_LIMITS_HREF = "/connect?preset=public-test";
-/** The label of that button; the header shows SET_LIMITS_SHORT_LABEL below 400 px. */
-export const SET_LIMITS_LABEL = "Set your agent's limits";
-export const SET_LIMITS_SHORT_LABEL = "Set limits";
-
-export interface NavItem {
-  label: string;
-  href: string;
-  /** Another site: opens in a new tab and shows an external-link icon. */
-  external?: boolean;
-}
-
-/** The header navigation, in order. The mobile menu shows the same items. */
-export const NAV_ITEMS: readonly NavItem[] = [
-  { label: "Paid tools", href: "/tools" },
-  { label: "Sell your tools", href: "/sell" },
-  { label: "Docs", href: DOCS_URL, external: true },
-];

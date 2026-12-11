@@ -96,7 +96,7 @@ test("the header button that scrolls to the offer is not labelled like the butto
 
 test("the status line is the site's, with the token, and says mainnet is planned", () => {
   assert.equal(SELL_STATUS, `${STATUS_LINE}, paid in official Wrapped CSPR`);
-  assert.match(SELL_STATUS, /Mainnet planned for January 2027/);
+  assert.match(SELL_STATUS, /Mainnet not live yet/);
 });
 
 test("the cost section uses the approved fee and csprUSD lines, and scopes the network fee to Wrapped CSPR", () => {

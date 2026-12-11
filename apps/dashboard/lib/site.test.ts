@@ -27,10 +27,10 @@ test("no constant of lib/site.ts uses a banned phrase", () => {
   }
 });
 
-test("the status line says mainnet is planned, never that it is open or live", () => {
+test("the mainnet wording says it is not live yet, with no date (owner decision of 2026-12-11)", () => {
+  assert.equal(site.MAINNET_PLANNED_TEXT, "Mainnet not live yet");
   assert.ok(site.STATUS_LINE.includes(site.MAINNET_PLANNED_TEXT));
-  assert.match(site.MAINNET_PLANNED_TEXT, /^Mainnet planned for /);
-  assert.doesNotMatch(site.STATUS_LINE, /\bopens?\b|live on (casper )?mainnet/i);
+  assert.doesNotMatch(site.STATUS_LINE, /\bopens?\b|live on (casper )?mainnet|\bsoon\b|\bQ[1-4]\b|\b20\d\d\b/i);
 });
 
 test("the fee line is the owner's wording: no fees during the pilot, no permanent promise, no take-rate", () => {
@@ -39,10 +39,11 @@ test("the fee line is the owner's wording: no fees during the pilot, no permanen
 });
 
 test("the owner decisions of 2026-12-11 are the site's constants", () => {
-  assert.equal(site.STATUS_LINE, "Live on Casper testnet · Mainnet planned for January 2027");
-  assert.equal(site.PARTNER_CONTACT.href, "https://x.com/cascet_xyz");
+  assert.equal(site.STATUS_LINE, "Live on Casper testnet · Mainnet not live yet");
+  assert.equal(site.X_URL, "https://x.com/cascet_app");
+  assert.equal(site.X_HANDLE, "@cascet_app");
+  assert.equal(site.PARTNER_CONTACT.href, "https://x.com/cascet_app");
   assert.equal(site.PARTNER_CONTACT.replyTime, "We reply within two business days.");
-  assert.equal(site.X_HANDLE, "@cascet_xyz");
   assert.equal(site.PARTNER_COUNT_TEXT, "three");
   assert.equal(site.TEST_TOKENS_URL, "https://github.com/mericcintosun/CasCet/issues/new?template=testnet_tokens.yml");
   assert.deepEqual(site.COHORT, { text: "Casper Forward · Cohort 1", href: "https://forward.casper.network/teams" });
@@ -100,15 +101,7 @@ test("the partner contact is a link the site can render: https, mailto: or a pat
   assert.ok(label.trim() && replyTime.trim());
 });
 
-test("navigation points at pages of SITE_ROUTES or at https sites", () => {
+test("the main button goes to a page of SITE_ROUTES (the navigation itself is checked in site-nav.test.ts)", () => {
   const routes: readonly string[] = site.SITE_ROUTES;
-  for (const item of site.NAV_ITEMS) {
-    if (item.external) assert.ok(isHttps(item.href), item.href);
-    else assert.ok(routes.includes(item.href), item.href);
-  }
-  assert.deepEqual(
-    site.NAV_ITEMS.map((i) => i.label),
-    ["Paid tools", "Sell your tools", "Docs"],
-  );
   assert.ok(routes.includes(new URL(site.SET_LIMITS_HREF, site.SITE_URL).pathname));
 });
