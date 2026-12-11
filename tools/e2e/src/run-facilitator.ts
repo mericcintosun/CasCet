@@ -9,11 +9,14 @@ import { startRealFacilitator } from "./real-facilitator.js";
  *
  *   pnpm --filter @cascet/e2e facilitator
  *
- * Mainnet needs dedicated keys, a token and a state file (see docs/mainnet-readiness.md):
+ * Mainnet needs dedicated keys, a token, a state file, and the sellers and
+ * tokens it settles named explicitly (see docs/mainnet-readiness.md); here the
+ * official Wrapped CSPR:
  *   CASCET_NETWORK=casper:casper \
  *   CASCET_FACILITATOR_KEY=/secure/fee-payer_secret_key.pem \
  *   CASCET_FACILITATOR_TOKEN=$(openssl rand -hex 32) \
  *   CASCET_SELLER_ACCOUNT_HASH=00<seller account hash> \
+ *   CASCET_ALLOWED_ASSETS=hash-8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6 \
  *   CASCET_FACILITATOR_STATE_FILE=/var/lib/cascet/facilitator-state.json \
  *   pnpm --filter @cascet/e2e facilitator
  *
