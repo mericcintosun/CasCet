@@ -1,52 +1,99 @@
 import type { SellDictionary } from "../en/sell";
 
-/** /sell metinleri (Türkçe). Kaynak: copy-deck-final.md, bölüm 5. */
+/** /sell metinleri (Türkçe). Kaynak: copy-deck-final.md bölüm 5, v5 sayfası için yeniden düzenlendi (design-v5.md §9). */
 export const sell: SellDictionary = {
   meta: {
     title: "Araçlarını yapay zekâ ajanlarına sat",
     description:
       "MCP sunucundaki her araca çağrı başına bir fiyat koy; kodunu değiştirmeden, ödemeni doğrudan Casper hesabına al.",
   },
-  heading: "Araçlarını yapay zekâ ajanlarına sat",
 
   header: {
-    eyebrow: "Veri ya da yapay zekâ aracı olan ekipler için",
-    title: "Araçlarını yapay zekâ ajanlarına sat",
-    lead: "CasCet kullanan ajanlar bir bütçeyle gelir; bu yüzden sahipleri ödeme yapmalarına izin verir. MCP sunucundaki her araca fiyat koy, ödemeni çağrı başına ve doğrudan Casper hesabına al.",
+    kicker: "Veri ya da yapay zekâ aracı olan ekipler için",
+    title: "Araçlarını yapay zekâ ajanlarına sat, <em>çağrı başına ödeme al</em>",
+    lead: "CasCet kullanan ajanlar bir bütçeyle gelir; bu yüzden sahipleri ödeme yapmalarına izin verir. <term>mcp</term> sunucundaki her araca fiyat koy, ödemeni doğrudan Casper hesabına al.",
     applyButton: "Ortaklık teklifine bak",
     diyButton: "Test ağında kendin kur",
   },
 
+  estimator: {
+    label: "Kazanç tahmini",
+    title: "Tek bir araç ne kazandırabilir?",
+    badge: "Tahmin",
+    price: "Çağrı başına fiyat",
+    live: "Herkese açık test gateway'indeki güncel fiyatlar",
+    calls: "Günlük çağrı",
+    callsInput: "Günlük çağrı sayısı",
+    callsInvalid: "0 ile {max} arasında bir tam sayı gir.",
+    perMonth: "Aylık",
+    formula: "Günde {calls} çağrı × {price} × {days} gün",
+    caption: "Bu bir tahmin, söz değil. Bugün Casper test ağında alıcılar, değeri olmayan test token'larıyla öder.",
+  },
+
   steps: {
-    eyebrow: "Satış nasıl işler",
     title: "Üç adım, <em>kodunda hiçbir değişiklik yok</em>",
-    lead: "CasCet'in gateway'i, MCP sunucunun önünde çalıştırdığın küçük bir ödeme kapısıdır. Her çağırandan ödeme ister ve çağrıyı senin sunucuna iletir.",
-    railLabel: "Üç adım",
-    stepOf: "Adım {n} / {total}",
+    lead: "CasCet'in <term>gateway|gateway'i</term>, MCP sunucunun önünde çalıştırdığın küçük bir ödeme kapısıdır. Her çağırandan ödeme ister ve çağrıyı senin sunucuna iletir.",
+    tabsLabel: "Satış nasıl işler",
     copyLabel: "gateway komutu",
+    copyHint: "Komutu kopyala",
     wrap: {
       title: "Bağla",
       body: "MCP sunucunun önüne tek bir komut: yerel (stdio) ya da uzak (Streamable HTTP). Fiyat vermediğin ve ücret alınmayanlar listesine eklemediğin araçlar gizli kalır.",
-      codeCaption: "Ücretli gateway'i çalıştır",
+      terminalTitle: "Ücretli gateway'i çalıştır",
+      sceneLabel: "Ajan gateway'e öder; gateway de çağrıyı MCP sunucuna iletir.",
+      nodes: {
+        agent: {
+          label: "Yapay zekâ ajanı",
+          note: "Sahibi, harcama limitlerini CasCet'in köprüsüyle belirlemiş bir ajan. Yalnızca bu limitlere uyan fiyatları öder.",
+        },
+        gateway: {
+          label: "CasCet gateway'i",
+          note: "Ödenmemiş bir çağrıya fiyatıyla (402 Payment Required) yanıt verir; ödeme doğrulanınca çağrıyı iletir.",
+        },
+        server: {
+          label: "MCP sunucun",
+          note: "Sunucun bugünkü haliyle kalır. Hiçbir ödeme görmez; ona yalnızca ödenmiş çağrılar ulaşır.",
+        },
+      },
+      hops: { pay: "çağrı başına öder", forward: "çağrıyı iletir" },
     },
     price: {
       title: "Fiyatla",
       body: "Her araç için, ABD doları cinsinden. Gateway her fiyatı, senin belirlediğin kurla bir token tutarına çevirir.",
       codeCaption: "cascet.config.json, kısa bir bölüm",
+      sceneLabel: "Gateway, bu bölümdeki her aracı alıcılara nasıl sunar",
+      priced: "fiyatlı",
+      free: "ücret alınmaz",
+      hidden: "gizli",
+      hiddenNote: "Fiyat vermediğin ve ücret alınmayanlar listesine eklemediğin bir araç, araç listesinde yer almaz; ona yapılan çağrı reddedilir.",
+      perCall: "çağrı başına",
+      rateLive: "Dolar başına {rate} {token}: herkese açık test gateway'inin bugünkü kuru.",
+      rateExample: "Dolar başına {rate} token'lık örnek bir kurla.",
+      limitNote:
+        "CasCet alıcıları çağrı başına en fazla ne ödeyeceklerini belirler. Bunun üstündeki bir fiyat, daha hiçbir şey imzalanmadan reddedilir; bu yüzden fiyatlarını sabit tut, değişiklikleri önceden duyur.",
     },
     paid: {
       title: "Ödemeni al",
       body: "Her ödeme, alıcının anahtarından doğrudan Casper hesabına gider. CasCet onu hiçbir zaman tutmaz.",
+      sceneLabel: "Casper'da tek bir token transferi: alıcının anahtarından senin hesabına.",
+      nodes: {
+        buyer: "Alıcının anahtarı",
+        seller: "Casper hesabın",
+        cascetNote: "para yolunda değil",
+      },
+      transfer: "Casper'da tek bir token transferi",
+      settleTitle: "Kesinleşme süresi",
+      settle: "Test ağındaki {count} ödememizde {min} ile {max} saniye arası, ortanca {median} saniye.",
+      seconds: "{n} sn",
+      median: "ortanca",
     },
-    priceLimitNote:
-      "CasCet alıcıları çağrı başına en fazla ne ödeyeceklerini belirler. Bunun üstündeki bir fiyat, daha hiçbir şey imzalanmadan reddedilir; bu yüzden fiyatlarını sabit tut, değişiklikleri önceden duyur.",
   },
 
   apply: {
-    eyebrow: "Tasarım ortakları",
-    title: "<em>Üç tasarım ortağımızdan</em> biri ol",
-    when: "Ocak–Mart 2027",
+    title: "Üç tasarım ortağımızdan biri ol. <em>Başlarken yanındayız.</em>",
     lead: "Araçlarını ajanlara satmaya başlayacak üç ekibe destek oluyor, onlardan öğreniyoruz.",
+    seats: "{count} kişilik kontenjan",
+    offerLabel: "Teklif",
     offer: {
       for: { term: "Kimler için", detail: "Ajanların tekrar tekrar çağırdığı veri ya da yapay zekâ araçlarına sahip ekipler." },
       get: {
@@ -67,12 +114,11 @@ export const sell: SellDictionary = {
   },
 
   faq: {
-    eyebrow: "SSS",
     title: "Karar vermeden önce",
     items: {
       payWith: {
         q: "Alıcılar neyle öder?",
-        a: "Bugün Casper test ağında, değeri olmayan test token'larıyla öderler. Ocak 2027'de planlanan ana ağda ise resmî Wrapped CSPR ile, doğrudan senin hesabına öderler. Fiyatları ABD doları cinsinden sen belirlersin; gateway bunları, senin belirleyip güncel tuttuğun kurla çevirir. {csprUsd}",
+        a: "Bugün Casper test ağında, değeri olmayan test token'larıyla öderler. Ana ağ henüz açılmadı; orada resmî Wrapped CSPR ile, doğrudan senin hesabına ödeyecekler. Fiyatları ABD doları cinsinden sen belirlersin; gateway bunları, senin belirleyip güncel tuttuğun kurla çevirir. {csprUsd}",
       },
       cost: {
         q: "Maliyeti ne?",
@@ -110,12 +156,16 @@ export const sell: SellDictionary = {
   },
 
   diy: {
-    eyebrow: "Kendin yap",
     title: "Tek başına mı başlamak istiyorsun?",
     lead: "Bu form, Casper test ağı için gateway'in kendi kurallarına göre kontrol edilmiş bir <code>{file}</code> dosyası ve onu çalıştıran komutları yazar. Araçlarının kodu olduğu gibi kalır.",
     note: "Kendi facilitator'ını çalıştırmak için CasCet kaynak kodunun bir kopyası, barındırılan facilitator ve resmî test Wrapped CSPR için de bir CSPR.cloud erişim anahtarı gerekir.",
     trigger: "Kendin kur (test ağı)",
     loading: "Form yükleniyor…",
+    outputs: {
+      label: "Formun sana verdikleri",
+      commands: "Onu çalıştıran komutlar",
+      buyerLink: "Alıcı kurulum bağlantısı",
+    },
   },
 
   wizard: {
