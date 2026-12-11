@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it, mock } from "node:test";
@@ -126,5 +128,32 @@ describe("upstream.headers and ${NAME} references", () => {
     assert.doesNotThrow(() => createUpstreamTransport({ ...remote, url: "https://mcp.example/mcp" }));
     assert.doesNotThrow(() => createUpstreamTransport({ ...remote, url: "http://127.0.0.1:1/mcp" }));
     assert.doesNotThrow(() => createUpstreamTransport({ type: "http", url: "http://mcp.example/mcp" }));
+  });
+
+  it("follows no redirect to another origin, so the headers never leave the configured upstream", async () => {
+    // Another port of this machine is another origin: an upstream that redirects there must not get the headers sent on.
+    const elsewhere = await startHttpUpstream();
+    const redirected: Array<string | undefined> = [];
+    const redirector = http.createServer((req, res) => {
+      redirected.push(req.headers.authorization);
+      res.writeHead(307, { location: elsewhere.url }).end();
+    });
+    await new Promise<void>(resolve => redirector.listen(0, "127.0.0.1", resolve));
+    const { port } = redirector.address() as AddressInfo;
+    try {
+      const cfg = testConfig({
+        facilitator: { url: facilitator.url },
+        upstream: { type: "http", url: `http://127.0.0.1:${port}/mcp`, headers: { Authorization: "Bearer ${UPSTREAM_TOKEN}" } },
+        pricing: { tools: {}, freeTools: ["whoami"] },
+      });
+      await assert.rejects(startGateway(cfg, options({ UPSTREAM_TOKEN: UPSTREAM_SECRET })));
+      assert.ok(redirected.length > 0, "the configured upstream was asked");
+      assert.ok(redirected.every(value => value === `Bearer ${UPSTREAM_SECRET}`));
+      assert.equal(elsewhere.requests.length, 0, "the redirect target got no request, so no header");
+    } finally {
+      redirector.closeAllConnections();
+      await new Promise<void>(resolve => redirector.close(() => resolve()));
+      await elsewhere.close();
+    }
   });
 });
