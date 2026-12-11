@@ -157,9 +157,10 @@ Every pull request to `main` runs ([`.github/workflows`](.github/workflows)):
   `cargo test --locked` and `cargo audit` for the contracts;
 - `node scripts/check-docs.mjs`: no retired or false phrases outside
   `docs/archive/`, and every command that runs or installs a `@cascet` package
-  pins the version in that package's `package.json`. Known hits in files that
-  other pull requests rewrite are listed in the script's `PENDING` list: they
-  are printed but do not fail the check yet;
+  pins the version in that package's `package.json`. The few files that name
+  the phrases in order to test for them are in the script's `PHRASE_LISTS`.
+  Known hits in files that other pull requests rewrite go into its `PENDING`
+  list: they are printed but do not fail the check yet;
 - CodeQL for TypeScript/JavaScript, Python, Rust and the workflows.
 
 The same checks also run on `main` every Monday. On Mondays the

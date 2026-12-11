@@ -15,9 +15,11 @@
 // docs/archive/ holds historical documents and is not checked. Neither is this
 // file, which has to name the phrases. Test files are skipped by the second
 // check only: they feed deliberately wrong version specs to the code they test.
-// A line that must keep a hit goes into ALLOW with the reason. Hits in the
-// files listed in PENDING, which other pull requests rewrite, are printed as
-// warnings and do not fail the check until those pull requests land.
+// A line that must keep a hit goes into ALLOW with the reason. A file that
+// names the phrases in order to keep them out of the product goes into
+// PHRASE_LISTS: the first check skips it. Hits in the files listed in PENDING,
+// which other pull requests rewrite, are printed as warnings and do not fail
+// the check until those pull requests land.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -61,10 +63,30 @@ const ALLOW = [
  * no hits left, the check says so: remove its entry, and from then on a hit
  * there fails like anywhere else.
  */
-const PENDING = [
+const PENDING = [];
+
+/**
+ * Files that name the phrases on purpose, to keep them out of the product:
+ * { file, why }. The phrase check skips these files; the version check still
+ * reads them. An entry whose file has no phrase left fails the check, so the
+ * list cannot go stale.
+ */
+const PHRASE_LISTS = [
   {
-    path: "apps/dashboard/",
-    until: "the website rebuild lands (its lib/site.ts lists these phrases for the site's own tests; exempt that list then)",
+    file: "apps/dashboard/lib/site.ts",
+    why: "BANNED_PHRASES, the list the website's tests search its constants and pages for",
+  },
+  {
+    file: "apps/dashboard/lib/i18n/banned.ts",
+    why: "the list the website's tests search every English and Turkish string for",
+  },
+  {
+    file: "apps/dashboard/lib/home-view.test.ts",
+    why: "asserts that the home page's strings contain none of the phrases",
+  },
+  {
+    file: "apps/dashboard/lib/sell-page.test.ts",
+    why: "asserts that the /sell strings contain none of the phrases",
   },
 ];
 
@@ -200,6 +222,7 @@ function checkFile(file, text, versions) {
 
 const versions = packageVersions();
 const allowUsed = new Set();
+const listUsed = new Set();
 const problems = [];
 const pendingHits = [];
 let checked = 0;
@@ -217,7 +240,12 @@ for (const file of trackedFiles()) {
   }
   if (buffer.subarray(0, 8000).includes(0)) continue; // binary
   checked++;
+  const phraseList = PHRASE_LISTS.findIndex((l) => l.file === file);
   for (const hit of checkFile(file, buffer.toString("utf8"), versions)) {
+    if (hit.kind === "phrase" && phraseList >= 0) {
+      listUsed.add(phraseList);
+      continue;
+    }
     const allowed = ALLOW.findIndex((a) => a.file === hit.file && hit.source.includes(a.text));
     if (allowed >= 0) {
       allowUsed.add(allowed);
@@ -231,6 +259,9 @@ for (const file of trackedFiles()) {
 
 ALLOW.forEach((a, i) => {
   if (!allowUsed.has(i)) problems.push({ file: a.file, line: 0, kind: "allow", message: `ALLOW entry matches nothing, remove it: "${a.text}"`, source: "" });
+});
+PHRASE_LISTS.forEach((l, i) => {
+  if (!listUsed.has(i)) problems.push({ file: l.file, line: 0, kind: "list", message: "PHRASE_LISTS entry names a file with no phrase in it (moved, deleted or reworded): update or remove the entry", source: "" });
 });
 
 const print = (p) => {
