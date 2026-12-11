@@ -36,19 +36,20 @@ This is a pnpm workspace monorepo:
 
 | Path | What it is |
 | --- | --- |
-| `packages/core` | Shared types, config schema and helpers |
-| `packages/gateway` | `cascet wrap` — puts an x402 paywall in front of an MCP server |
-| `packages/client` | `cascet connect` — paying stdio bridge for MCP hosts |
+| `packages/core` | Config schema, shared types, receipts and the payment graph |
+| `packages/gateway` | Seller side, `cascet wrap`: puts an x402 paywall in front of an MCP server, prices its tools and runs the x402 flow |
+| `packages/client` | Buyer side, `cascet connect`: the paying `fetch` with the limits, tool pinning, and the stdio bridge for MCP hosts |
 | `packages/agent` | Demo code, not a product: Claude buys tools within a fixed budget (private, not published on npm, no tests) |
 | `packages/cli` | The `cascet` command-line entry point (`init`, `wrap`, `connect`, `account-hash`) |
-| `clients/python` | Python paying client |
-| `servers/*` | Example paid MCP servers (`casper-defi-data`, `portfolio-analyst`) |
+| `clients/python` | x402 paying client for Python |
+| `servers/casper-defi-data` | The MCP server behind the public test gateway: CSPR market data, RWA prices, DeFi yields |
+| `servers/portfolio-analyst` | A paid MCP server that buys from `casper-defi-data` (a cascade) |
 | `apps/dashboard` | The website, [cascet.vercel.app](https://cascet.vercel.app) (Next.js) |
-| `contracts` | Odra (Rust) smart contracts + deploy CLI |
-| `tools/e2e` | Self-hosted x402 facilitator and the end-to-end demos |
-| `tools/discord` | Unused July 2026 script that sets up a Discord server. CasCet has no Discord or Telegram; questions go to GitHub issues |
-| `examples` | Wrapping a third-party MCP server, end to end on testnet |
-| `registry` | MCP Registry listing (`server.json`) |
+| `contracts` | Odra 2.9.1 smart contracts (`ReceiptRegistry`, `RevenueSplit`, `CascadeController`, `PaymentChannel`, `DemoToken`) and their deploy CLI; `external/` holds the contract CasCet deploys as CX402 ([details](contracts/README.md)) |
+| `tools/e2e` | CasCet's own x402 facilitator and the end-to-end demos |
+| `tools/discord` | Unused July 2026 script that sets up a Discord server. CasCet has no Discord or Telegram community; questions go to GitHub issues |
+| `examples/wrap-third-party` | Wrapping the official `server-everything` MCP server, end to end on testnet |
+| `registry` | The MCP Registry entry for the public test gateway (`server.json`) |
 | `docs` | Buyer and seller guides, architecture, on-chain record, testing playbook, and the archived July 2026 buildathon docs ([index](docs/README.md)) |
 
 ## Getting started
@@ -84,7 +85,7 @@ has a dry run.
 | `gen-keys` | writes throwaway ed25519 keys (`agent`, `analyst`, `seller-data`, `seller-analyst`) to `tools/e2e/keys/`, mode 600, and skips any that exist | none |
 | `demo` | a cascade: the agent pays $0.10 for `analyze_portfolio`, which buys data tools from a second gateway. Every hop settles in CX402 (CasCet test token) through CasCet's own facilitator and is recorded in the testnet `ReceiptRegistry`. The run fails unless at least three downstream payments link to the root payment | testnet |
 | `demo-real` | one paid call in CX402, settled by CasCet's own facilitator; prints the gas, refund and net cost of each transaction | testnet |
-| `demo-real-wcspr` | the same in official Wrapped CSPR. With `CASCET_FACILITATOR=hosted` and `CSPR_CLOUD_TOKEN` it settles through the hosted CSPR.cloud facilitator instead | testnet |
+| `demo-real-wcspr` | the same in official Wrapped CSPR, settled by CasCet's own facilitator. With `CASCET_FACILITATOR=hosted` it currently stops before signing, because it looks for the hosted fee payer where `/supported` no longer lists it (see [`docs/testing-playbook.md`](docs/testing-playbook.md)) | testnet |
 | `agent` | Claude buys data tools within a fixed budget, through the Anthropic API (`ANTHROPIC_API_KEY`) | testnet |
 | `connect-demo` | Claude Code (`claude -p`, logged in on a Max or Pro plan) buys the same tools through `cascet connect` | testnet |
 | `demo-real-mainnet` | one payment on Casper mainnet in CasCet's own token, not Wrapped CSPR. It does not read `contracts/keys/`: it takes `CASCET_FACILITATOR_KEY`, `CASCET_FACILITATOR_TOKEN`, `CASCET_FACILITATOR_STATE_FILE` and, for receipts on chain, `CASCET_RECORDER_KEY` from the environment. See [`docs/mainnet-readiness.md`](docs/mainnet-readiness.md) | mainnet |
@@ -150,7 +151,9 @@ Every pull request to `main` runs ([`.github/workflows`](.github/workflows)):
   `cargo audit` for the contracts;
 - `node scripts/check-docs.mjs`: no retired or false phrases outside
   `docs/archive/`, and every command that runs or installs a `@cascet` package
-  pins the version in that package's `package.json`;
+  pins the version in that package's `package.json`. Known hits in files that
+  other pull requests rewrite are listed in the script's `PENDING` list: they
+  are printed but do not fail the check yet;
 - CodeQL for TypeScript/JavaScript, Python, Rust and the workflows.
 
 ## Dependencies

@@ -1,9 +1,16 @@
 # Seller guide (testnet)
 
 This guide shows how to charge per call for an MCP server you run, with `cascet wrap` from
-`@cascet/cli@0.1.1`. Everything here works on Casper testnet today. Mainnet is planned for
-January 2027 with invited design partners, paid in official Wrapped CSPR:
-[become a design partner](https://cascet.vercel.app/sell#apply).
+`@cascet/cli@0.1.1`. It is for Casper testnet. The path through CasCet's self-hosted
+facilitator works there today: the public test gateway runs on it, and its payments from
+November 2026 are listed in
+[the on-chain record](onchain.md#payments-to-the-public-test-gateway-november-2026). The
+path through the hosted CSPR.cloud facilitator is not proven yet: CasCet has not yet
+recorded a payment in official Wrapped CSPR through it. The first one will be listed in
+[the on-chain record](onchain.md).
+
+Mainnet is planned for January 2027 with invited design partners, paid in official Wrapped
+CSPR: [become a design partner](https://cascet.vercel.app/sell#apply).
 
 A few terms, explained once:
 
@@ -22,8 +29,11 @@ from the buyer to the seller.
 
 ## What you need
 
-- Node.js 20 or later, on macOS or Linux (on Windows, use WSL).
+- Node.js 22 or later (CI tests Node 24), on macOS or Linux (on Windows, use WSL).
 - Your account hash: `npx -y @cascet/cli@0.1.1 account-hash <your public key>` prints it.
+  No key yet? Make one with the command in the [buyer guide](buyers.md#make-a-key), with
+  another file name, such as `~/.cascet/seller.pem`. Keep that file: it controls the money
+  you receive.
 - An MCP server to wrap: a program that speaks MCP over stdio, or a Streamable HTTP URL.
 - A facilitator. There are two, and they settle different tokens:
 
@@ -61,12 +71,15 @@ To be paid in official Wrapped CSPR through the hosted facilitator instead, star
 and read [its notes](../examples/wrap-third-party/README.md#variant-wrapped-cspr-through-the-hosted-facilitator).
 The access key goes in `facilitator.apiKey`, as plain text, so keep that file private and
 out of git. Keep `settlement.nodeUrl` set: the gateway reads a Casper node to check each
-payment before the hosted facilitator verifies it.
+payment before the hosted facilitator verifies it. CasCet has not yet recorded a payment
+through this path, so test it with a small amount first.
 
 ## Run the self-hosted facilitator
 
 You need git and pnpm 10 (`corepack enable` sets up the version the repository pins). Use a
-fee-payer key that is not your payTo account:
+fee-payer key that is not your payTo account. To make one, run the key command from the
+[buyer guide](buyers.md#make-a-key) with another file name, such as
+`~/.cascet/fee-payer.pem`:
 
 ```sh
 git clone https://github.com/mericcintosun/CasCet.git && cd CasCet
@@ -177,7 +190,8 @@ and [a CX402 settle](https://testnet.cspr.live/transaction/9872b4744ce49fc5fec5b
 - A new `tokensPerUsd` changes the amount in tokens without changing the description, but
   buyers' per-call caps still apply.
 
-So tell your buyers before you change a price.
+So tell your buyers before you change a price, and point them to
+[When a tool is held back](buyers.md#when-a-tool-is-held-back).
 
 ## Speed
 
@@ -200,8 +214,8 @@ names are not. If that matters to you, block `/receipts` at your proxy.
 ## Mainnet
 
 Mainnet is planned for January 2027 with invited design partners, paid in official Wrapped
-CSPR. No payment in official Wrapped CSPR has been settled on mainnet yet. csprUSD is still
-in development, with no confirmed mainnet launch date or timeline.
+CSPR. CasCet has not yet settled a payment in official Wrapped CSPR on mainnet. csprUSD is
+still in development, with no confirmed mainnet launch date or timeline.
 Design partners get free setup by the maintainer, help with pricing, a feedback call every
 two weeks, and results published together with their OK.
 [Become a design partner](https://cascet.vercel.app/sell#apply).

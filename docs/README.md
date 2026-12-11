@@ -1,7 +1,8 @@
 # CasCet documentation
 
 Start with the part that matches what you want to do. [How CasCet works](architecture.md)
-explains the parts and how a paid call flows through them.
+explains the parts and how a paid call flows through them, and its
+[roadmap](architecture.md#roadmap) says what is planned.
 
 ## Use it as a buyer
 
@@ -53,17 +54,5 @@ explains the parts and how a paid call flows through them.
 
 ## Archive
 
-Written for the Casper Agentic Buildathon in July 2026 and kept for the record in
-[`archive/buildathon-2026/`](archive/buildathon-2026/). They are not updated and may be out of
-date.
-
-- [BUIDL details](archive/buildathon-2026/buidl-details.md) and
-  [BUIDL page](archive/buildathon-2026/buidl-page.md)
-- [Submission pack](archive/buildathon-2026/submission.md)
-- [Final round plan](archive/buildathon-2026/final-round-plan.md)
-- [YouTube demo](archive/buildathon-2026/youtube.md)
-- [Launch kit](archive/buildathon-2026/launch-kit.md)
-- [Discord setup and MCP handoff](archive/buildathon-2026/discord-mcp-handoff.md). CasCet has
-  no Discord or Telegram community.
-- [Decision log](archive/buildathon-2026/decisions.md): the July 2026 design decisions. Its
-  positioning entries are retired.
+Buildathon documents (July 2026), kept for the record and not updated:
+[archive/buildathon-2026](archive/buildathon-2026/).

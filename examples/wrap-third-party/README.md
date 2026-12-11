@@ -138,7 +138,10 @@ tools for the official testnet Wrapped CSPR (WCSPR,
 `hash-3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e`, a
 `cep3009-value` token: its `transfer_with_authorization` takes `value`), settled
 by the hosted CSPR.cloud facilitator, on port 4411. No fee payer of your own is
-needed: the hosted facilitator pays the gas.
+needed: the hosted facilitator pays the gas. CasCet has not yet recorded a
+payment in Wrapped CSPR through the hosted facilitator, so test this variant
+with a small amount first. The first such payment will be listed in
+[`docs/onchain.md`](../../docs/onchain.md).
 
 - Put your CSPR.cloud access key in `facilitator.apiKey`. The gateway sends it
   raw in the `Authorization` header (`"authScheme": "raw"`; the hosted

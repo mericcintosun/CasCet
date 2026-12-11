@@ -6,6 +6,8 @@
 
 **Let your AI agent pay, without losing control.**
 
+</div>
+
 CasCet lets AI agents pay for MCP tools one call at a time on Casper, but only to the
 sellers, in the tokens and up to the amounts their owner allows. Sellers put a per-call
 price in front of an existing MCP server with no code changes.
@@ -25,18 +27,25 @@ audited ([SECURITY.md](SECURITY.md)).
 
 [Try it](#try-it-on-testnet) · [Set your limits](https://cascet.vercel.app/connect?preset=public-test) · [Paid tools](https://cascet.vercel.app/tools) · [Sell your tools](https://cascet.vercel.app/sell) · [Docs](docs/README.md) · [Security](SECURITY.md)
 
-</div>
-
 ## Try it on testnet
 
-On Casper testnet. See your limit refuse a payment before you fund anything.
+See your limit refuse a payment before you fund anything. You need Node.js 22 or later and
+Claude Code, on macOS or Linux (on Windows, use WSL). MCP, the Model Context Protocol, is
+how AI apps such as Claude Code connect to tools.
+
+**1. Make a throwaway key for your agent,** outside your projects. It needs no funds yet,
+and the command prints its public key:
 
 ```sh
-# 1. A throwaway key for your agent, outside your projects. No funds needed yet.
 mkdir -p -m 700 ~/.cascet && node -e "const c=require('node:crypto'),f=require('node:fs');const{privateKey:k,publicKey:p}=c.generateKeyPairSync('ed25519');f.writeFileSync(process.argv[1],k.export({type:'pkcs8',format:'pem'}),{mode:0o600,flag:'wx'});console.log('public key: 01'+p.export({type:'spki',format:'der'}).subarray(-32).toString('hex'))" ~/.cascet/agent.pem
+```
 
-# 2. Add the bridge to Claude Code with all four limits:
-#    this seller, test Wrapped CSPR, at most 1 per call and 60 per session.
+**2. Add the bridge to Claude Code.** The bridge is `cascet connect`, a small program that
+your MCP host (here Claude Code) starts. It signs each payment, but only within your limits.
+This command sets all four: this seller, test Wrapped CSPR (WCSPR), at most 1 WCSPR per call
+and 60 WCSPR per session.
+
+```sh
 claude mcp add cascet \
   -e CASCET_KEY_PATH=$HOME/.cascet/agent.pem \
   -e CASCET_NETWORK=casper:casper-test \
@@ -45,20 +54,19 @@ claude mcp add cascet \
   -e CASCET_MAX_PER_CALL=1000000000 \
   -e CASCET_MAX_SESSION=60000000000 \
   -- npx -y @cascet/cli@0.1.1 connect https://cascet.mericcintosun.com/mcp
-
-# 3. Ask Claude: "What is the CSPR price?"
-#    The tool costs 5.85 test WCSPR and your limit is 1 per call,
-#    so the bridge refuses. Nothing is signed.
 ```
+
+**3. Start `claude` in this folder** (restart it if it is already open), and ask: "What is
+the CSPR price?" The tool costs 5.85 test WCSPR and your limit is 1 WCSPR per call, so the
+bridge refuses. Nothing is signed.
 
 To make a paid call, [request test tokens](https://github.com/mericcintosun/CasCet/issues/new?template=testnet_tokens.yml)
 for the public key that step 1 printed. Then run `claude mcp remove cascet`, run step 2
 again with `CASCET_MAX_PER_CALL=12000000000` (12 WCSPR), and ask again. Amounts are in the
 token's smallest unit: 1000000000 = 1 WCSPR. `claude mcp add` saves the server for the
-folder you run it in, so start `claude` there. For Cursor and other MCP hosts,
+folder you run it in. For Cursor and other MCP hosts,
 [the setup page](https://cascet.vercel.app/connect?preset=public-test) writes the same setup
-as JSON, and the [buyer guide](docs/buyers.md) explains each step. Works on macOS and Linux;
-on Windows, use WSL.
+as JSON, and the [buyer guide](docs/buyers.md) explains each step.
 
 ## Selling tools?
 
@@ -77,7 +85,10 @@ request against them before it signs:
 | Who the agent may pay | `CASCET_ALLOWED_PAYTO` | a request that names any other seller |
 | In which token | `CASCET_ALLOWED_ASSETS` | a request to pay in any other token |
 | How much per call | `CASCET_MAX_PER_CALL` | a price above it |
-| How much per session | `CASCET_MAX_SESSION` | any payment once the session total for that token is used up |
+| How much per session | `CASCET_MAX_SESSION` | a payment that would take the session total for that token above it |
+
+A session is one run of the bridge: it starts when your MCP host starts `cascet connect`
+and ends when the host stops it.
 
 When a rule fails the bridge does not sign, and the agent gets an error instead of a
 charge (`payment refused: price 2000000000 exceeds the per-call budget 1000000000`).
@@ -91,31 +102,37 @@ What these limits are, and are not:
 - They can be switched off on purpose (`--allow-any-seller`, `--allow-unlimited-budget`).
 
 All settings are in [`packages/cli/README.md`](packages/cli/README.md), and
-[cascet.vercel.app/connect](https://cascet.vercel.app/connect) builds the command for you.
-
-A session is one run of the bridge: it starts when your MCP host starts `cascet connect`
-and ends when the host stops it.
+[the setup page](https://cascet.vercel.app/connect?preset=public-test) builds the command for
+you.
 
 Who the limits protect you from: a seller or gateway that asks for a higher price, another
 payee or another token than you allowed; tool definitions that change after you first
-connect (the bridge holds a changed tool back until you accept it); and an agent stuck in a
+connect (the bridge holds a changed tool back
+[until you accept it](docs/buyers.md#when-a-tool-is-held-back)); and an agent stuck in a
 loop. They do not protect you from an agent that can run commands as your OS user: it can
 read the key file or edit its own limits. Keep the key out of its reach, as the
 [buyer guide](docs/buyers.md#keep-the-key-away-from-the-agent) explains.
 
-## For sellers
+## How sellers get paid
 
 - `cascet wrap` fronts your MCP server, a local process or a Streamable HTTP URL. You set
   a price in USD per tool. Tools you neither price nor list as free stay hidden.
-- Buyers pay you per call, straight to your account (`payTo`), with a signed
-  `transfer_with_authorization` that a facilitator settles on Casper. CasCet is free,
-  open-source software (Apache-2.0) and takes no fee. Payments go straight from the buyer
-  to the seller.
+- Buyers pay you per call, straight to your account (`payTo`). The buyer signs a
+  `transfer_with_authorization`, a token transfer that someone else submits, and a
+  facilitator settles it on Casper. A facilitator is the service that submits the signed
+  payment to Casper and pays the network fee. CasCet is free, open-source software
+  (Apache-2.0) and takes no fee. Payments go straight from the buyer to the seller.
+- CasCet speaks x402 version 2 over HTTP. x402 is a protocol for paying per HTTP request. A
+  gateway takes payments on `POST /mcp` and, for plain x402 clients, on
+  `POST /tools/<tool name>`. x402's MCP transport (`_meta["x402/payment"]`) is not
+  supported yet. Details: [Compatibility](docs/architecture.md#compatibility).
 - Mainnet payments are planned in official Wrapped CSPR. csprUSD is still in development,
   with no confirmed mainnet launch date or timeline.
-- On testnet today you need either a CSPR.cloud access key (the hosted facilitator) or a
-  CasCet checkout with a funded fee-payer key (CasCet's self-hosted facilitator). The
-  [seller guide](docs/sellers.md) covers both.
+- On testnet today you need either a CasCet checkout with a funded fee-payer key
+  (CasCet's self-hosted facilitator, which the public test gateway uses) or a CSPR.cloud
+  access key (the hosted facilitator). CasCet has not yet recorded a payment in official
+  Wrapped CSPR through the hosted facilitator. The [seller guide](docs/sellers.md) covers
+  both.
 
 ## Docs
 
@@ -124,7 +141,8 @@ read the key file or edit its own limits. Keep the key out of its reach, as the
 | Let your agent pay | [Buyer guide](docs/buyers.md) |
 | Sell your tools | [Seller guide (testnet)](docs/sellers.md) |
 | See how the parts fit | [Architecture](docs/architecture.md) |
-| Run a facilitator | [Facilitator operations](docs/mainnet-readiness.md#3-facilitator-operations-mainnet) |
+| See the plan | [Roadmap](docs/architecture.md#roadmap) |
+| Run a facilitator | [CasCet's own facilitator on testnet](docs/sellers.md#run-the-self-hosted-facilitator) |
 | Check the chain | [On-chain record](docs/onchain.md) |
 | Find anything else | [Docs index](docs/README.md) |
 
@@ -142,7 +160,7 @@ audit is planned. Report a vulnerability privately, as [SECURITY.md](SECURITY.md
 Official channels: this repository, the `@cascet` packages on npm (version 0.1.1 is
 published with npm provenance; 0.1.0 is deprecated), [cascet.vercel.app](https://cascet.vercel.app),
 the test gateway at `cascet.mericcintosun.com`, and [@cascet_xyz](https://x.com/cascet_xyz)
-on X. There is no CasCet Discord or Telegram.
+on X. CasCet has no Discord or Telegram community.
 
 ## License
 
@@ -151,5 +169,4 @@ on X. There is no CasCet Discord or Telegram.
 ---
 
 Background: CasCet took
-[2nd place in the Casper Agentic Buildathon 2026](https://dorahacks.io/hackathon/casper-agentic-buildathon-finals/winner)
-and is part of [Casper Forward Cohort 1](https://forward.casper.network/teams).
+[2nd place in the Casper Agentic Buildathon 2026](https://dorahacks.io/hackathon/casper-agentic-buildathon-finals/winner).

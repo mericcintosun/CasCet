@@ -257,10 +257,9 @@ with `contracts/keys/deployer_secret_key.pem` unless you pass
    reverts the transfer and burns its gas limit); for a token without an Odra
    `balances` dictionary, `--skip-balance-check` sends without that check.
 
-3. Pay in WCSPR:
+3. Pay in WCSPR, settled by CasCet's own facilitator:
 
    ```bash
-   CASCET_FACILITATOR=hosted CSPR_CLOUD_TOKEN=<CSPR.cloud access key> \
    pnpm --filter @cascet/e2e demo-real-wcspr
    ```
 
@@ -273,7 +272,7 @@ with `contracts/keys/deployer_secret_key.pem` unless you pass
    | | `self` (default) | `hosted` |
    | --- | --- | --- |
    | `legacy` (default) | the original demo | refused: the hosted facilitator sends `value` |
-   | `wcspr` | settles through the self-hosted facilitator, which sends `value` | needs `CSPR_CLOUD_TOKEN` |
+   | `wcspr` | settles through the self-hosted facilitator, which sends `value` | needs `CSPR_CLOUD_TOKEN`, and stops before signing today (see below) |
 
    The gateway sends `CSPR_CLOUD_TOKEN` to the hosted facilitator raw in the
    `Authorization` header (`facilitator.authScheme: "raw"`, never `Bearer`).

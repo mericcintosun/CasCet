@@ -16,7 +16,8 @@ A few terms, explained once:
 - **Raw units**: a token's smallest unit. Wrapped CSPR (WCSPR) has 9 decimals, so
   1 WCSPR = 1000000000 raw units. Every amount you set is in raw units.
 
-You need Node.js 20 or later. It works on macOS and Linux; on Windows, use WSL.
+You need Node.js 22 or later (CI tests Node 24). It works on macOS and Linux; on Windows,
+use WSL.
 
 ## Make a key
 
@@ -113,7 +114,8 @@ Other settings:
 
 Every setting and flag is listed in [`packages/cli/README.md`](../packages/cli/README.md).
 [The setup page](https://cascet.vercel.app/connect?preset=public-test) builds the full
-command or JSON for you, in your browser.
+command or JSON for you, in your browser. It starts at 1 WCSPR per call, so your first call
+is refused; raise the limit to 12 WCSPR (12000000000) to pay.
 
 ## Add the bridge to your MCP host
 
@@ -221,7 +223,8 @@ They do:
 - hold back a tool whose definition changed since the bridge first saw it, or that appeared
   later. The bridge withholds it from the agent, will not call or pay for it, and prints the
   new text and its sha256 to its log. After you read it, you accept that exact version by
-  starting the bridge once with `--accept-tool-changes=<sha256>`. The fingerprint covers the
+  starting the bridge once with `--accept-tool-changes=<sha256>`, as
+  [When a tool is held back](#when-a-tool-is-held-back) shows. The fingerprint covers the
   tool's name, title, description, input and output schemas, and annotations. A CasCet
   gateway writes each tool's USD price into its description, so a new USD price also holds
   the tool back.
@@ -236,8 +239,40 @@ They do not:
 - cover payments made any other way than through this bridge.
 
 When a limit refuses a payment, nothing is signed. The agent gets an error that names the
-reason, and the bridge writes it to its log (standard error), which most MCP hosts keep with
-their MCP server logs.
+reason, and the bridge also writes it to its log (standard error).
+
+## When a tool is held back
+
+When a seller changes a tool, for example its price, the bridge holds that tool back. The
+agent sees only a note that the tool is quarantined, and the bridge will not call it or pay
+for it. To review the change and accept it:
+
+1. Run the bridge once in a terminal, with the same settings and gateway URL as in your MCP
+   host (including `CASCET_TOOL_PINS`, if you set it there), and send it one request for
+   the tool list. For the public test gateway:
+
+   ```sh
+   echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | \
+     CASCET_KEY_PATH=$HOME/.cascet/agent.pem \
+     CASCET_NETWORK=casper:casper-test \
+     CASCET_ALLOWED_PAYTO=005a108dce38c8ea5846ee7090691d00ff0875a7cf7ef4a624ec4d24733221a107 \
+     CASCET_ALLOWED_ASSETS=3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e \
+     CASCET_MAX_PER_CALL=12000000000 \
+     CASCET_MAX_SESSION=60000000000 \
+     npx -y @cascet/cli@0.1.1 connect https://cascet.mericcintosun.com/mcp > /dev/null
+   ```
+
+   The bridge signs nothing for this. Its log shows the old and the new text of each tool
+   it holds back, and the exact flag that accepts it: `--accept-tool-changes=<sha256>`.
+2. If you trust the new text, run the same command again with that flag added after the
+   gateway URL. The bridge saves the new version in its pin file (`~/.cascet/tool-pins.json`
+   unless you set `CASCET_TOOL_PINS`) and says that you can remove the flag.
+3. Restart the bridge in your MCP host, so that it reads the pin file again. In Claude Code,
+   reconnect `cascet` from `/mcp`, or restart `claude`. In other hosts, restart the host.
+
+The flag accepts only the versions it names: any other change stays held back, even while
+the flag is set. The steps use a terminal because the bridge writes its log to standard
+error, and MCP hosts differ in where they show that output.
 
 ## Pay from your own x402 client
 

@@ -255,7 +255,8 @@ facilitator (`pnpm --filter @cascet/e2e facilitator`; see
 example). The official Wrapped CSPR takes `value`, so a seller who accepts it
 can use either facilitator (see the
 [Wrapped CSPR variant](../examples/wrap-third-party/README.md#variant-wrapped-cspr-through-the-hosted-facilitator)
-of the same example).
+of the same example). CasCet has not yet recorded a payment in Wrapped CSPR
+through the hosted facilitator; the first one will be listed here.
 
 ## Build and deploy the contracts
 

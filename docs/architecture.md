@@ -168,21 +168,8 @@ which works with what it already bought. How to run it:
 
 ## Repository layout
 
-| Path | What |
-|---|---|
-| [`packages/core`](../packages/core) | config schema, shared types, receipts and the payment graph |
-| [`packages/client`](../packages/client) | buyer side: the paying `fetch` with the limits, tool pinning, the stdio bridge |
-| [`packages/gateway`](../packages/gateway) | seller side: wraps an MCP server, prices tools, runs the x402 flow |
-| [`packages/cli`](../packages/cli) | the `cascet` command: `init`, `wrap`, `connect`, `account-hash` |
-| [`packages/agent`](../packages/agent) | the demo autonomous buyer (private, not published) |
-| [`clients/python`](../clients/python) | x402 paying client for Python |
-| [`servers/casper-defi-data`](../servers/casper-defi-data) | the MCP server behind the public test gateway: CSPR market data, RWA prices, DeFi yields |
-| [`servers/portfolio-analyst`](../servers/portfolio-analyst) | a paid MCP server that buys from `casper-defi-data` (a cascade) |
-| [`apps/dashboard`](../apps/dashboard) | the website, [cascet.vercel.app](https://cascet.vercel.app) |
-| [`contracts`](../contracts) | Odra 2.9.1 contracts (`ReceiptRegistry`, `RevenueSplit`, `CascadeController`, `PaymentChannel`, `DemoToken`) and the CX402 token build |
-| [`tools/e2e`](../tools/e2e) | CasCet's own facilitator and the end-to-end demos |
-| [`examples/wrap-third-party`](../examples/wrap-third-party) | wrapping the official `server-everything` MCP server on testnet |
-| [`registry`](../registry) | the MCP Registry entry for the public test gateway |
+Every folder and what it holds is listed once, in
+[CONTRIBUTING.md](../CONTRIBUTING.md#repository-layout).
 
 Built with TypeScript on Node.js (pnpm workspaces), `@x402/core` and `@x402/casper` 2.29,
 the MCP TypeScript SDK, Next.js 15 for the website, Python for the second client, and Rust
