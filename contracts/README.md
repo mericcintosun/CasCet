@@ -1,7 +1,7 @@
 # cascet_contracts
 
 CasCet's Odra smart contracts on Casper — the on-chain layer for paid MCP over
-x402. Five contracts on Odra 2.11.0 with 54 unit tests, which run both in Odra's
+x402. Five contracts on Odra 2.12.0 with 54 unit tests, which run both in Odra's
 mock VM and on the Casper execution engine against the built wasm. The two
 tests whose names end in `_mockvm_only` need a test-only re-entrant token that
 has no wasm; on the Casper engine they return early, so they only run in the
