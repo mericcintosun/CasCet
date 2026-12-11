@@ -10,7 +10,7 @@ import { EXAMPLE_TOOL_PRICE_RAW, PRESET_LIMITS_RAW } from "./home-content";
 import { LIMIT_IDS } from "./playground/session";
 
 /**
- * The anchors of the homepage. HOW_IT_WORKS_ID (components/site-nav.ts) is "how-it-works". "try-it" is the closing
+ * The anchors of the homepage. HOW_IT_WORKS_ID (lib/site-nav.ts) is "how-it-works". "try-it" is the closing
  * band, where the visitor starts on the test network; the command palette and other pages link to all of them.
  */
 export const HOME_IDS = { limits: "limits", tryIt: "try-it", sellers: "for-sellers", faq: "faq" } as const;

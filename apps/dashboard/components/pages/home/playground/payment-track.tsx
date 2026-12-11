@@ -4,7 +4,7 @@ import * as React from "react";
 import * as m from "motion/react-m";
 import { animate, useMotionValue, useTransform, type MotionValue } from "motion/react";
 import { Check } from "lucide-react";
-import { LogoMark } from "@/components/logo";
+import { LogoMark } from "@/components/site/logo";
 import { DURATION, EASE, SPRING } from "@/lib/motion/tokens";
 import { FLIGHT, stepSeconds, type FlightStep } from "@/lib/playground/choreography";
 import type { GateMark } from "@/lib/playground/session";

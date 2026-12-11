@@ -53,7 +53,7 @@ test("the page's wording never uses a banned phrase", () => {
 
 test("the section headings name the network and say mainnet is planned, never open", () => {
   assert.equal(networkHeading("casper:casper-test"), "Casper testnet · test tokens with no value");
-  assert.equal(networkHeading("casper:casper"), "Casper mainnet · planned for January 2027");
+  assert.equal(networkHeading("casper:casper"), "Casper mainnet · not live yet");
 });
 
 test("the public test gateway's card links to its /connect preset and shows the live checks", () => {

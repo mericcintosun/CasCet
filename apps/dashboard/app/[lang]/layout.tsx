@@ -5,9 +5,9 @@ import { GeistMono } from "geist/font/mono";
 import { I18nProvider } from "@/components/i18n/i18n-provider";
 import { MotionProvider } from "@/components/motion/motion-provider";
 import { GlossaryProvider } from "@/components/shared/glossary-term";
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
-import { ThemeProvider } from "@/components/theme-provider";
+import { SiteFooter } from "@/components/site/site-footer";
+import { SiteHeader } from "@/components/site/site-header";
+import { ThemeProvider } from "@/components/site/theme-provider";
 import { LANGS, isLang, readLang } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { rootMetadata } from "@/lib/i18n/metadata";
@@ -60,7 +60,7 @@ export default async function LangLayout({ children, params }: LayoutParams & { 
           <I18nProvider lang={lang} ui={t.ui}>
             <MotionProvider>
               <GlossaryProvider glossary={dictionary.glossary}>
-                <SiteHeader t={{ nav: t.nav, cta: t.cta }} />
+                <SiteHeader t={{ nav: t.nav, cta: t.cta, palette: t.palette }} />
                 <main id="main" tabIndex={-1} className="focus:outline-none">
                   {children}
                 </main>

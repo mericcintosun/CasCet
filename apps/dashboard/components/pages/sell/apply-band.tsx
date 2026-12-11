@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowUpRight, Coins } from "lucide-react";
 import { Reveal } from "@/components/landing/reveal";
 import { SmartLink } from "@/components/links";
-import { LogoMark } from "@/components/logo";
+import { LogoMark } from "@/components/site/logo";
 import { rich } from "@/components/i18n/rich";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
