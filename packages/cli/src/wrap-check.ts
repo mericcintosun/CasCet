@@ -13,8 +13,10 @@ import {
   usdPriceToTokenUnits,
   type CascetConfig,
   type ResolvedAsset,
+  shellQuote,
   type ToolPrice,
 } from "@cascet/core";
+import { CSPR_CLOUD_TOKEN_REFERENCE } from "./init-template.js";
 
 /** Config issues reported by zod, one per line with its path. */
 export function formatConfigIssues(issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }>): string {
@@ -43,7 +45,7 @@ export function payToWarnings(cfg: Pick<CascetConfig, "payTo">): string[] {
     `WARNING: payTo ${cfg.payTo} is a contract package (e.g. a RevenueSplit), not an account hash. CasCet's ` +
       "self-hosted facilitator refuses contract-package payees; facilitators built on @make-software/casper-x402 " +
       "1.0.0 settle every payTo as an account hash, so this revenue would be credited to an account nobody controls; " +
-      'and CasCet buyers refuse to pay a contract-package payee. Use your account hash ("npx @cascet/cli account-hash ' +
+      'and CasCet buyers refuse to pay a contract-package payee. Use your account hash (run "cascet account-hash ' +
       '<public-key>") until a facilitator supports contract payees.',
   ];
 }
@@ -82,11 +84,18 @@ export function facilitatorWarnings(
 }
 
 /**
+ * Names of `upstream.env` variables that usually hold a secret (an API key, a
+ * token, a password, credentials), such as CHAINGPT_API_KEY or DB_PASSWORD.
+ */
+const SECRET_ENV_NAME = /KEY|TOKEN|SECRET|PASS|AUTH|CRED|BEARER|COOKIE/i;
+
+/**
  * Startup warning when group or others can read the config file and it holds
- * values written out where a secret goes: a facilitator `apiKey`, or an
- * `upstream.headers` value, without a `${NAME}` reference. It names the
- * fields, never their values. POSIX permissions only (Windows has no mode
- * bits to check).
+ * values written out where a secret goes, without a `${NAME}` reference: a
+ * facilitator `apiKey`, an `upstream.headers` value of an http upstream, or an
+ * `upstream.env` value of a stdio upstream whose name looks secret
+ * ({@link SECRET_ENV_NAME}). It names the fields, never their values. POSIX
+ * permissions only (Windows has no mode bits to check).
  */
 export function literalSecretWarnings(
   cfg: Pick<CascetConfig, "upstream" | "facilitator"> & Partial<Pick<CascetConfig, "facilitators">>,
@@ -106,13 +115,17 @@ export function literalSecretWarnings(
     for (const [name, value] of Object.entries(cfg.upstream.headers ?? {})) {
       if (!hasEnvReference(value)) fields.push(`upstream.headers.${name}`);
     }
+  } else {
+    for (const [name, value] of Object.entries(cfg.upstream.env ?? {})) {
+      if (SECRET_ENV_NAME.test(name) && !hasEnvReference(value)) fields.push(`upstream.env.${name}`);
+    }
   }
   if (fields.length === 0) return [];
   const mode = (file.mode & 0o777).toString(8).padStart(3, "0");
   return [
     `WARNING: ${file.path} is readable by group or others (mode ${mode}) and holds ${fields.join(", ")} written out: ` +
-      'keep secrets in the gateway\'s environment and refer to them (for example "apiKey": "${CSPR_CLOUD_TOKEN}"), ' +
-      `or run chmod 600 ${file.path}.`,
+      `keep secrets in the gateway's environment and refer to them (for example "apiKey": "${CSPR_CLOUD_TOKEN_REFERENCE}"), ` +
+      `or run chmod 600 ${shellQuote(file.path)}.`,
   ];
 }
 

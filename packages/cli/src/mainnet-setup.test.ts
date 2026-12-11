@@ -14,7 +14,7 @@ import {
   NETWORK_CASPER_MAINNET,
   resolveConfigEnv,
 } from "@cascet/core";
-import { CASPER_MAINNET_NODE_URL, CSPR_CLOUD_KEY_REFERENCE, initTemplate, MAINNET_WCSPR } from "./init-template.js";
+import { CASPER_MAINNET_NODE_URL, CSPR_CLOUD_TOKEN_REFERENCE, initTemplate, MAINNET_WCSPR } from "./init-template.js";
 import { formatConfigIssues, literalSecretWarnings, priceLines, settleFeeWarnings, wrapWarnings } from "./wrap-check.js";
 
 /**
@@ -31,7 +31,7 @@ const CLI = fileURLToPath(new URL("./cli.ts", import.meta.url));
 const TSX = import.meta.resolve("tsx");
 const ACCOUNT_HASH = `00${"a1".repeat(32)}`;
 const PUBLIC_URL = "https://mcp.example.com";
-/** Stands for a CSPR.cloud access key written out in the file; not a key. */
+/** Stands for a CSPR.cloud access token written out in the file; not a token. */
 const LITERAL_KEY = "literal-cspr-cloud-key-5e0b";
 
 type Json = Record<string, any>;
@@ -43,6 +43,15 @@ const mainnetExample = (): Json =>
 
 /** What every seller fills in: the payTo account hash and the HTTPS origin buyers reach. */
 const withSeller = (config: Json): Json => ({ ...config, payTo: ACCOUNT_HASH, publicUrl: PUBLIC_URL });
+
+/**
+ * The rate every seller sets by hand: how many WCSPR make 1 USD (1 / the CSPR
+ * price in USD). Neither the example nor the template ships one.
+ */
+const withRate = (config: Json, tokensPerUsd: number): Json => ({ ...config, asset: { ...(config.asset as Json), tokensPerUsd } });
+
+/** The example as a seller fills it in, at 673 WCSPR per USD (the CSPR price of 2026-12-11). */
+const filledExample = (): Json => withRate(withSeller(mainnetExample()), 673);
 
 const issuesOf = (config: unknown) => cascetConfigSchema.safeParse(config).error?.issues ?? [];
 const pathsOf = (config: unknown) => issuesOf(config).map(issue => issue.path.join("."));
@@ -69,14 +78,14 @@ function inTempDir(body: (dir: string) => void): void {
 }
 
 describe("examples/wrap-third-party/cascet.mainnet-wcspr.config.json against the mainnet guards", () => {
-  it("parses once payTo and publicUrl are filled in, and reads the CSPR.cloud key from CSPR_CLOUD_KEY at start-up", () => {
-    const cfg = cascetConfigSchema.parse(withSeller(mainnetExample()));
+  it("parses once payTo, publicUrl and tokensPerUsd are filled in, and reads the CSPR.cloud token from CSPR_CLOUD_TOKEN at start-up", () => {
+    const cfg = cascetConfigSchema.parse(filledExample());
     assert.equal(cfg.network, NETWORK_CASPER_MAINNET);
     assert.ok(isOfficialWcspr(cfg.network, cfg.asset.packageHash), "the official Wrapped CSPR");
     assert.equal(cfg.asset.symbol, "WCSPR");
-    assert.equal(cfg.asset.tokensPerUsd, 673, "an explicit rate");
+    assert.equal(cfg.asset.tokensPerUsd, 673, "the rate the seller set");
     assert.equal(cfg.settlement.nodeUrl, CASPER_MAINNET_NODE_URL, "a node for the hosted facilitator's preflight");
-    assert.equal(cfg.facilitator.apiKey, CSPR_CLOUD_KEY_REFERENCE, "the parsed config keeps the reference");
+    assert.equal(cfg.facilitator.apiKey, CSPR_CLOUD_TOKEN_REFERENCE, "the parsed config keeps the reference");
     assert.deepEqual(priceLines(cfg), [
       "echo: $0.01 = 6.73 WCSPR (6730000000 raw) at 673 tokens/USD",
       "get-sum: $0.02 = 13.46 WCSPR (13460000000 raw) at 673 tokens/USD",
@@ -90,19 +99,19 @@ describe("examples/wrap-third-party/cascet.mainnet-wcspr.config.json against the
       "a reference is no secret, even in a file others can read",
     );
 
-    const resolved = resolveConfigEnv(cfg, { CSPR_CLOUD_KEY: "cspr-cloud-access-key" });
-    assert.equal(facilitatorAuthorization(facilitatorFor(resolved, resolved.asset)), "cspr-cloud-access-key", "sent raw");
+    const resolved = resolveConfigEnv(cfg, { CSPR_CLOUD_TOKEN: "cspr-cloud-access-token" });
+    assert.equal(facilitatorAuthorization(facilitatorFor(resolved, resolved.asset)), "cspr-cloud-access-token", "sent raw");
     assert.throws(
       () => resolveConfigEnv(cfg, {}),
       (err: unknown) =>
         err instanceof EnvReferenceError &&
         err.message ===
-          "environment variable CSPR_CLOUD_KEY is not set or is empty: facilitator.apiKey refers to it, so set it in the gateway's environment",
+          "environment variable CSPR_CLOUD_TOKEN is not set or is empty: facilitator.apiKey refers to it, so set it in the gateway's environment",
     );
   });
 
   it("is refused without settlement.nodeUrl, with a message naming the node it uses", () => {
-    const { settlement: _settlement, ...withoutNode } = withSeller(mainnetExample());
+    const { settlement: _settlement, ...withoutNode } = filledExample();
     const issues = issuesOf(withoutNode);
     assert.deepEqual(issues.map(issue => issue.path.join(".")), ["settlement.nodeUrl"]);
     assert.match(issues[0]?.message ?? "", /^set settlement\.nodeUrl to a mainnet Casper node's JSON-RPC URL/);
@@ -110,19 +119,19 @@ describe("examples/wrap-third-party/cascet.mainnet-wcspr.config.json against the
     assert.match(issues[0]?.message ?? "", /\(asset "wcspr"\) on-chain before it runs the tool$/);
   });
 
-  it("is refused without tokensPerUsd, with the message that says to set the rate by hand", () => {
-    const config = withSeller(mainnetExample());
-    const { tokensPerUsd: _rate, ...asset } = config.asset as Json;
-    const issues = issuesOf({ ...config, asset });
-    assert.deepEqual(issues.map(issue => issue.path.join(".")), ["asset.tokensPerUsd"]);
+  it("ships no rate: it is refused until the seller sets tokensPerUsd, with the message that says to set it by hand", () => {
+    assert.equal((mainnetExample().asset as Json).tokensPerUsd, undefined, "a rate in the file would go stale");
+    assert.deepEqual(pathsOf(mainnetExample()), ["payTo", "publicUrl"], "the placeholders first");
+    const issues = issuesOf(withSeller(mainnetExample()));
+    assert.deepEqual(issues.map(issue => issue.path.join(".")), ["asset.tokensPerUsd"], "then the missing rate");
     assert.match(
       formatConfigIssues(issues),
       /^ {2}- asset\.tokensPerUsd: set tokensPerUsd of asset "wcspr" explicitly on casper:casper: it is a fixed rate you keep by hand, .*the testnet demo rate of 50 does not apply on mainnet$/,
     );
   });
 
-  it("parses with the CSPR.cloud key written out, and wrap warns when the file is open to group or others", () => {
-    const config = withSeller(mainnetExample());
+  it("parses with the CSPR.cloud token written out, and wrap warns when the file is open to group or others", () => {
+    const config = filledExample();
     const cfg = cascetConfigSchema.parse({ ...config, facilitator: { ...(config.facilitator as Json), apiKey: LITERAL_KEY } });
     const resolved = resolveConfigEnv(cfg, {});
     assert.equal(facilitatorAuthorization(facilitatorFor(resolved, resolved.asset)), LITERAL_KEY, "a literal needs no environment");
@@ -141,7 +150,7 @@ describe("examples/wrap-third-party/cascet.mainnet-wcspr.config.json against the
 
   it("cascet wrap prints its prices and the warning, then stops at an unset variable", { skip: process.platform === "win32" }, () => {
     inTempDir(dir => {
-      const config = withSeller(mainnetExample());
+      const config = filledExample();
       const path = join(dir, "cascet.config.json");
       writeFileSync(
         path,
@@ -191,17 +200,17 @@ describe("cascet init --network mainnet against the mainnet guards", () => {
     assert.deepEqual(literalSecretWarnings(cfg, { path: "cascet.config.json", mode: 0o100644 }, "linux"), []);
   });
 
-  it("needs CSPR_CLOUD_KEY in the gateway's environment, and sends it raw to the hosted facilitator", () => {
+  it("needs CSPR_CLOUD_TOKEN in the gateway's environment, and sends it raw to the hosted facilitator", () => {
     const cfg = cascetConfigSchema.parse(filledTemplate());
-    for (const env of [{}, { CSPR_CLOUD_KEY: "" }]) {
+    for (const env of [{}, { CSPR_CLOUD_TOKEN: "" }, { CSPR_CLOUD_KEY: "cspr-cloud-access-token" }]) {
       assert.throws(
         () => resolveConfigEnv(cfg, env),
-        /^EnvReferenceError: environment variable CSPR_CLOUD_KEY is not set or is empty: facilitator\.apiKey refers to it, so set it in the gateway's environment$/,
+        /^EnvReferenceError: environment variable CSPR_CLOUD_TOKEN is not set or is empty: facilitator\.apiKey refers to it, so set it in the gateway's environment$/,
       );
     }
-    const resolved = resolveConfigEnv(cfg, { CSPR_CLOUD_KEY: "cspr-cloud-access-key" });
-    assert.equal(facilitatorAuthorization(facilitatorFor(resolved, resolved.asset)), "cspr-cloud-access-key");
-    assert.equal(cfg.facilitator.apiKey, CSPR_CLOUD_KEY_REFERENCE, "resolving leaves the parsed config as written");
+    const resolved = resolveConfigEnv(cfg, { CSPR_CLOUD_TOKEN: "cspr-cloud-access-token" });
+    assert.equal(facilitatorAuthorization(facilitatorFor(resolved, resolved.asset)), "cspr-cloud-access-token");
+    assert.equal(cfg.facilitator.apiKey, CSPR_CLOUD_TOKEN_REFERENCE, "resolving leaves the parsed config as written");
   });
 
   it("writes the token, node and key reference the guards expect", () => {
@@ -212,7 +221,7 @@ describe("cascet init --network mainnet against the mainnet guards", () => {
     assert.ok(issues[0]?.message.includes(`(such as ${CASPER_MAINNET_NODE_URL})`), "the refusal suggests the template's node");
   });
 
-  it("cascet wrap refuses what init wrote until the seller fills it in, then needs CSPR_CLOUD_KEY", () => {
+  it("cascet wrap refuses what init wrote until the seller fills it in, then needs CSPR_CLOUD_TOKEN", () => {
     inTempDir(dir => {
       const init = run(["init", "--network", "mainnet", "demo"], dir);
       assert.equal(init.status, 0, init.stderr);
@@ -229,13 +238,13 @@ describe("cascet init --network mainnet against the mainnet guards", () => {
       assert.match(withoutRate.stderr, /\n {2}- asset\.tokensPerUsd: set tokensPerUsd of asset "wcspr" explicitly on casper:casper: /);
 
       writeFileSync(path, JSON.stringify({ ...withSeller(written), asset: { ...(written.asset as Json), tokensPerUsd: 667 } }, null, 2));
-      // CSPR_CLOUD_KEY is not set: the start stops before anything is sent to the hosted facilitator.
+      // CSPR_CLOUD_TOKEN is not set: the start stops before anything is sent to the hosted facilitator.
       const withoutKey = run(["wrap"], dir);
       assert.equal(withoutKey.status, 1);
       assert.ok(withoutKey.stdout.includes("[cascet]   my_tool: $0.01 = 6.67 WCSPR (6670000000 raw) at 667 tokens/USD\n"), withoutKey.stdout);
       assert.match(
         withoutKey.stderr,
-        /❌ environment variable CSPR_CLOUD_KEY is not set or is empty: facilitator\.apiKey refers to it, so set it in the gateway's environment/,
+        /❌ environment variable CSPR_CLOUD_TOKEN is not set or is empty: facilitator\.apiKey refers to it, so set it in the gateway's environment/,
       );
       assert.doesNotMatch(withoutKey.stderr, /WARNING/, "the key is a reference, and the hosted facilitator pays the gas");
     });

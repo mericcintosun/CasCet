@@ -44,9 +44,11 @@ token; see tools/e2e/src/run-facilitator.ts).
 
 Mainnet has no defaults: name the payer key, the payee and the token
 yourself. The repo's demo key (tools/e2e/keys/agent.pem) is a throwaway key,
-and the old demo payee was the account of the single hot deployer key. This
-moves real funds, so try it with a small balance first. Through the hosted
-facilitator, which pays the settle gas itself:
+and the old demo payee was the account of the single hot deployer key. Each
+payment is a mainnet transfer, so try it with a small balance first. Mainnet
+pays only in the official Wrapped CSPR (--asset wcspr): CX402, CasCet's test
+token, exists on testnet only. Through the hosted facilitator, which pays the
+settle gas itself:
     CASCET_NET=mainnet CASCET_KEY_PATH=/secure/payer.pem \\
     CASCET_SELLER_ACCOUNT_HASH=00<seller account hash> CSPR_CLOUD_TOKEN=<CSPR.cloud access key> \\
     clients/python/venv/bin/python clients/python/example_settle.py --asset wcspr --facilitator hosted
@@ -192,14 +194,13 @@ class Token:
 
 #: The tokens this example pays, by --asset and network. CasCet's own token is
 #: CX402 (CasCet test token), never WCSPR: that symbol belongs to the official
-#: Wrapped CSPR, whose name and symbol were read on-chain on 2026-12-11.
+#: Wrapped CSPR, whose name and symbol were read on-chain on 2026-12-11. CX402
+#: is a testnet token: on mainnet the only payment token is the official
+#: Wrapped CSPR.
 TOKENS: Dict[str, Dict[str, Token]] = {
     "legacy": {
         NETWORK_CASPER_TESTNET: Token(
             "cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3", "CasCet X402 Token", "CX402", "legacy-amount"
-        ),
-        NETWORK_CASPER_MAINNET: Token(
-            "8dd4f1aafde3895bee3b8155f0ebb14b1c82c4effe895dfb06ea50f9bc35be41", "CasCet X402 Token", "CX402", "legacy-amount"
         ),
     },
     "wcspr": {
@@ -257,6 +258,11 @@ def token_for(asset: Optional[str], network: str) -> Token:
     if name not in TOKENS:
         raise ConfigError(f"asset must be one of {', '.join(TOKENS)}, got {asset!r}")
     token = TOKENS[name].get(network)
+    if token is None and name == "legacy" and network == NETWORK_CASPER_MAINNET:
+        raise ConfigError(
+            "CASCET_ASSET (or --asset) legacy is CX402, CasCet's testnet-only test token: "
+            "set it to wcspr to pay in the official Wrapped CSPR on casper:casper"
+        )
     if token is None:
         raise ConfigError(f"asset {name} is only set up on {', '.join(TOKENS[name])}, not {network}")
     return token

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
 import { longestPaidCallMs } from "./paywall.js";
-import { gatewayProcessHooks, STOP_SIGNALS, type GatewayProcess, type StopSignal } from "./process-hooks.js";
+import { gatewayProcessHooks, REPEAT_SIGNAL_WINDOW_MS, STOP_SIGNALS, type GatewayProcess, type StopSignal } from "./process-hooks.js";
 import type { GatewayOptions } from "./server.js";
 import { startHarness, testConfig, type Harness } from "./testing/harness.js";
 
@@ -57,6 +57,12 @@ function captureLogs<T>(run: () => T): { result: T; lines: Record<"log" | "warn"
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
+/** A clock the test moves by hand, in milliseconds. */
+function fakeClock(start = 1_000_000) {
+  let time = start;
+  return { now: () => time, advance: (ms: number) => void (time += ms) };
+}
+
 describe("gatewayProcessHooks", () => {
   it("listens to SIGINT and SIGTERM once attached, not before", () => {
     const { proc, listeners } = fakeProcess();
@@ -74,7 +80,8 @@ describe("gatewayProcessHooks", () => {
     hooks.attach(fake.gateway);
     const { lines } = captureLogs(() => signal("SIGTERM"));
     assert.deepEqual(lines.log, [
-      "[gateway] SIGTERM: letting calls in flight finish (at most 165 s), then exiting; send SIGINT or SIGTERM again to exit now",
+      "[gateway] SIGTERM: letting calls in flight finish (at most 165 s), then exiting; " +
+        "send SIGINT or SIGTERM again, at least 2 s later, to exit now",
     ]);
     assert.equal(fake.closeCalls(), 1);
     await tick();
@@ -84,15 +91,56 @@ describe("gatewayProcessHooks", () => {
     assert.deepEqual(exits, [0]);
   });
 
-  it("exits 1 at once on a second signal, while calls are still in flight", async () => {
+  it("exits 1 at once on a second signal sent after the repeat window, while calls are still in flight", async () => {
     const { proc, exits, signal } = fakeProcess();
     const fake = fakeGateway();
-    gatewayProcessHooks(proc).attach(fake.gateway);
+    const clock = fakeClock();
+    gatewayProcessHooks(proc, { now: clock.now }).attach(fake.gateway);
     captureLogs(() => signal("SIGINT"));
+    clock.advance(REPEAT_SIGNAL_WINDOW_MS);
     const { lines } = captureLogs(() => signal("SIGTERM"));
     assert.deepEqual(exits, [1]);
     assert.deepEqual(lines.warn, ["[gateway] SIGTERM while stopping: exiting now, without waiting for calls in flight"]);
     assert.equal(fake.closeCalls(), 1, "close() runs once");
+  });
+
+  it("takes a signal repeated within the window as the same stop (npm exec forwards it), and still drains and exits 0", async () => {
+    const { proc, exits, signal } = fakeProcess();
+    const fake = fakeGateway();
+    const clock = fakeClock();
+    gatewayProcessHooks(proc, { now: clock.now }).attach(fake.gateway);
+    const { lines } = captureLogs(() => {
+      // One Ctrl-C under npx: the process group's SIGINT, then npm's copy in the same millisecond.
+      signal("SIGINT");
+      signal("SIGINT");
+      clock.advance(5);
+      signal("SIGTERM"); // and one systemd stop of the whole control group, forwarded the same way
+      clock.advance(REPEAT_SIGNAL_WINDOW_MS - 10);
+      signal("SIGINT");
+    });
+    assert.deepEqual(exits, [], "still draining");
+    assert.equal(lines.log.length, 1, `one stop, announced once: ${lines.log.join(" | ")}`);
+    assert.deepEqual(lines.warn, []);
+    assert.equal(fake.closeCalls(), 1);
+    fake.finish(true);
+    await tick();
+    assert.deepEqual(exits, [0], "the calls in flight finished");
+  });
+
+  it("exits 1 on a signal at the end of the window, after repeats inside it", () => {
+    const { proc, exits, signal } = fakeProcess();
+    const fake = fakeGateway();
+    const clock = fakeClock();
+    gatewayProcessHooks(proc, { now: clock.now }).attach(fake.gateway);
+    captureLogs(() => {
+      signal("SIGTERM");
+      signal("SIGTERM");
+    });
+    assert.deepEqual(exits, []);
+    clock.advance(REPEAT_SIGNAL_WINDOW_MS + 1);
+    const { lines } = captureLogs(() => signal("SIGTERM"));
+    assert.deepEqual(exits, [1]);
+    assert.deepEqual(lines.warn, ["[gateway] SIGTERM while stopping: exiting now, without waiting for calls in flight"]);
   });
 
   it("closes and exits 1 on a fatal upstream error, and a signal then exits at once", async () => {

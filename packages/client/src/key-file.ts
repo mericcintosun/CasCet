@@ -1,5 +1,6 @@
 import { realpathSync, statSync } from "node:fs";
 import { isAbsolute, parse, relative, resolve, sep } from "node:path";
+import { shellQuote } from "@cascet/core";
 
 /**
  * Where a wallet's key file sits and who can open it. The paying bridge is the
@@ -68,7 +69,7 @@ export function keyFileWarnings(path: string, options: KeyFileCheckOptions): str
       const access = mode & 0o044 ? "readable" : mode & 0o022 ? "writable" : "accessible";
       warnings.push(
         `the key file ${keyFile} is ${access} by group or others (mode ${(mode & 0o777).toString(8).padStart(4, "0")}); ` +
-          `run: chmod 600 ${keyFile}`,
+          `run: chmod 600 ${shellQuote(keyFile)}`,
       );
     }
   }

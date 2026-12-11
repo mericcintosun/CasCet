@@ -99,6 +99,15 @@ describe("keyFileWarnings (PRODUCT-12)", () => {
     assert.match(warnings[1]!, /is readable by group or others \(mode 0644\); run: chmod 600 /);
   });
 
+  it("quotes a path with a space in the chmod command, so it can be pasted", { skip: WINDOWS }, () => {
+    const folder = join(home, "Application Support");
+    mkdirSync(folder, { recursive: true });
+    const key = keyAt(join(folder, "agent.pem"), 0o644);
+    assert.deepEqual(keyFileWarnings(key, { cwd: project, home }), [
+      `the key file ${key} is readable by group or others (mode 0644); run: chmod 600 '${key}'`,
+    ]);
+  });
+
   it("does not check mode bits on Windows, and stays quiet when the file cannot be inspected", () => {
     const stat = () => ({ mode: 0o100666 });
     assert.deepEqual(keyFileWarnings(join(keys, "agent.pem"), { cwd: project, home, platform: "win32", stat }), []);

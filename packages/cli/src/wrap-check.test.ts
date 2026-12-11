@@ -54,9 +54,41 @@ describe("literalSecretWarnings (PRODUCT-M3)", () => {
     });
     assert.deepEqual(literalSecretWarnings(referenced, file(0o644), "linux"), []);
     assert.deepEqual(literalSecretWarnings(config({}), file(0o644), "linux"), [], "no apiKey, no headers");
-    // A stdio upstream's env may hold anything: only apiKeys and headers count.
-    const stdio = config({ upstream: { type: "stdio", command: "node", env: { LOG_LEVEL: "debug" } } });
+    // Only the env variables of a stdio upstream whose names look secret count.
+    const stdio = config({ upstream: { type: "stdio", command: "node", env: { LOG_LEVEL: "debug", NODE_ENV: "production" } } });
     assert.deepEqual(literalSecretWarnings(stdio, file(0o644), "linux"), []);
+  });
+
+  it("names the upstream.env values of a stdio upstream that look secret and hold no reference, never their values", () => {
+    const stdio = config({
+      upstream: {
+        type: "stdio",
+        command: "node",
+        env: {
+          CHAINGPT_API_KEY: SECRET,
+          LOG_LEVEL: "debug",
+          DB_PASSWORD: SECRET,
+          GITHUB_TOKEN: "${GITHUB_TOKEN}",
+          aws_secret_access_key: SECRET,
+          SERVICE_CREDENTIALS: `prefix-${SECRET}`,
+          AUTH_HEADER: "Bearer ${UPSTREAM_TOKEN}",
+        },
+      },
+    });
+    const [warning = "", ...rest] = literalSecretWarnings(stdio, file(0o644), "linux");
+    assert.deepEqual(rest, []);
+    assert.match(
+      warning,
+      /holds upstream\.env\.CHAINGPT_API_KEY, upstream\.env\.DB_PASSWORD, upstream\.env\.aws_secret_access_key, upstream\.env\.SERVICE_CREDENTIALS written out: /,
+    );
+    assert.doesNotMatch(warning, /LOG_LEVEL|GITHUB_TOKEN|AUTH_HEADER/, "plain settings and references are fine");
+    assert.ok(!warning.includes(SECRET), "names the fields, never the values");
+    assert.deepEqual(literalSecretWarnings(stdio, file(0o600), "linux"), [], "an owner-only file");
+  });
+
+  it("quotes a path with a space in the chmod command, so it can be pasted", () => {
+    const [warning = ""] = literalSecretWarnings(literal, { path: "/srv/my gateway/cascet.config.json", mode: 0o100644 }, "linux");
+    assert.match(warning, /or run chmod 600 '\/srv\/my gateway\/cascet\.config\.json'\.$/);
   });
 });
 

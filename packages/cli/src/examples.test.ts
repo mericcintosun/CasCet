@@ -10,37 +10,41 @@ import {
   usdPriceToTokenUnits,
 } from "@cascet/core";
 import { hostedPreflightAssets } from "@cascet/gateway";
-import { initTemplate } from "./init-template.js";
+import { CSPR_CLOUD_TOKEN_REFERENCE, initTemplate } from "./init-template.js";
 import { wrapWarnings } from "./wrap-check.js";
 
 const example = (file: string) =>
   JSON.parse(readFileSync(new URL(`../../../examples/wrap-third-party/${file}`, import.meta.url), "utf8")) as Record<string, any>;
 
 /**
- * The rate of cascet.mainnet-wcspr.config.json: tokensPerUsd = 1 / the CSPR price
- * in USD (1 WCSPR = 1 CSPR). On 2026-12-11 CoinGecko's simple/price gave
- * $0.00148684 per CSPR (last updated 01:00:57 UTC): 1 / 0.00148684 = 672.57,
- * rounded to 673. Kraken's CSPRUSD last trade was $0.0014775 (677) and its 24 h
- * average $0.00149317 (670). Re-rate it when the CSPR price moves.
+ * A rate as a seller sets it: tokensPerUsd = 1 / the CSPR price in USD
+ * (1 WCSPR = 1 CSPR). On 2026-12-11 CoinGecko's simple/price gave $0.00148684
+ * per CSPR (last updated 01:00:57 UTC): 1 / 0.00148684 = 672.57, rounded to
+ * 673. Kraken's CSPRUSD last trade was $0.0014775 (677) and its 24 h average
+ * $0.00149317 (670). The example ships no rate, so that none goes stale.
  */
 const MAINNET_RATE = { readOn: "2026-12-11", usdPerCspr: 0.00148684, tokensPerUsd: 673 };
 
 describe("examples/wrap-third-party/cascet.mainnet-wcspr.config.json", () => {
   const mainnet = example("cascet.mainnet-wcspr.config.json");
-  const filled = { ...mainnet, payTo: `00${"ab".repeat(32)}`, publicUrl: "https://mcp.example.com" };
+  const seller = { ...mainnet, payTo: `00${"ab".repeat(32)}`, publicUrl: "https://mcp.example.com" };
+  const filled = { ...seller, asset: { ...mainnet.asset, tokensPerUsd: MAINNET_RATE.tokensPerUsd } };
 
-  it("ships placeholders that wrap refuses, never a key or an account", () => {
+  it("ships placeholders and no rate, which wrap refuses, and never a key or an account", () => {
     assert.equal(mainnet.payTo, "REPLACE_WITH_00_PLUS_YOUR_ACCOUNT_HASH");
     assert.equal(mainnet.publicUrl, "REPLACE_WITH_YOUR_PUBLIC_HTTPS_ORIGIN");
-    assert.equal(mainnet.facilitator.apiKey, "${CSPR_CLOUD_KEY}", "a reference to the environment, not a key");
+    assert.equal(mainnet.asset.tokensPerUsd, undefined, "the seller sets the rate, as with cascet init --network mainnet");
+    assert.equal(mainnet.facilitator.apiKey, "${CSPR_CLOUD_TOKEN}", "a reference to the environment, not a token");
+    assert.equal(mainnet.facilitator.apiKey, CSPR_CLOUD_TOKEN_REFERENCE, "the name the init template writes");
     const result = cascetConfigSchema.safeParse(mainnet);
     assert.deepEqual(result.error?.issues.map(issue => issue.path.join(".")), ["payTo", "publicUrl"]);
+    const rate = cascetConfigSchema.safeParse(seller);
+    assert.deepEqual(rate.error?.issues.map(issue => issue.path.join(".")), ["asset.tokensPerUsd"], "then the missing rate");
   });
 
   it("sells in the official Wrapped CSPR through the hosted facilitator, as cascet init --network mainnet does", () => {
     const template = initTemplate("demo", "mainnet");
-    const { tokensPerUsd: _rate, ...asset } = mainnet.asset;
-    assert.deepEqual(asset, template.asset, "the same token, EIP-712 name and version as the init template");
+    assert.deepEqual(mainnet.asset, template.asset, "the same token, EIP-712 name and version as the init template");
     assert.deepEqual(mainnet.facilitator, template.facilitator);
     assert.deepEqual(mainnet.settlement, template.settlement);
     assert.equal(mainnet.anchoring, undefined, "anchoring stays off on mainnet");
@@ -50,15 +54,14 @@ describe("examples/wrap-third-party/cascet.mainnet-wcspr.config.json", () => {
     assert.ok(isKnownCep3009Asset(cfg.network, cfg.asset.packageHash));
     assert.equal(cfg.asset.authorization, "cep3009-value");
     assert.equal(cfg.facilitator.url, DEFAULT_FACILITATOR_URL);
-    assert.equal(facilitatorAuthorization(facilitatorFor(cfg, cfg.asset)), "${CSPR_CLOUD_KEY}");
+    assert.equal(facilitatorAuthorization(facilitatorFor(cfg, cfg.asset)), "${CSPR_CLOUD_TOKEN}");
     assert.equal(cfg.settlement.nodeUrl, "https://node.mainnet.casper.network/rpc");
     assert.deepEqual(hostedPreflightAssets(cfg).map(entry => entry.id), ["wcspr"], "the on-chain preflight is on");
     assert.deepEqual(wrapWarnings(cfg), []);
   });
 
-  it("sets an explicit rate, from the CSPR price of 2026-12-11", () => {
+  it("prices its tools at the rate the seller sets, here from the CSPR price of 2026-12-11", () => {
     assert.equal(MAINNET_RATE.readOn, "2026-12-11");
-    assert.equal(mainnet.asset.tokensPerUsd, MAINNET_RATE.tokensPerUsd, "explicit: never the schema's testnet default of 50");
     assert.equal(Math.round(1 / MAINNET_RATE.usdPerCspr), MAINNET_RATE.tokensPerUsd);
     const cfg = cascetConfigSchema.parse(filled);
     const raw = (tool: string) => usdPriceToTokenUnits(cfg.pricing.tools[tool]!.price, cfg.asset);

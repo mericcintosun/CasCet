@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { REPEAT_SIGNAL_WINDOW_MS } from "@cascet/gateway";
 
 const CLI = fileURLToPath(new URL("./cli.ts", import.meta.url));
 // Absolute, so a child started in a temporary directory still finds the TypeScript loader.
@@ -227,25 +228,54 @@ describe("cascet wrap: stopping (ENG-5)", { skip: process.platform === "win32" }
     return path;
   }
 
-  it("logs the drain bound, drains on the first signal and exits at once on the second", async () => {
+  /** Call the wait tool, which never answers: a call in flight until the gateway stops. */
+  function callWait(base: string): Promise<unknown> {
+    return fetch(`${base}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "wait", arguments: {} } }),
+    }).catch(() => undefined);
+  }
+
+  const DRAIN_STARTED = /\[gateway\] SIGTERM: letting calls in flight finish \(at most \d+ s\), then exiting; send SIGINT or SIGTERM again, at least 2 s later, to exit now/;
+  const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+  it("logs the drain bound, drains on the first signal and exits at once on a second one after the repeat window", async () => {
     const wrap = startWrap(writeConfig("stop-twice"), dir);
     try {
       const base = await wrap.listening();
       assert.match(wrap.stdout(), /on shutdown, calls in flight get up to \d+ s to finish: give the process supervisor a stop timeout at least that long/);
-      const call = fetch(`${base}/mcp`, {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "wait", arguments: {} } }),
-      }).catch(() => undefined);
+      const call = callWait(base);
       await wrap.until(() => wrap.stderr().includes("wait-upstream: call started"), "the call to reach the upstream");
       wrap.child.kill("SIGTERM");
-      await wrap.until(
-        () => /\[gateway\] SIGTERM: letting calls in flight finish \(at most \d+ s\), then exiting/.test(wrap.stdout()),
-        "the drain to start",
-      );
+      await wrap.until(() => DRAIN_STARTED.test(wrap.stdout()), "the drain to start");
+      await sleep(REPEAT_SIGNAL_WINDOW_MS + 200);
       wrap.child.kill("SIGTERM");
       assert.deepEqual(await wrap.exited(10_000), { code: 1, signal: null });
       assert.match(wrap.stderr(), /\[gateway\] SIGTERM while stopping: exiting now, without waiting for calls in flight/);
+      await call;
+    } finally {
+      wrap.kill();
+    }
+  });
+
+  it("takes one signal delivered twice at once (as under npx) as one stop, and keeps draining the call in flight", async () => {
+    const wrap = startWrap(writeConfig("stop-duplicate"), dir);
+    try {
+      const base = await wrap.listening();
+      const call = callWait(base);
+      await wrap.until(() => wrap.stderr().includes("wait-upstream: call started"), "the call to reach the upstream");
+      // npm exec forwards the signal its process group already delivered: the gateway gets it twice.
+      wrap.child.kill("SIGTERM");
+      wrap.child.kill("SIGTERM");
+      await wrap.until(() => DRAIN_STARTED.test(wrap.stdout()), "the drain to start");
+      await sleep(500);
+      assert.equal(wrap.child.exitCode, null, "still draining the call in flight");
+      assert.doesNotMatch(wrap.stderr(), /while stopping/);
+      assert.equal(wrap.stdout().match(/letting calls in flight finish/g)?.length, 1, "one stop");
+      await sleep(REPEAT_SIGNAL_WINDOW_MS);
+      wrap.child.kill("SIGTERM");
+      assert.deepEqual(await wrap.exited(10_000), { code: 1, signal: null }, "a later signal still exits at once");
       await call;
     } finally {
       wrap.kill();

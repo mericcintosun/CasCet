@@ -1020,6 +1020,35 @@ describe("the hosted facilitator", () => {
     assert.equal(upstream.connections, 0, "the upstream is not started either");
   });
 
+  it("is refused at startup when plain http would carry a facilitator's key to another host, before anyone is contacted", async () => {
+    const valid = twoAssetConfig("http://127.0.0.1:4501", "http://127.0.0.1:4502");
+    // Built in code, so the schema's own refusal never ran.
+    const cfg = {
+      ...valid,
+      facilitators: { ...valid.facilitators, self: { url: "http://203.0.113.7:4501", apiKey: "k".repeat(32), authScheme: "bearer" as const } },
+    } as CascetConfig;
+    const contacted: string[] = [];
+    const upstream = createFakeUpstream({ tools: [{ name: "paid_tool" }] });
+    await assert.rejects(
+      startGateway(cfg, {
+        createUpstreamTransport: () => upstream.createTransport(),
+        preemptionChecker: null,
+        facilitatorFetch: (async (input: string | URL | Request) => {
+          contacted.push(String(input));
+          throw new Error("unexpected");
+        }) as typeof fetch,
+      }),
+      (err: unknown) =>
+        err instanceof Error &&
+        err.message ===
+          'the apiKey of facilitator "self" would cross the network unencrypted to 203.0.113.7: ' +
+            "use an https:// facilitator url, or plain http only to this machine" &&
+        !err.message.includes("k".repeat(32)),
+    );
+    assert.deepEqual(contacted, [], "the key was never sent");
+    assert.equal(upstream.connections, 0, "the upstream is not started either");
+  });
+
   describe("counts the payments in flight of a payer whose balance funds one payment", () => {
     const IN_FLIGHT_REASON = "insufficient_funds: insufficient balance once 1 in-flight payment is counted";
     const ok = (): CallToolResult => ({ content: [{ type: "text", text: "ok" }] });

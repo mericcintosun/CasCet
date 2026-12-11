@@ -9,7 +9,7 @@ import {
 import { CliError } from "./args.js";
 
 /** Left in the template on purpose: `cascet wrap` refuses to start until it is replaced. */
-export const PAYTO_PLACEHOLDER = "<00 + your 64-hex account hash: run npx @cascet/cli account-hash <your public key>>";
+export const PAYTO_PLACEHOLDER = "<00 + your 64-hex account hash: run cascet account-hash <your public key>>";
 
 /**
  * Left in the mainnet template on purpose, like {@link PAYTO_PLACEHOLDER}: it is
@@ -18,10 +18,12 @@ export const PAYTO_PLACEHOLDER = "<00 + your 64-hex account hash: run npx @casce
 export const PUBLIC_URL_PLACEHOLDER = "<the https origin buyers reach this gateway at, e.g. https://mcp.example.com>";
 
 /**
- * The mainnet template's facilitator.apiKey: a reference to the CSPR_CLOUD_KEY
- * environment variable, so the CSPR.cloud access key never sits in the file.
+ * The mainnet template's facilitator.apiKey: a reference to the CSPR_CLOUD_TOKEN
+ * environment variable, so the CSPR.cloud access token never sits in the file.
+ * The gateway README, the examples, CI and `cascet wrap`'s warning about
+ * secrets written into a readable config use the same name.
  */
-export const CSPR_CLOUD_KEY_REFERENCE = "${CSPR_CLOUD_KEY}";
+export const CSPR_CLOUD_TOKEN_REFERENCE = "${CSPR_CLOUD_TOKEN}";
 
 /** A public Casper mainnet node, for the gateway's read-only on-chain checks (settlement.nodeUrl). */
 export const CASPER_MAINNET_NODE_URL = "https://node.mainnet.casper.network/rpc";
@@ -52,6 +54,15 @@ export const MAINNET_WCSPR = Object.freeze({
   authorization: "cep3009-value",
 });
 
+/**
+ * Where the mainnet path stands, printed first in the mainnet next steps.
+ * Update it when the first mainnet settlement is recorded in docs/onchain.md.
+ */
+export const MAINNET_STATUS = [
+  "  As of 2026-12-11 no official Wrapped CSPR payment has settled on mainnet through CasCet; the first",
+  "  run is planned for 2026-12-22. Start with your smallest price, and ask buyers to start with small caps.",
+] as const;
+
 /** Networks `cascet init --network` writes a template for. */
 export const INIT_NETWORKS = ["testnet", "mainnet"] as const;
 export type InitNetwork = (typeof INIT_NETWORKS)[number];
@@ -72,13 +83,13 @@ export function initNetwork(flags: ReadonlyMap<string, string | undefined>): Ini
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
 /**
- * The command that runs the published CLI at exactly `version`
- * (`npx -y @cascet/cli@<version>`), so a copied command never runs another
+ * The command that runs the published CLI at exactly `version` (npx with the
+ * package name and that version), so a copied command never runs another
  * release. Without a readable version (a build missing its package.json) it
- * falls back to the unpinned package.
+ * falls back to the bare `cascet` command, never to an unpinned package.
  */
 export function publishedCli(version: string): string {
-  return EXACT_VERSION.test(version) ? `npx -y @cascet/cli@${version}` : "npx -y @cascet/cli";
+  return EXACT_VERSION.test(version) ? `npx -y @cascet/cli@${version}` : "cascet";
 }
 
 /** The template's upstream and pricing, new objects on every call. */
@@ -91,7 +102,7 @@ const templatePricing = () => ({ tools: { my_tool: { price: "$0.01", description
  * - testnet (default): CX402 (CasCet test token), settled by CasCet's
  *   self-hosted facilitator.
  * - mainnet: the official Wrapped CSPR, settled by the hosted facilitator with
- *   the CSPR.cloud key read from CSPR_CLOUD_KEY, and a node for the on-chain
+ *   the CSPR.cloud token read from CSPR_CLOUD_TOKEN, and a node for the on-chain
  *   checks. payTo and publicUrl are placeholders `cascet wrap` refuses, and
  *   there is no tokensPerUsd: the seller sets the rate.
  */
@@ -105,7 +116,7 @@ export function initTemplate(name: string, network: InitNetwork = "testnet"): Re
       publicUrl: PUBLIC_URL_PLACEHOLDER,
       // EIP-712 domain name and version as on-chain; no tokensPerUsd on purpose (see the next steps).
       asset: { ...MAINNET_WCSPR },
-      facilitator: { url: DEFAULT_FACILITATOR_URL, apiKey: CSPR_CLOUD_KEY_REFERENCE, authScheme: "raw" },
+      facilitator: { url: DEFAULT_FACILITATOR_URL, apiKey: CSPR_CLOUD_TOKEN_REFERENCE, authScheme: "raw" },
       settlement: { nodeUrl: CASPER_MAINNET_NODE_URL },
       pricing: templatePricing(),
       port: DEFAULT_GATEWAY_PORT,
@@ -144,15 +155,16 @@ export function initNextSteps(network: InitNetwork, cliVersion: string): string 
   ];
   if (network === "mainnet") {
     return [
-      "Next steps (Casper MAINNET: buyers pay real funds, in the official Wrapped CSPR):",
+      "Next steps (Casper MAINNET: buyers pay in the official Wrapped CSPR, and each payment is a mainnet transfer):",
+      ...MAINNET_STATUS,
       ...accountHashStep,
       '     and paste the printed 00... value into "payTo". Payments land in that account as WCSPR.',
       '  2. Add "tokensPerUsd" to "asset": how many WCSPR make 1 USD, which is 1 / the CSPR price in',
       "     USD (1 WCSPR = 1 CSPR). At $0.0015 per CSPR it is about 667. The template leaves it out so",
       "     that the rate is yours: re-rate it when the CSPR price moves (say by 15%), then restart.",
       `  3. The hosted facilitator (${DEFAULT_FACILITATOR_URL}) settles each payment, so you`,
-      "     need no fee-payer key. It needs a CSPR.cloud access key, read from the CSPR_CLOUD_KEY",
-      `     environment variable ("${CSPR_CLOUD_KEY_REFERENCE}"): set it where the gateway runs, not in the file.`,
+      "     need no fee-payer key. It needs a CSPR.cloud access token, read from the CSPR_CLOUD_TOKEN",
+      `     environment variable ("${CSPR_CLOUD_TOKEN_REFERENCE}"): set it where the gateway runs, not in the file.`,
       "     settlement.nodeUrl lets the gateway check each payment on-chain before it is verified.",
       `  4. Serve the gateway over HTTPS (for example behind Caddy; it listens on 127.0.0.1:${DEFAULT_GATEWAY_PORT}) and`,
       '     set "publicUrl" to that origin, e.g. https://mcp.example.com.',
@@ -162,7 +174,8 @@ export function initNextSteps(network: InitNetwork, cliVersion: string): string 
       `       ${cli} connect <publicUrl>/mcp`,
       "     setting CASCET_NETWORK=casper:casper, CASCET_ALLOWED_PAYTO=<your payTo>,",
       `     CASCET_ALLOWED_ASSETS=${MAINNET_WCSPR.packageHash}`,
-      "     and their own CASCET_MAX_PER_CALL and CASCET_MAX_SESSION limits.",
+      "     and their own CASCET_MAX_PER_CALL and CASCET_MAX_SESSION limits, in raw units (1 WCSPR is",
+      "     1000000000): at 667 WCSPR per USD a $0.01 call is 6670000000.",
     ].join("\n");
   }
   const wcsprTestnet = KNOWN_CEP3009_ASSETS[NETWORK_CASPER_TESTNET]?.[0] ?? "";

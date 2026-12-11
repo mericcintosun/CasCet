@@ -51,7 +51,15 @@ class TestSettleTokens(unittest.TestCase):
         legacy = example_settle.token_for("legacy", TESTNET)
         self.assertEqual((legacy.package_hash, legacy.name, legacy.style), (TOKEN, "CasCet X402 Token", "legacy-amount"))
         self.assertEqual(example_settle.token_for(None, TESTNET), legacy)  # the default on testnet
-        self.assertEqual(example_settle.token_for(" LEGACY ", MAINNET).package_hash, OTHER_TOKEN)
+        with self.assertRaises(example_settle.ConfigError) as caught:  # CX402 is a testnet token (CHAIN-3)
+            example_settle.token_for(" LEGACY ", MAINNET)
+        self.assertEqual(
+            str(caught.exception),
+            "CASCET_ASSET (or --asset) legacy is CX402, CasCet's testnet-only test token: "
+            "set it to wcspr to pay in the official Wrapped CSPR on casper:casper",
+        )
+        self.assertNotIn(MAINNET, example_settle.TOKENS["legacy"])
+        self.assertNotIn(OTHER_TOKEN, {token.package_hash for tokens in example_settle.TOKENS.values() for token in tokens.values()})
         wcspr = example_settle.token_for("wcspr", TESTNET)
         self.assertEqual((wcspr.package_hash, wcspr.name, wcspr.style), (WCSPR, "Wrapped CSPR", "cep3009-value"))
         mainnet_wcspr = example_settle.token_for("wcspr", MAINNET)
@@ -261,13 +269,18 @@ class TestSettleSettings(unittest.TestCase):
         self.assertEqual((settings.token.package_hash, settings.facilitator_url), (TOKEN, SELF_HOSTED))
 
     def test_legacy_token_is_never_sent_to_the_hosted_facilitator(self):
-        for network_env in ({}, {"CASCET_NET": "mainnet", "CASCET_KEY_PATH": "/x", "CASCET_SELLER_ACCOUNT_HASH": SELLER}):
-            with self.subTest(env=network_env):
+        with self.assertRaises(example_settle.ConfigError) as ctx:
+            example_settle.load_settings(["--asset", "legacy", "--facilitator", "hosted"], {"CSPR_CLOUD_TOKEN": "k"})
+        self.assertIn("settles only cep3009-value tokens", str(ctx.exception))
+        self.assertIn("User error 64658", str(ctx.exception))
+        # On mainnet it is refused before that: CX402 is a testnet token, and mainnet pays only in Wrapped CSPR.
+        mainnet = {"CASCET_NET": "mainnet", "CASCET_KEY_PATH": "/x", "CASCET_SELLER_ACCOUNT_HASH": SELLER}
+        for facilitator in ("hosted", "self"):
+            with self.subTest(facilitator=facilitator):
                 with self.assertRaises(example_settle.ConfigError) as ctx:
-                    example_settle.load_settings(["--asset", "legacy", "--facilitator", "hosted"],
-                                                 {"CSPR_CLOUD_TOKEN": "k", **network_env})
-                self.assertIn("settles only cep3009-value tokens", str(ctx.exception))
-                self.assertIn("User error 64658", str(ctx.exception))
+                    example_settle.load_settings(["--asset", "legacy", "--facilitator", facilitator],
+                                                 {"CSPR_CLOUD_TOKEN": "k", "CASCET_FACILITATOR_TOKEN": "t", **mainnet})
+                self.assertIn("legacy is CX402, CasCet's testnet-only test token", str(ctx.exception))
 
     def test_a_style_the_self_hosted_facilitator_does_not_settle_is_never_sent_there(self):
         # A token sent to a facilitator without its amount argument would revert and burn the gas limit.
@@ -851,8 +864,16 @@ class TestGatewayExample(unittest.TestCase):
     def test_allowed_assets_for(self):
         self.assertEqual(example_gateway.allowed_assets_for("legacy", None), [f"hash-{TOKEN}"])
         self.assertEqual(example_gateway.allowed_assets_for(" WCSPR ", " casper:casper-test "), [f"hash-{WCSPR}"])
-        self.assertEqual(example_gateway.allowed_assets_for("legacy", f"{MAINNET},{TESTNET}"),
-                         [f"hash-{OTHER_TOKEN}", f"hash-{TOKEN}"])
+        # CX402 is a testnet token: listing mainnet as well allows it on testnet only.
+        self.assertEqual(example_gateway.allowed_assets_for("legacy", f"{MAINNET},{TESTNET}"), [f"hash-{TOKEN}"])
+        with self.assertRaises(ValueError) as caught:
+            example_gateway.allowed_assets_for("legacy", MAINNET)
+        self.assertEqual(
+            str(caught.exception),
+            "--asset legacy is CX402, CasCet's testnet-only test token: "
+            "use --asset wcspr to pay in the official Wrapped CSPR on casper:casper",
+        )
+        self.assertNotIn(MAINNET, example_gateway.ASSETS["legacy"])
         self.assertEqual(example_gateway.allowed_assets_for("wcspr", f"{MAINNET},{TESTNET}"),
                          [f"hash-{WCSPR_MAINNET}", f"hash-{WCSPR}"])
         self.assertEqual(example_gateway.allowed_assets_for("wcspr", MAINNET), [f"hash-{WCSPR_MAINNET}"])

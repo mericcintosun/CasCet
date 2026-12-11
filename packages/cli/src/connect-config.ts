@@ -91,7 +91,7 @@ export function resolveConnectConfig(input: ConnectInputs): ConnectConfig {
     throw new CliError(
       `${missingAllowlists.join(" and ")} ${missingAllowlists.length > 1 ? "are" : "is"} required: list the payTo account ` +
         "hash(es) and the token package hash(es) you intend to pay, comma-separated (get a seller's payTo with " +
-        '"npx @cascet/cli account-hash <public-key>"). To pay any seller anyway, pass --allow-any-seller or set CASCET_ALLOW_ANY_SELLER=1.',
+        '"cascet account-hash <public-key>"). To pay any seller anyway, pass --allow-any-seller or set CASCET_ALLOW_ANY_SELLER=1.',
     );
   }
   // A contract-package payee is refused too: no facilitator can settle one today (CONTRACT_PAYEE_REASON).

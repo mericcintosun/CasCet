@@ -1,7 +1,50 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname } from "node:path";
-import { isLoopbackHostname, type CascetEvent, type PaymentReceipt } from "@cascet/core";
+import { isLoopbackHostname, shellQuote, type CascetEvent, type PaymentReceipt } from "@cascet/core";
 import { log, logSafe } from "./log.js";
+
+/**
+ * The receipt log holds every buyer's account, tool, amount, time and nonce:
+ * only its owner may read it. The folder it creates is 0700 and the file 0600
+ * (the mode applies when the file is created).
+ */
+const RECEIPT_DIR_MODE = 0o700;
+const RECEIPT_FILE_MODE = 0o600;
+
+/** Options of a ReceiptStore other than the clock. */
+export interface ReceiptStoreOptions {
+  /** The platform, for tests. On Windows there are no mode bits to check. */
+  platform?: NodeJS.Platform;
+}
+
+/**
+ * Restrict an existing receipt log that group or others can read or write to
+ * its owner (gateways before 0.1.2 created it 0644). Logs what it did, or
+ * what to run when it could not.
+ */
+function restrictExistingLog(filePath: string, platform: NodeJS.Platform): void {
+  if (platform === "win32") return;
+  let mode: number;
+  try {
+    mode = statSync(filePath).mode & 0o777;
+  } catch {
+    return;
+  }
+  if ((mode & 0o077) === 0) return;
+  const was = mode.toString(8).padStart(4, "0");
+  try {
+    chmodSync(filePath, RECEIPT_FILE_MODE);
+    log.warn(
+      `[gateway] the receipt log ${logSafe(filePath)} was open to other users of this machine (mode ${was}): ` +
+        "it is now 0600, open to its owner only",
+    );
+  } catch {
+    log.warn(
+      `[gateway] the receipt log ${logSafe(filePath)} is open to other users of this machine (mode ${was}) ` +
+        `and holds every buyer's account, tool and amount: run chmod 600 ${logSafe(shellQuote(filePath))}`,
+    );
+  }
+}
 
 /**
  * Write-ahead record of a paid call that is about to run. It is appended after
@@ -66,8 +109,10 @@ export class ReceiptStore {
   constructor(
     private readonly filePath: string,
     now: () => number = Date.now,
+    options: ReceiptStoreOptions = {},
   ) {
     if (existsSync(filePath)) {
+      restrictExistingLog(filePath, options.platform ?? process.platform);
       const oldest = Math.floor(now() / 1_000) - AUTHORIZATION_RETENTION_SECONDS;
       for (const line of readFileSync(filePath, "utf8").split("\n")) {
         if (!line.trim()) continue;
@@ -85,14 +130,14 @@ export class ReceiptStore {
         }
       }
     } else {
-      mkdirSync(dirname(filePath), { recursive: true });
+      mkdirSync(dirname(filePath), { recursive: true, mode: RECEIPT_DIR_MODE });
     }
   }
 
   /** Add a receipt. It is indexed in memory even when writing the log throws. */
   add(receipt: PaymentReceipt): void {
     this.receipts.set(receipt.id, receipt);
-    appendFileSync(this.filePath, `${JSON.stringify(receipt)}\n`);
+    appendFileSync(this.filePath, `${JSON.stringify(receipt)}\n`, { mode: RECEIPT_FILE_MODE });
   }
 
   /** Persist a new version of a receipt that was already added. */
@@ -102,7 +147,7 @@ export class ReceiptStore {
 
   /** Append a write-ahead authorization record. Throws when the log cannot be written. */
   appendAuthorization(record: AuthorizationRecord): void {
-    appendFileSync(this.filePath, `${JSON.stringify(record)}\n`);
+    appendFileSync(this.filePath, `${JSON.stringify(record)}\n`, { mode: RECEIPT_FILE_MODE });
   }
 
   list(): PaymentReceipt[] {

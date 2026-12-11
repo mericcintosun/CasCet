@@ -48,6 +48,7 @@ export {
 export {
   ACCEPT_TOOL_CHANGES_FLAG,
   defaultToolPinsPath,
+  definitionDigest,
   ensurePinFileWritable,
   instructionsDigest,
   normalizeAcceptDigests,

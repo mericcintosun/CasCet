@@ -26,7 +26,7 @@ import {
   type EnvSource,
 } from "./env-references.js";
 import { payToSchema } from "./payto.js";
-import { DEFAULT_BUYER_HELP_URL, isBuyerHelpUrl, MAX_BUYER_HELP_URL_LENGTH } from "./price-suffix.js";
+import { isBuyerHelpUrl, MAX_BUYER_HELP_URL_LENGTH } from "./price-suffix.js";
 
 export {
   ENV_REFERENCE_RULE,
@@ -283,7 +283,9 @@ export const facilitatorSchema = z.object({
   /**
    * Credential sent in the Authorization header of every request. Write it as
    * a reference to the gateway's environment ("${CSPR_CLOUD_TOKEN}"), resolved
-   * when the gateway starts, so the config file holds no secret.
+   * when the gateway starts, so the config file holds no secret. The config is
+   * refused when `url` would carry it unencrypted: plain http to a host other
+   * than this machine.
    */
   apiKey: envTemplateSchema.optional(),
   /** "raw": `Authorization: <apiKey>`; "bearer": `Authorization: Bearer <apiKey>`. */
@@ -447,7 +449,7 @@ const rawConfigSchema = z.object({
   /**
    * Who receives payments: the serialized Casper Key the x402 exact scheme signs over.
    * Use the payee's ACCOUNT HASH ("00" + 64 hex, or "account-hash-<64 hex>"). Never a public
-   * key: get the account hash with `npx @cascet/cli account-hash <public-key>`.
+   * key: get the account hash with `cascet account-hash <public-key>` (@cascet/cli).
    * A contract package such as a RevenueSplit ("hash-<64 hex>" or "package-hash-<64 hex>",
    * stored as "01" + 64 hex) passes this check, but cannot be paid today:
    * @make-software/casper-x402 1.0.0 facilitators settle every payTo as an account hash, so
@@ -499,9 +501,15 @@ const rawConfigSchema = z.object({
    */
   publicUrl: publicUrlSchema.optional(),
   /**
-   * Where a caller without a paying client learns how to pay: named in the
-   * "[PAID …]" note of every priced tool's description and in the message of
-   * an unpaid call's 402. Defaults to CasCet's buyer setup page.
+   * Where a caller without a paying client learns how to pay. When set, the
+   * "[PAID …]" note of every priced tool's description ends with it, and the
+   * message of an unpaid call's 402 names it. Unset (the default), the note is
+   * exactly the one gateways before 0.1.2 wrote, so buyers' tool pins do not
+   * change, and the 402 message names CasCet's buyer setup page
+   * (DEFAULT_BUYER_HELP_URL). Setting it, or changing it later, changes every
+   * priced tool's description: a CasCet buyer's bridge quarantines those tools
+   * once, until the buyer accepts them, unless the URL is CasCet's own page
+   * (which bridges before 0.1.2 quarantine too).
    */
   buyerHelpUrl: z
     .string()
@@ -514,7 +522,7 @@ const rawConfigSchema = z.object({
           `path of letters, digits, ".", "_", "~", "-" and "/", with no query or fragment, at most ${MAX_BUYER_HELP_URL_LENGTH} characters`,
       });
     })
-    .default(DEFAULT_BUYER_HELP_URL),
+    .optional(),
   cors: corsSchema,
   timeouts: timeoutsSchema,
   settlement: settlementSchema,
@@ -614,10 +622,21 @@ function resolveConfig(raw: RawConfig, issues: Issues) {
   }
   const facilitators: Record<string, FacilitatorConfig> = { ...named, [DEFAULT_FACILITATOR_NAME]: facilitator };
   for (const [name, entry] of Object.entries(facilitators)) {
+    const field = name === DEFAULT_FACILITATOR_NAME ? ["facilitator"] : ["facilitators", name];
     if (entry.authScheme === "bearer" && isHostedFacilitatorUrl(entry.url)) {
       issues.push({
-        path: name === DEFAULT_FACILITATOR_NAME ? ["facilitator", "authScheme"] : ["facilitators", name, "authScheme"],
+        path: [...field, "authScheme"],
         message: 'the hosted facilitator takes the raw CSPR.cloud access key in the Authorization header: use authScheme "raw"',
+      });
+    }
+    // The key goes in the Authorization header of every request: never in clear text across a network.
+    const exposedTo = apiKeyInClearHost(entry);
+    if (exposedTo !== undefined) {
+      issues.push({
+        path: [...field, "apiKey"],
+        message:
+          `${field.join(".")}.apiKey would cross the network unencrypted to ${exposedTo}: use an https:// ${field.join(".")}.url, ` +
+          "or plain http only to this machine (localhost, 127.0.0.1, [::1])",
       });
     }
   }
@@ -763,7 +782,8 @@ function resolveConfig(raw: RawConfig, issues: Issues) {
  * {@link DEFAULT_MAX_AUTHORIZATION_SECONDS}, a token name or version they
  * refuse). On casper:casper it also refuses an asset without an explicit
  * `tokensPerUsd`, and an asset the hosted facilitator settles when neither
- * `settlement.nodeUrl` nor `anchoring.nodeUrl` is set.
+ * `settlement.nodeUrl` nor `anchoring.nodeUrl` is set. On every network it
+ * refuses a facilitator `apiKey` that plain http would carry to another host.
  */
 export const cascetConfigSchema = rawConfigSchema.transform((raw, ctx) => {
   const issues: Issues = [];
@@ -790,6 +810,23 @@ export function facilitatorFor(cfg: Pick<CascetConfig, "facilitators">, asset: P
   const entry = Object.hasOwn(cfg.facilitators, asset.facilitator) ? cfg.facilitators[asset.facilitator] : undefined;
   if (!entry) throw new Error(`asset "${asset.id}" names unknown facilitator "${asset.facilitator}"`);
   return entry;
+}
+
+/**
+ * The host a facilitator's `apiKey` would reach unencrypted: set when the key
+ * is set and `url` is not https and names a host other than this machine
+ * (localhost, 127.0.0.0/8, [::1]). Undefined when the key stays safe, or the
+ * url does not parse (the schema reports that itself).
+ */
+export function apiKeyInClearHost(facilitator: Pick<FacilitatorConfig, "url" | "apiKey">): string | undefined {
+  if (!facilitator.apiKey) return undefined;
+  let url: URL;
+  try {
+    url = new URL(facilitator.url);
+  } catch {
+    return undefined;
+  }
+  return url.protocol !== "https:" && !isLoopbackHostname(url.hostname) ? url.hostname : undefined;
 }
 
 /** The Authorization header value for `facilitator`, or undefined without an apiKey. */

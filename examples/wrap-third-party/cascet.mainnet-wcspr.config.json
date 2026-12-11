@@ -17,12 +17,11 @@
     "symbol": "WCSPR",
     "decimals": 9,
     "version": "1",
-    "tokensPerUsd": 673,
     "authorization": "cep3009-value"
   },
   "facilitator": {
     "url": "https://x402-facilitator.cspr.cloud",
-    "apiKey": "${CSPR_CLOUD_KEY}",
+    "apiKey": "${CSPR_CLOUD_TOKEN}",
     "authScheme": "raw"
   },
   "settlement": {

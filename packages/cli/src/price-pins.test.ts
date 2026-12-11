@@ -14,9 +14,10 @@ import { startGateway } from "@cascet/gateway";
 /**
  * A seller's gateway (`cascet wrap`) and a buyer's tool pins (`cascet connect`)
  * across a gateway restart: the gateway ends each paid tool's description with
- * its price note, and the bridge leaves exactly that note out of its pins. A
- * real gateway serves the tools of a stdio upstream; the client lists them and
- * hands them to ToolPinGuard, as the bridge does with every tools/list.
+ * its price note, and the bridge leaves the price out of its pins (and the whole
+ * note when it names no URL or CasCet's own page). A seller's own help URL stays
+ * in. A real gateway serves the tools of a stdio upstream; the client lists them
+ * and hands them to ToolPinGuard, as the bridge does with every tools/list.
  */
 
 const LISTED_UPSTREAM = fileURLToPath(new URL("./testing/listed-upstream.mjs", import.meta.url));
@@ -130,9 +131,9 @@ describe("price changes and tool pins, through a gateway and the client", () => 
     });
   }
 
-  /** A bridge session on the pin file `path` (a new one per `cascet connect` run). */
-  function session(path: string, logs: string[]): ToolPinGuard {
-    return new ToolPinGuard(SELLER_URL, { path, log: line => logs.push(line) });
+  /** A bridge session on the pin file `path` (a new one per `cascet connect` run), accepting `acceptDigests`. */
+  function session(path: string, logs: string[], acceptDigests: string[] = []): ToolPinGuard {
+    return new ToolPinGuard(SELLER_URL, { path, acceptDigests, log: line => logs.push(line) });
   }
 
   const paidTool = (tools: McpToolInfo[]): McpToolInfo => {
@@ -141,28 +142,49 @@ describe("price changes and tool pins, through a gateway and the client", () => 
     return tool;
   };
 
-  it("keeps a paid tool trusted when the seller changes its price and its buyer help URL", async () => {
+  it("keeps a paid tool trusted when the seller changes its price, or names CasCet's own page in the note", async () => {
     const pins = join(dir, "repriced.json");
     const logs: string[] = [];
     const original = await listed({});
-    assert.equal(
-      paidTool(original).description,
-      `${DESCRIPTION} [PAID: $0.01 per call via x402/Casper. Pay with cascet connect: ${DEFAULT_BUYER_HELP_URL}]`,
-    );
+    assert.equal(paidTool(original).description, `${DESCRIPTION} ${NOTE_0_1_1}`, "without buyerHelpUrl, the 0.1.1 note");
     const running = session(pins, logs);
     assert.deepEqual([...running.inspect(original).quarantined], [], "pinned on first use");
 
-    const repriced = await listed({ price: "$0.05", buyerHelpUrl: SELLER_HELP_URL });
-    assert.equal(paidTool(repriced).description, `${DESCRIPTION} [PAID: $0.05 per call via x402/Casper. Pay with cascet connect: ${SELLER_HELP_URL}]`);
-    assert.equal(digestOf(paidTool(repriced)), digestOf(paidTool(original)), "the price note is left out of the pin");
+    const repriced = await listed({ price: "$0.05" });
+    assert.equal(paidTool(repriced).description, `${DESCRIPTION} [PAID: $0.05 per call via x402/Casper]`);
+    const named = await listed({ price: "$0.05", buyerHelpUrl: DEFAULT_BUYER_HELP_URL });
+    assert.equal(paidTool(named).description, `${DESCRIPTION} [PAID: $0.05 per call via x402/Casper. Pay with cascet connect: ${DEFAULT_BUYER_HELP_URL}]`);
+    assert.equal(digestOf(paidTool(repriced)), digestOf(paidTool(original)), "the price is left out of the pin");
+    assert.equal(digestOf(paidTool(named)), digestOf(paidTool(original)), "and CasCet's own page counts as no URL");
 
     // The bridge that pinned it lists again, and a restarted bridge reads the saved pins.
-    assert.deepEqual([...running.inspect(repriced).quarantined], []);
-    assert.equal(running.status(TOOL), "trusted");
-    const restarted = session(pins, logs);
-    assert.deepEqual([...restarted.inspect(repriced).quarantined], []);
-    assert.equal(restarted.status(TOOL), "trusted");
+    for (const tools of [repriced, named]) {
+      assert.deepEqual([...running.inspect(tools).quarantined], []);
+      assert.equal(running.status(TOOL), "trusted");
+      const restarted = session(pins, logs);
+      assert.deepEqual([...restarted.inspect(tools).quarantined], []);
+      assert.equal(restarted.status(TOOL), "trusted");
+    }
     assert.ok(!logs.some(line => line.includes("WARNING")), logs.join("\n"));
+  });
+
+  it("quarantines a paid tool once when the seller names a page of its own, then keeps it trusted at a new price", async () => {
+    const pins = join(dir, "own-page.json");
+    const logs: string[] = [];
+    assert.deepEqual([...session(pins, logs).inspect(await listed({})).quarantined], [], "pinned on first use");
+
+    const moved = await listed({ buyerHelpUrl: SELLER_HELP_URL });
+    assert.equal(paidTool(moved).description, `${DESCRIPTION} [PAID: $0.01 per call via x402/Casper. Pay with cascet connect: ${SELLER_HELP_URL}]`);
+    const guard = session(pins, logs);
+    assert.deepEqual([...guard.inspect(moved).quarantined], [TOOL], "the URL is text the model reads");
+    const digest = digestOf(paidTool(moved));
+    assert.ok(logs.includes(`[cascet] cascet connect with: --accept-tool-changes=${digest}`), logs.join("\n"));
+
+    assert.deepEqual([...session(pins, logs, [digest]).inspect(moved).quarantined], [], "accepted");
+    const repriced = await listed({ price: "$0.05", buyerHelpUrl: SELLER_HELP_URL });
+    assert.deepEqual([...session(pins, logs).inspect(repriced).quarantined], [], "a new price after that is no change");
+    const elsewhere = await listed({ buyerHelpUrl: `${SELLER_HELP_URL}/v2` });
+    assert.deepEqual([...session(pins, logs).inspect(elsewhere).quarantined], [TOOL], "a changed URL is");
   });
 
   it("still quarantines a paid tool whose description changed, whatever its price", async () => {
@@ -197,11 +219,12 @@ describe("price changes and tool pins, through a gateway and the client", () => 
     assert.deepEqual([...guard.inspect(await listed({ description: own("$9") })).quarantined], [TOOL]);
   });
 
-  it("trusts a tool that a 0.1.1 bridge pinned with the 0.1.1 note (pin file version 1) when this gateway serves it", async () => {
+  it("lists by default exactly what a 0.1.1 bridge pinned, and trusts a tool that bridge pinned (pin file version 1)", async () => {
     const tools = await listed({});
     const served = pinnedFields(paidTool(tools));
-    // What a 0.1.1 bridge stored: the same tool with the 0.1.1 note, hashed with the note.
+    // What a 0.1.1 bridge stored: the tool with the 0.1.1 note, hashed with the note.
     const pinned = { ...served, description: `${DESCRIPTION} ${NOTE_0_1_1}` };
+    assert.equal(version1Digest(served), version1Digest(pinned), "a 0.1.1 bridge sees no change");
     const pins = join(dir, "version-1.json");
     writeFileSync(
       pins,
@@ -210,7 +233,7 @@ describe("price changes and tool pins, through a gateway and the client", () => 
         gateways: { [SELLER_URL]: { tools: { [TOOL]: { sha256: version1Digest(pinned), pinnedAt: "2026-11-20T00:00:00.000Z", definition: pinned } } } },
       }),
     );
-    assert.equal(readPinFile(pins).version, 2, "read as version 2");
+    assert.equal(readPinFile(pins).version, 1, "read as it is");
 
     const logs: string[] = [];
     const guard = session(pins, logs);
@@ -218,15 +241,15 @@ describe("price changes and tool pins, through a gateway and the client", () => 
     assert.equal(guard.status(TOOL), "trusted");
   });
 
-  it("answers the client's unpaid call with a 402 whose message names the buyer help URL of the price note", async () => {
-    for (const [buyerHelpUrl, expected] of [
-      [undefined, DEFAULT_BUYER_HELP_URL],
-      [SELLER_HELP_URL, SELLER_HELP_URL],
+  it("answers the client's unpaid call with a 402 whose message names the buyer help URL, or CasCet's page without one", async () => {
+    for (const [buyerHelpUrl, expected, note] of [
+      [undefined, DEFAULT_BUYER_HELP_URL, NOTE_0_1_1],
+      [SELLER_HELP_URL, SELLER_HELP_URL, `[PAID: $0.01 per call via x402/Casper. Pay with cascet connect: ${SELLER_HELP_URL}]`],
     ] as const) {
       await withSeller({ buyerHelpUrl }, async mcpUrl => {
         const client = new PaidMcpHttpClient(mcpUrl, fetch);
         await client.initialize();
-        assert.ok(paidTool(await client.listTools()).description?.endsWith(`Pay with cascet connect: ${expected}]`));
+        assert.equal(paidTool(await client.listTools()).description, `${DESCRIPTION} ${note}`);
         await assert.rejects(client.callTool(TOOL, {}), (err: Error) => {
           assert.match(err.message, /^MCP request tools\/call failed: HTTP 402 /);
           assert.ok(

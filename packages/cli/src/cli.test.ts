@@ -67,7 +67,7 @@ describe("cascet CLI", () => {
       assert.equal(cfg.name, "demo");
       assert.equal(cfg.network, "casper:casper");
       assert.equal(cfg.asset.packageHash, "hash-8df5d26790e18cf0404502c62ce5dc9025800ad6975c97466e20506c39c505b6");
-      assert.equal(cfg.facilitator.apiKey, "${CSPR_CLOUD_KEY}");
+      assert.equal(cfg.facilitator.apiKey, "${CSPR_CLOUD_TOKEN}");
       assert.equal("tokensPerUsd" in cfg.asset, false);
       assert.match(PACKAGE_VERSION, /^\d+\.\d+\.\d+/);
       assert.ok(result.stdout.includes(`npx -y @cascet/cli@${PACKAGE_VERSION} wrap`), result.stdout);

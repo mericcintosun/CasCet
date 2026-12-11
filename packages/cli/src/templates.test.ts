@@ -16,15 +16,17 @@ import { hostedPreflightAssets } from "@cascet/gateway";
 import { parseArgs } from "./args.js";
 import {
   CASCET_TESTNET_X402_TOKEN,
+  CSPR_CLOUD_TOKEN_REFERENCE,
   initNetwork,
   initNextSteps,
   initTemplate,
+  MAINNET_STATUS,
   MAINNET_WCSPR,
   PAYTO_PLACEHOLDER,
   PUBLIC_URL_PLACEHOLDER,
   publishedCli,
 } from "./init-template.js";
-import { facilitatorWarnings, formatConfigIssues, payToWarnings, wrapWarnings } from "./wrap-check.js";
+import { facilitatorWarnings, formatConfigIssues, literalSecretWarnings, payToWarnings, wrapWarnings } from "./wrap-check.js";
 
 const ACCOUNT_HASH = "00" + "a1".repeat(32);
 const WCSPR_TESTNET = "hash-3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e";
@@ -74,8 +76,9 @@ describe("cascet init template (M01, M41, M03)", () => {
     assert.equal(result.success, false);
     const issues = result.error?.issues ?? [];
     assert.deepEqual(issues.map(issue => issue.path.join(".")), ["payTo"]);
-    assert.match(formatConfigIssues(issues), /payTo: .*npx @cascet\/cli account-hash <public-key>/);
+    assert.match(formatConfigIssues(issues), /payTo: .*run "cascet account-hash <public-key>" \(@cascet\/cli\)/);
     assert.match(PAYTO_PLACEHOLDER, /^<00 \+ your 64-hex account hash/, "asks for the account hash, not a public key");
+    assert.match(PAYTO_PLACEHOLDER, /run cascet account-hash <your public key>>$/, "the command, never an unpinned npx");
   });
 
   it("is a coherent testnet setup once payTo is filled in", () => {
@@ -134,12 +137,23 @@ describe("cascet init --network mainnet (ENG-4, PRODUCT-6)", () => {
     assert.doesNotMatch(JSON.stringify(template), /tokensPerUsd/);
   });
 
-  it("settles through the hosted facilitator, with the CSPR.cloud key read from CSPR_CLOUD_KEY, and checks on a mainnet node", () => {
+  it("settles through the hosted facilitator, with the CSPR.cloud token read from CSPR_CLOUD_TOKEN, and checks on a mainnet node", () => {
     const template = initTemplate("demo", "mainnet");
     assert.equal(template.network, "casper:casper");
-    assert.deepEqual(template.facilitator, { url: DEFAULT_FACILITATOR_URL, apiKey: "${CSPR_CLOUD_KEY}", authScheme: "raw" });
+    assert.deepEqual(template.facilitator, { url: DEFAULT_FACILITATOR_URL, apiKey: "${CSPR_CLOUD_TOKEN}", authScheme: "raw" });
     assert.deepEqual(template.settlement, { nodeUrl: "https://node.mainnet.casper.network/rpc" });
-    assert.match(JSON.stringify(template, null, 2), /"apiKey": "\$\{CSPR_CLOUD_KEY\}"/, "written as a reference, never a key");
+    assert.match(JSON.stringify(template, null, 2), /"apiKey": "\$\{CSPR_CLOUD_TOKEN\}"/, "written as a reference, never a token");
+  });
+
+  it("names the variable that cascet wrap's warning about a written-out secret names (one name for the token)", () => {
+    assert.equal(CSPR_CLOUD_TOKEN_REFERENCE, "${CSPR_CLOUD_TOKEN}");
+    const cfg = cascetConfigSchema.parse({
+      ...filledMainnet(),
+      facilitator: { url: DEFAULT_FACILITATOR_URL, apiKey: "written-out-token", authScheme: "raw" },
+    });
+    const [warning] = literalSecretWarnings(cfg, { path: "cascet.config.json", mode: 0o100644 }, "linux");
+    assert.ok(warning?.includes(`"apiKey": "${CSPR_CLOUD_TOKEN_REFERENCE}"`), warning);
+    assert.equal((initTemplate("demo", "mainnet").facilitator as Record<string, unknown>).apiKey, CSPR_CLOUD_TOKEN_REFERENCE);
   });
 
   it("cannot be wrapped until payTo and publicUrl are replaced", () => {
@@ -162,7 +176,7 @@ describe("cascet init --network mainnet (ENG-4, PRODUCT-6)", () => {
     assert.equal(cfg.asset.authorization, "cep3009-value");
     assert.equal(cfg.asset.id, "wcspr");
     assert.equal(cfg.facilitator.url, DEFAULT_FACILITATOR_URL);
-    assert.equal(facilitatorAuthorization(facilitatorFor(cfg, cfg.asset)), "${CSPR_CLOUD_KEY}");
+    assert.equal(facilitatorAuthorization(facilitatorFor(cfg, cfg.asset)), "${CSPR_CLOUD_TOKEN}");
     assert.equal(cfg.settlement.nodeUrl, "https://node.mainnet.casper.network/rpc");
     assert.deepEqual(hostedPreflightAssets(cfg).map(asset => asset.id), ["wcspr"], "the on-chain preflight is on");
     assert.deepEqual(wrapWarnings(cfg), []);
@@ -180,18 +194,22 @@ describe("cascet init --network mainnet (ENG-4, PRODUCT-6)", () => {
       assert.doesNotMatch(steps, repoOnly);
     }
     assert.match(steps, /"tokensPerUsd"[\s\S]*1 \/ the CSPR price/);
-    assert.match(steps, /CSPR_CLOUD_KEY/);
+    assert.match(steps, /read from the CSPR_CLOUD_TOKEN\s+environment variable \("\$\{CSPR_CLOUD_TOKEN\}"\)/);
+    assert.doesNotMatch(steps, /CSPR_CLOUD_KEY/);
+    assert.ok(steps.includes(MAINNET_STATUS.join("\n")), "says where the mainnet path stands, dated");
+    assert.match(steps, /^ {2}As of 2026-12-11 no official Wrapped CSPR payment has settled on mainnet through CasCet;/m);
+    assert.match(steps, /in raw units \(1 WCSPR is\s+1000000000\): at 667 WCSPR per USD a \$0\.01 call is 6670000000/);
     assert.match(steps, /"publicUrl"/);
     assert.match(steps, /CASCET_NETWORK=casper:casper/);
     assert.ok(steps.includes(`CASCET_ALLOWED_ASSETS=hash-${MAINNET_WCSPR_ON_CHAIN.packageHash}`));
     assert.doesNotMatch(steps, /8dd4f1aa/, "never CasCet's own mainnet token");
   });
 
-  it("pins the exact version, and falls back to the unpinned package only without one", () => {
+  it("pins the exact version, and without one falls back to the bare cascet command, never an unpinned package", () => {
     assert.equal(publishedCli("0.1.2"), "npx -y @cascet/cli@0.1.2");
     assert.equal(publishedCli("1.0.0-rc.1"), "npx -y @cascet/cli@1.0.0-rc.1");
     for (const notExact of ["unknown", "^0.1.2", "latest", "0.1", ""]) {
-      assert.equal(publishedCli(notExact), "npx -y @cascet/cli", notExact);
+      assert.equal(publishedCli(notExact), "cascet", notExact);
     }
   });
 });
@@ -271,7 +289,7 @@ describe("payToWarnings (contract-package payees)", () => {
     const warnings = payToWarnings(cfg);
     assert.equal(warnings.length, 1);
     assert.match(warnings[0] ?? "", /is a contract package .*credited to an account nobody controls.*CasCet buyers refuse/);
-    assert.match(warnings[0] ?? "", /npx @cascet\/cli account-hash/);
+    assert.match(warnings[0] ?? "", /Use your account hash \(run "cascet account-hash <public-key>"\)/);
     assert.deepEqual(wrapWarnings(cfg), warnings, "wrap prints it (the template's facilitator is fine)");
   });
 

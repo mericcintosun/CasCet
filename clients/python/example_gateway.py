@@ -27,7 +27,7 @@ settle. Check the payer's token balance before running again then: a re-run
 signs a new authorization and can pay twice.
 
 To pay in one of the two tokens a CasCet gateway may offer, name it instead of
-its package hash: `--asset legacy` (CX402, CasCet's test token, which has no
+its package hash: `--asset legacy` (CX402, CasCet's test token, testnet only; it has no
 value and is not Wrapped CSPR) or `--asset wcspr` (the official Wrapped CSPR,
 on testnet and mainnet). It replaces CASCET_ALLOWED_ASSETS (CASCET_ASSET does
 the same), so the client pays in that token or not at all:
@@ -64,11 +64,11 @@ EXIT_OUTCOME_UNKNOWN = 3
 #: The JSON-RPC error a CasCet gateway answers when it cannot tell whether a settlement went through.
 RPC_SETTLEMENT_UNKNOWN = -32003
 
-#: Package hashes of the tokens --asset names, by network.
+#: Package hashes of the tokens --asset names, by network. CX402 is a testnet
+#: token: on mainnet the only payment token is the official Wrapped CSPR.
 ASSETS: Dict[str, Dict[str, str]] = {
     "legacy": {  # CX402, CasCet's test token (the CasCet X402 Token contract, legacy-amount)
         NETWORK_CASPER_TESTNET: "cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3",
-        NETWORK_CASPER_MAINNET: "8dd4f1aafde3895bee3b8155f0ebb14b1c82c4effe895dfb06ea50f9bc35be41",
     },
     "wcspr": {  # the official Wrapped CSPR (WCSPR, cep3009-value)
         NETWORK_CASPER_TESTNET: "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e",
@@ -84,6 +84,11 @@ def allowed_assets_for(asset: str, network_list: Optional[str]) -> List[str]:
         raise ValueError(f"asset must be one of {', '.join(ASSETS)}, got {asset!r}")
     networks = [n.strip() for n in (network_list or "").split(",") if n.strip()] or list(DEFAULT_NETWORKS)
     hashes = [ASSETS[name][network] for network in dict.fromkeys(networks) if network in ASSETS[name]]
+    if not hashes and name == "legacy" and NETWORK_CASPER_MAINNET in networks:
+        raise ValueError(
+            "--asset legacy is CX402, CasCet's testnet-only test token: "
+            "use --asset wcspr to pay in the official Wrapped CSPR on casper:casper"
+        )
     if not hashes:
         raise ValueError(
             f"asset {name} is only set up on {', '.join(ASSETS[name])}, and CASCET_NETWORK is {', '.join(networks)}"

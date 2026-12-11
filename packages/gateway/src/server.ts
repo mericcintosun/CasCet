@@ -13,6 +13,7 @@ import type {
 import { decodePaymentRequiredHeader, decodePaymentSignatureHeader, encodePaymentRequiredHeader } from "@x402/core/http";
 import type { PaymentRequired, PaymentRequirements } from "@x402/core/types";
 import {
+  DEFAULT_BUYER_HELP_URL,
   facilitatorFor,
   HEADER_CASCET_PARENT_ID,
   HEADER_CASCET_PAYMENT_ID,
@@ -479,9 +480,10 @@ export async function startGateway(config: CascetConfig, options: GatewayOptions
     const paymentRequired = paymentRequiredOf(response.headers);
     if (paid) log.warn(`[x402] payment for ${logSafe(name, 80)} rejected: ${logSafe(paymentRequired?.error ?? `HTTP ${response.status}`)}`);
     // An unpaid call is often a caller without a paying client: say how to pay and where to set it up.
+    // This message is not part of any tool definition, so it can name CasCet's page when the config sets no URL.
     const message = paid
       ? `payment rejected: ${clip(paymentRequired?.error ?? "invalid payment", 200)}`
-      : paymentRequiredMessage(cfg.buyerHelpUrl);
+      : paymentRequiredMessage(cfg.buyerHelpUrl ?? DEFAULT_BUYER_HELP_URL);
     const data = paymentRequired ?? (isRecord(response.body) ? response.body : undefined);
     res.status(response.status).set(withoutContentType(response.headers)).json(rpcError(id, RPC_PAYMENT_REQUIRED, message, data));
   }
