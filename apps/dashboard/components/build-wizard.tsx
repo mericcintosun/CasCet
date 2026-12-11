@@ -398,13 +398,15 @@ export function BuildWizard({ rates = null }: BuildWizardProps) {
                 <>
                   How many whole tokens equal one US dollar. The gateway converts every dollar price at this rate, so keep it
                   current.
-                  {liveRate !== null && liveRateDate !== null && (
+                  {liveRate !== null && liveRateDate !== null ? (
                     <>
                       {" "}
                       The public test gateway uses <span className="text-foreground">{liveRate}</span> for this token (prices of{" "}
                       <time dateTime={rates?.asOf}>{liveRateDate}</time>).
                     </>
-                  )}
+                  ) : rates === null ? (
+                    " The public test gateway's prices could not be read just now, so no rate is filled in."
+                  ) : null}
                 </>
               }
             >
