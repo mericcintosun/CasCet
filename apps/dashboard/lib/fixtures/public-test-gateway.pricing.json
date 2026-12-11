@@ -1,0 +1,97 @@
+{
+  "server": "casper-defi-data",
+  "network": "casper:casper-test",
+  "asset": {
+    "symbol": "WCSPR",
+    "packageHash": "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e"
+  },
+  "assets": [
+    {
+      "id": "wcspr",
+      "symbol": "WCSPR",
+      "name": "Wrapped CSPR",
+      "packageHash": "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e",
+      "decimals": 9,
+      "authorizationStyle": "cep3009-value"
+    },
+    {
+      "id": "cascet",
+      "symbol": "CX402",
+      "name": "CasCet X402 Token",
+      "packageHash": "cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3",
+      "decimals": 9,
+      "authorizationStyle": "legacy-amount"
+    }
+  ],
+  "tools": [
+    {
+      "name": "get_cspr_market_data",
+      "priceUsd": "$0.01",
+      "amountRaw": "5850000000",
+      "asset": "wcspr",
+      "settleBeforeExecute": false,
+      "accepts": [
+        {
+          "asset": "wcspr",
+          "symbol": "WCSPR",
+          "packageHash": "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e",
+          "amountRaw": "5850000000",
+          "authorizationStyle": "cep3009-value"
+        },
+        {
+          "asset": "cascet",
+          "symbol": "CX402",
+          "packageHash": "cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3",
+          "amountRaw": "500000000",
+          "authorizationStyle": "legacy-amount"
+        }
+      ]
+    },
+    {
+      "name": "get_rwa_price",
+      "priceUsd": "$0.02",
+      "amountRaw": "11700000000",
+      "asset": "wcspr",
+      "settleBeforeExecute": false,
+      "accepts": [
+        {
+          "asset": "wcspr",
+          "symbol": "WCSPR",
+          "packageHash": "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e",
+          "amountRaw": "11700000000",
+          "authorizationStyle": "cep3009-value"
+        },
+        {
+          "asset": "cascet",
+          "symbol": "CX402",
+          "packageHash": "cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3",
+          "amountRaw": "1000000000",
+          "authorizationStyle": "legacy-amount"
+        }
+      ]
+    },
+    {
+      "name": "get_defi_yields",
+      "priceUsd": "$0.02",
+      "amountRaw": "11700000000",
+      "asset": "wcspr",
+      "settleBeforeExecute": false,
+      "accepts": [
+        {
+          "asset": "wcspr",
+          "symbol": "WCSPR",
+          "packageHash": "3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e",
+          "amountRaw": "11700000000",
+          "authorizationStyle": "cep3009-value"
+        },
+        {
+          "asset": "cascet",
+          "symbol": "CX402",
+          "packageHash": "cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3",
+          "amountRaw": "1000000000",
+          "authorizationStyle": "legacy-amount"
+        }
+      ]
+    }
+  ]
+}
