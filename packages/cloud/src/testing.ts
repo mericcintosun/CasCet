@@ -1,5 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { signCasperText, signInText, type CloudKeyAlgorithm } from "@cascet/client";
@@ -55,10 +57,20 @@ export interface TempCloud extends RunningCloud {
   adminKey: ThrowawayKey;
 }
 
+/** A free TCP port on 127.0.0.1 (listen on 0, read it, close). */
+export async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  const port = (server.address() as AddressInfo).port;
+  await new Promise<void>(resolve => server.close(() => resolve()));
+  return port;
+}
+
 /**
- * Start the service on 127.0.0.1:0 with a temp dataDir, a testnet config and a
- * fresh admin key. `close()` also deletes the dataDir. The sign-in rate limit is raised
- * (opts.authPerMinute to test it).
+ * Start the service on a free 127.0.0.1 port whose URL is also its publicOrigin
+ * (so signed texts and 402 resources name the URL clients use), with a temp
+ * dataDir, a testnet config and a fresh admin key. `close()` also deletes the
+ * dataDir. The sign-in rate limit is raised (opts.authPerMinute to test it).
  */
 export async function tempCloud(
   overrides: Record<string, unknown> = {},
@@ -67,7 +79,16 @@ export async function tempCloud(
   const dataDir = mkdtempSync(join(tmpdir(), "cascet-cloud-test-"));
   const adminKey = throwawayKey("ed25519");
   const env = opts.env ?? {};
-  const config = parseCloudConfig(testCloudConfigInput(dataDir, { adminPublicKeys: [adminKey.publicKey], ...overrides }), env);
+  const port = await freePort();
+  const config = parseCloudConfig(
+    testCloudConfigInput(dataDir, {
+      listen: { host: "127.0.0.1", port },
+      publicOrigin: `http://127.0.0.1:${port}`,
+      adminPublicKeys: [adminKey.publicKey],
+      ...overrides,
+    }),
+    env,
+  );
   const running = await startCloud(config, env, { authPerMinute: 10_000, ...opts });
   return {
     ...running,
