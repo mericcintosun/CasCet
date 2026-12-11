@@ -23,11 +23,13 @@ export const TESTNET_WCSPR = Object.freeze({
 /**
  * Consumption of a WCSPR deposit through a proxy session from an account that
  * already had a cargo purse: testnet 77fb850a… (2026-10-27, a 52,814-byte
- * proxy) consumed 0.9876 CSPR. The pinned proxy (Odra 2.11.0, 41,012 bytes)
- * consumed 0.9836 CSPR for a 2 CSPR deposit in testnet wrap 445a2861…
- * (2026-12-11), also from an account with a cargo purse. The estimate keeps the
- * higher of the two and needs no allowance for the proxy's size any more (it
- * carried 0.5 CSPR for the unmeasured 184 KB proxy of Odra 2.9.1).
+ * proxy) consumed 0.9876 CSPR. The pinned proxy (Odra 2.12.0, 40,824 bytes)
+ * consumed 0.9836 CSPR for a 2 CSPR deposit in testnet wrap bcb74acd…
+ * (2026-12-11), also from an account with a cargo purse. The Odra 2.11.0
+ * proxy (41,012 bytes) consumed the same 0.9836 CSPR in wrap 445a2861… that
+ * day. The estimate keeps the highest of the three and needs no allowance
+ * for the proxy's size any more (it carried 0.5 CSPR for the unmeasured
+ * 184 KB proxy of Odra 2.9.1).
  */
 export const RECORDED_DEPOSIT_CONSUMED_MOTES = 987_646_582n;
 /**

@@ -146,6 +146,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
+name = "base64"
+version = "0.23.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
+
+[[package]]
 name = "base64ct"
 version = "1.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2027,9 +2033,9 @@ dependencies = [
 
 [[package]]
 name = "odra"
-version = "2.11.0"
+version = "2.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "db5ee8d63b94a92fe8ead090038ef3b435c7f859f9c2178f67701cfbaf78451c"
+checksum = "869dbb8aa6b397a036224300c328b75292584dbf59d8526bcd1f49d896053c16"
 dependencies = [
  "odra-casper-wasm-env",
  "odra-core",
@@ -2039,19 +2045,28 @@ dependencies = [
 
 [[package]]
 name = "odra-build"
-version = "2.11.0"
+version = "2.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "39dc6d6c54eaec1aae1281db69dc771dd6f0b474695a7f9067dab53dacce40a9"
+checksum = "b54f90971476e39d0ddbbcf08a59eeb747fea931b144027dec4ba8bf3e434379"
 dependencies = [
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "odra-casper-livenet-env"
-version = "2.11.0"
+name = "odra-casper-account-manager"
+version = "2.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd9e95aa76cd4e336661e8a57cb8f4b67c5d4839ad55eebb7052f6d29e3d986a"
+checksum = "455ba192484511216242ae02c8837bb155578f23a9424ad64d3526553f6a7f8b"
+dependencies = [
+ "casper-types 6.1.0",
+]
+
+[[package]]
+name = "odra-casper-livenet-env"
+version = "2.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "99a8a53f79eecd68397e775f50e77d804e37e0715e3acc91bda1f38f2b7680de"
 dependencies = [
  "anyhow",
  "blake2 0.10.6",
@@ -2065,9 +2080,9 @@ dependencies = [
 
 [[package]]
 name = "odra-casper-rpc-client"
-version = "2.11.0"
+version = "2.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "71e9d90c632e93d4ab8d8aa30e2990b5f74ea93b360828f584ee328ee6bf3d25"
+checksum = "4c30c3ba4a8fcb59825f0dcad4311c61544a90b5fa9a1a2ffb20c64dfe81311a"
 dependencies = [
  "base16",
  "bytes",
@@ -2076,12 +2091,14 @@ dependencies = [
  "dotenvy",
  "futures-util",
  "itertools 0.14.0",
+ "jsonrpc-lite",
+ "odra-casper-signing",
  "odra-core",
  "prettycli",
  "project-root",
- "rand 0.9.4",
  "reqwest",
  "reqwest-eventsource",
+ "serde",
  "serde_json",
  "thiserror",
  "tokio",
@@ -2089,10 +2106,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "odra-casper-test-vm"
-version = "2.11.0"
+name = "odra-casper-signing"
+version = "2.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "05b80d0ac52d2ed5bc2ff36128a97e01794179d767469eb84b8c3a1b1a53e3a5"
+checksum = "dd54184edb74df3a0edc464eddd37e15f1c7439133b14d27c02363592e258f83"
+dependencies = [
+ "casper-types 6.1.0",
+ "odra-casper-account-manager",
+ "serde_json",
+ "thiserror",
+ "ureq",
+]
+
+[[package]]
+name = "odra-casper-test-vm"
+version = "2.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "06e7e24249bb6f4fe3f3ab6dd0c5a8eddcd19ced5c2709cc6a208712bddad2b9"
 dependencies = [
  "casper-contract",
  "casper-engine-test-support",
@@ -2103,9 +2133,9 @@ dependencies = [
 
 [[package]]
 name = "odra-casper-wasm-env"
-version = "2.11.0"
+version = "2.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "300f14692581f0a75a4ceea1ebecc9d60df2d65d5b80f1388bc23b86cac85d8c"
+checksum = "349ff80e5b86fa9620c21bc2d9e87c253658248dad3afb1719d7bd8a11de7ca0"
 dependencies = [
  "casper-contract",
  "ink_allocator",
@@ -2114,9 +2144,9 @@ dependencies = [
 
 [[package]]
 name = "odra-cli"
-version = "2.11.0"
+version = "2.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2c421ae782bcaace9bf39812449291eef66581de9575129cb97ae4eed0a1a0c5"
+checksum = "9f3acffdd96e2110a2e4b7251e7a4548e7d76012aade9115ea8a0a52b3c2588e"
 dependencies = [
  "anyhow",
  "clap",
@@ -2140,11 +2170,12 @@ dependencies = [
 
 [[package]]
 name = "odra-core"
-version = "2.11.0"
+version = "2.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d1665280a782cd42c14a8b521ee7d8f42224783c83f108f84f4a81823c148da"
+checksum = "8843b32c920d0e415d9d60fdd966b15c3037bc781dc46b8d14385f2da9df27e0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "casper-event-standard",
  "casper-types 6.1.0",
  "num-traits",
@@ -2156,9 +2187,9 @@ dependencies = [
 
 [[package]]
 name = "odra-macros"
-version = "2.11.0"
+version = "2.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b3695fe5f5228b2d69f630bca678fa22f2ba05ff9e09476f2b5f570f81669f7"
+checksum = "50481f4f2906970d8f8b9240fe0cec9a94b3d0f6cd7d7a2fb227e1438e9061c3"
 dependencies = [
  "convert_case 0.6.0",
  "itertools 0.14.0",
@@ -2169,20 +2200,19 @@ dependencies = [
 
 [[package]]
 name = "odra-modules"
-version = "2.11.0"
+version = "2.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "12325fa08daf1bd23b3df33e4645121b2a8ef8c3dc5858a13b44a425d87970c3"
+checksum = "a9bc5c6d0eb91791e6dff9811138f0d5d77df185902227ed93153ef6fd93a68e"
 dependencies = [
- "base64 0.22.1",
  "odra",
  "odra-build",
 ]
 
 [[package]]
 name = "odra-schema"
-version = "2.11.0"
+version = "2.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "164651bc87e6d47ff60263b889fb07a828eeb2dbc706862225e719f7b26cb99c"
+checksum = "8024794bccce0cb0e1a915dd4815f4b6f06e9f680d279a36d832693a4374fde4"
 dependencies = [
  "base64 0.22.1",
  "blake2 0.10.6",
@@ -2199,9 +2229,9 @@ dependencies = [
 
 [[package]]
 name = "odra-test"
-version = "2.11.0"
+version = "2.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "601b7f888cdea8624c8e12b320956e8f0532bb18a7b39152f60ab8e71972f641"
+checksum = "b2ad8b63be36d238bbd2aac903e3a3a6b7f3587a4a971e34613aef8405fe8542"
 dependencies = [
  "odra-casper-test-vm",
  "odra-core",
@@ -2210,9 +2240,9 @@ dependencies = [
 
 [[package]]
 name = "odra-vm"
-version = "2.11.0"
+version = "2.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ddd72edb05a2901d4b5dd4258f668b4fa796255ae69f619d34dc02f090c2ca7f"
+checksum = "df326e20a347ddbf87eb69436fb260f5707c447229c0014d88f28b91c28583d1"
 dependencies = [
  "anyhow",
  "backtrace",
@@ -2727,7 +2757,9 @@ version = "0.23.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
 dependencies = [
+ "log",
  "once_cell",
+ "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
@@ -3578,6 +3610,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
+name = "ureq"
+version = "3.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ac5cecf619ca81f66a96482db09687c9f7465af65f4300a8c30cca05bd5a59d"
+dependencies = [
+ "base64 0.23.1",
+ "flate2",
+ "log",
+ "percent-encoding",
+ "rustls",
+ "rustls-pki-types",
+ "ureq-proto",
+ "utf8-zero",
+ "webpki-roots",
+]
+
+[[package]]
+name = "ureq-proto"
+version = "0.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cab9375d563e483ef4fa1268fbd7c0fefc0e39598920872e1e7eff4f05210b57"
+dependencies = [
+ "base64 0.23.1",
+ "http",
+ "httparse",
+ "log",
+]
+
+[[package]]
 name = "url"
 version = "2.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3588,6 +3649,12 @@ dependencies = [
  "percent-encoding",
  "serde",
 ]
+
+[[package]]
+name = "utf8-zero"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b8c0a043c9540bae7c578c88f91dda8bd82e59ae27c21baca69c8b191aaf5a6e"
 
 [[package]]
 name = "utf8_iter"
@@ -3781,6 +3848,15 @@ checksum = "8622dcb61c0bcc9fffa6938bed81210af2da9a7e4a1a834b2e37a59b6dfb6141"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "webpki-roots"
+version = "1.0.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7265c9301c16a8711c992c2d8da90ee77ef54b1ed51482d6dfeb00dc756b1297"
+dependencies = [
+ "rustls-pki-types",
 ]
 
 [[package]]

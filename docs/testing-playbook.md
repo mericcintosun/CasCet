@@ -226,7 +226,7 @@ with `contracts/keys/deployer_secret_key.pem` unless you pass
    ```
 
    It calls WCSPR's payable `deposit` through Odra's proxy session
-   (`proxy_caller_with_return.wasm` of `odra-casper-rpc-client` 2.11.0, 41,012
+   (`proxy_caller_with_return.wasm` of `odra-casper-rpc-client` 2.12.0, 40,824
    bytes, pinned by size and SHA-256; `cargo fetch --locked` in `contracts/`
    downloads it). The default gas limit is 10 CSPR, charged up front, with 75%
    of the unused part refunded on success. An account's first wrap also

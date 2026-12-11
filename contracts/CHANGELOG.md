@@ -89,6 +89,57 @@ which gateways and docs must point at the new hashes.
   `cargo audit` no longer reports chrono (RUSTSEC-2026-0543), dotenv
   (RUSTSEC-2021-0141), proc-macro-error (RUSTSEC-2024-0370) or
   proc-macro-error2 (RUSTSEC-2026-0173), all of them unmaintained.
+- Odra 2.11.0 → 2.12.0 for every `odra-*` crate (lock and `Cargo.toml`). Like
+  the step before it, this changes no deployed contract: every package in
+  `resources/` keeps the code it was installed with (built with Odra 2.8.2),
+  and a locked package gets none of it without a fresh install. No contract
+  code changed, only a comment and one test. What a rebuild with 2.12.0
+  changes:
+  - PaymentChannel: `redeem` rejects a voucher signature that has any bytes
+    after it. Odra's `verify_signature` now takes exactly one serialized
+    `Signature` and reverts with `CouldNotDeserializeSignature` otherwise
+    (Odra #915). Up to 2.11.0 it ignored the extra bytes, so a valid 65-byte
+    signature with bytes appended was still paid, and every deployed
+    PaymentChannel still does that. `casper_types::crypto::sign(..).to_bytes()`
+    gives exactly the accepted encoding; nothing in this repository signs
+    vouchers outside the contract's tests. The test
+    `malformed_signature_bytes_are_rejected` now pins the new rule.
+  - Every contract's wasm, by a few hundred bytes. A `cargo odra build`
+    without embedded schemas (cargo-odra 0.1.7, wasm-opt 130) gives, against
+    2.11.0: CascadeController 239,619 → 239,877 bytes, DemoToken 234,936 →
+    235,292, PaymentChannel 234,744 → 235,038, ReceiptRegistry 233,877 →
+    234,137, RevenueSplit 228,961 → 229,250. Each wasm exports the same entry
+    points and imports the same host functions as with 2.11.0.
+  - Nothing in the entry points, their arguments, the events, the error codes
+    or the storage layout. The generated schemas differ only in the Odra
+    version they name and in the `redeem` description. The CEP-18 token
+    code that DemoToken wraps (odra-modules `Cep18`) has no change, so
+    DemoToken behaves as before.
+  - RevenueSplit: `payee(index)` reads the list length before the item (Odra
+    #828). An index past the end reverts as it did.
+
+  The 54 unit tests pass in the mock VM and on the Casper execution engine
+  against the 2.12.0 wasm. On the host side:
+  - The deploy CLI (odra-cli 2.12.0) reads every amount in one notation: a
+    plain whole number is taken as it is, and `20cspr` or `2.5 cspr` means
+    CSPR. A decimal without the suffix, such as `--gas 2.5`, is now refused.
+    The commands documented here pass whole numbers and are not affected.
+  - Odra's proxy caller, which the CLI uses for calls that return a value or
+    attach CSPR, is 40,824 bytes instead of 41,012. One step changed (Odra
+    #941): CSPR that is already in the account's cargo purse when a call
+    starts goes back to the account's main purse, where the call used to
+    revert. `tools/e2e/src/odra-proxy.ts` pins the new file for `wrap-wcspr`.
+    A testnet wrap with it consumed 0.9836 CSPR, the same as with the 2.11.0
+    file, so the gas estimate and limits stay as they are.
+  - Livenet connects to the event stream before it sends a transaction, so a
+    wrong `ODRA_CASPER_LIVENET_EVENTS_URL` now fails before anything is sent.
+    It also sends `CSPR_CLOUD_AUTH_TOKEN`, when set, to the node and the event
+    stream.
+  - `Cargo.lock` gains odra-casper-signing and odra-casper-account-manager
+    (multisig accounts in the CLI) and, for the first one's CSPR.cloud
+    client, ureq 3.5.2 with ureq-proto 0.7.2, utf8-zero 0.8.1, webpki-roots
+    1.0.12 and base64 0.23.1. All of them are host-side only. No other crate
+    changed version, and `cargo audit` reports nothing new.
 - `REGISTRY_VERSION` 1.2.0 → 2.0.0, because `transfer_ownership` changed meaning.
 - `Cargo.lock` is tracked so builds are reproducible (L44). Updated in the lock:
   h2, rustls, rustls-webpki and tokio (host-side CLI only, RUSTSEC fixes),
