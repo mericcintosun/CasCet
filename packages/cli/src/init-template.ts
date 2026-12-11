@@ -59,8 +59,8 @@ export const MAINNET_WCSPR = Object.freeze({
  * Update it when the first mainnet settlement is recorded in docs/onchain.md.
  */
 export const MAINNET_STATUS = [
-  "  As of 2026-12-11 no official Wrapped CSPR payment has settled on mainnet through CasCet; the first",
-  "  run is planned for 2026-12-22. Start with your smallest price, and ask buyers to start with small caps.",
+  "  As of 2026-12-11 no official Wrapped CSPR payment has settled on mainnet through CasCet; start",
+  "  with your smallest price, and ask buyers to start with small caps.",
 ] as const;
 
 /** Networks `cascet init --network` writes a template for. */
