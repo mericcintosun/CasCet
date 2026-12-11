@@ -153,6 +153,32 @@ describe("cascet CLI", () => {
     },
   );
 
+  it("connect warns at start-up when the key file is in the working directory or open to group or others", { skip: process.platform === "win32" }, () => {
+    inTempDir(dir => {
+      const home = join(dir, "home");
+      const project = join(dir, "project");
+      mkdirSync(home);
+      mkdirSync(project);
+      // A throwaway file, not a key: connect prints its warnings, then fails to load it.
+      const key = join(project, "agent.pem");
+      writeFileSync(key, "not a key\n");
+      chmodSync(key, 0o644);
+      const result = run(
+        ["connect", "http://localhost:4402/mcp"],
+        { ...CONNECT_ENV, HOME: home, CASCET_KEY_PATH: "./agent.pem", CASCET_TOOL_PINS: join(dir, "pins.json") },
+        project,
+      );
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /\[cascet\] WARNING: CASCET_KEY_PATH: the key file \S*agent\.pem is inside the working directory /);
+      assert.match(
+        result.stderr,
+        /\[cascet\] WARNING: CASCET_KEY_PATH: the key file \S*agent\.pem is readable by group or others \(mode 0644\); run: chmod 600 \S*agent\.pem\n/,
+      );
+      assert.doesNotMatch(result.stderr, /bridge up/);
+      assert.doesNotMatch(result.stderr, /not a key/, "never prints the key file's content");
+    });
+  });
+
   it("connect refuses a bare --accept-tool-changes and asks for the digest", () => {
     const result = run(["connect", "http://localhost:4402/mcp", "--accept-tool-changes"], CONNECT_ENV);
     assert.equal(result.status, 1);

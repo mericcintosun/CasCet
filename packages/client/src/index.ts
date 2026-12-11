@@ -60,6 +60,7 @@ export {
   type ToolTrust,
 } from "./tool-pins.js";
 export { accountHashFromPublicKey } from "./account-hash.js";
+export { keyFileWarnings, type KeyFileCheckOptions } from "./key-file.js";
 export {
   DEFAULT_MAX_RESPONSE_BYTES,
   DEFAULT_TIMEOUT_MS,
