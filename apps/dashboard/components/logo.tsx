@@ -1,19 +1,24 @@
 import { cn } from "@/lib/utils";
 
-/** CasCet mark: one node branching into three (vector of the brand mark in public/brand). */
+/**
+ * CasCet mark: one node branching into three. Same geometry as public/brand/logo-mark.svg and app/icon.svg:
+ * stroked stem and arms, filled flares where the arms leave the stem, four nodes.
+ */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" fill="none" className={cn("h-full w-full", className)} aria-hidden>
-      <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M16 8.25V23.75" />
-        <path d="M16 12.2C16 14.6 15.1 15.6 13.3 15.6C9.1 15.6 6.92 17.4 6.92 20.6V23.75" />
-        <path d="M16 12.2C16 14.6 16.9 15.6 18.7 15.6C22.9 15.6 25.08 17.4 25.08 20.6V23.75" />
+      <g stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M16 8.56V23.67" />
+        <path d="M16 13.1C16 14.5 13.83 16.18 12.44 16.18C8.91 16.18 6.91 18.82 6.91 21.33V23.67" />
+        <path d="M16 13.1C16 14.5 18.17 16.18 19.56 16.18C23.09 16.18 25.09 18.82 25.09 21.33V23.67" />
       </g>
       <g fill="currentColor">
-        <circle cx="16" cy="8.25" r="3.2" />
-        <circle cx="6.92" cy="23.75" r="3" />
-        <circle cx="16" cy="23.75" r="3" />
-        <circle cx="25.08" cy="23.75" r="3" />
+        <path d="M15.15 12.58C15.15 13.77 13.8 15.33 12.44 15.33V16.18C13.83 16.18 16 14.5 16 13.1V12.58Z" />
+        <path d="M16.85 12.58C16.85 13.77 18.2 15.33 19.56 15.33V16.18C18.17 16.18 16 14.5 16 13.1V12.58Z" />
+        <circle cx="16" cy="8.56" r="3.2" />
+        <circle cx="6.91" cy="23.67" r="3" />
+        <circle cx="16" cy="23.67" r="3" />
+        <circle cx="25.09" cy="23.67" r="3" />
       </g>
     </svg>
   );
