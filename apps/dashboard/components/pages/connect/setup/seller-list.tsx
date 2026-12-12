@@ -3,9 +3,10 @@
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CONTRACT_SELLER_ERROR, listedSellerName, type SellerRow } from "@/lib/connect-config";
-import type { ConnectText } from "@/lib/connect-text";
-import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways";
+import { CONTRACT_SELLER_ERROR, type SellerRow } from "@/lib/connect/config";
+import { listedSellerName } from "@/lib/connect/names";
+import type { ConnectText } from "@/lib/connect/text";
+import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways/registry";
 import { shortHex } from "@/lib/utils";
 
 /** A seller error in the page's language where the site has the words; the key parser's own text otherwise (program output). */

@@ -1,4 +1,4 @@
-import { subscribe } from "@/lib/store";
+import { subscribe } from "@/lib/api/store";
 
 export const dynamic = "force-dynamic";
 

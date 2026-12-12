@@ -1,13 +1,9 @@
 /**
- * Glossary strings in English: the source of GlossaryDictionary. One entry per key of lib/glossary.ts:
+ * Glossary strings in English: the source of GlossaryDictionary. One entry per key of lib/shared/glossary.ts:
  * `term` is the popover's title, `definition` one or two plain sentences. Product names (x402, MCP, WCSPR)
  * read the same in every language.
  */
 export const glossary = {
-  ui: {
-    /** The row of glossary chips next to a FAQ. */
-    title: "Words we use",
-  },
   terms: {
     x402: {
       term: "x402",

@@ -2,14 +2,14 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { rich } from "@/components/i18n/rich";
-import { SmartLink } from "@/components/links";
+import { SmartLink } from "@/components/shared/links";
 import { LogoMark } from "@/components/site/logo";
 import { Reveal } from "@/components/motion/reveal";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { Button } from "@/components/ui/button";
 import { format } from "@/lib/i18n/format";
 import { localizedHref } from "@/lib/i18n/paths";
-import type { SellPageView } from "@/lib/sell-page";
+import type { SellPageView } from "@/lib/sell/page";
 
 const OFFER_ROWS = ["for", "get", "ask"] as const;
 
@@ -25,7 +25,7 @@ export interface PartnerSheetProps {
 /**
  * #apply, the design partner offer as an editorial sheet: on the left the two-tone heading, the seats (no dates),
  * the contact button and its reply time; on the right the offer as definition rows, each lit by a lime bar on hover
- * or focus. The contact is PARTNER_CONTACT of lib/site.ts, through SmartLink.
+ * or focus. The contact is PARTNER_CONTACT of lib/site/constants.ts, through SmartLink.
  */
 export function PartnerSheet({ id, apply, lang }: PartnerSheetProps) {
   const { t } = apply;

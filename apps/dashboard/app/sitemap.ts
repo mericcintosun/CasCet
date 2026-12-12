@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { LANGS } from "@/lib/i18n/config";
 import { languageAlternates } from "@/lib/i18n/paths";
-import { SITE_ROUTES, SITE_URL } from "@/lib/site";
+import { SITE_ROUTES, SITE_URL } from "@/lib/site/constants";
 
 /** Every page in every language, each entry with the hreflang alternates of its page. */
 export default function sitemap(): MetadataRoute.Sitemap {

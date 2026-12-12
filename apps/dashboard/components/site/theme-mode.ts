@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
-import { isThemeMode, type ThemeMode } from "@/lib/theme";
+import { isThemeMode, type ThemeMode } from "@/lib/site/theme";
 
 /** One icon per theme setting, shared by the header toggle, the three-way control and the command palette. */
 export const THEME_ICONS: Readonly<Record<ThemeMode, LucideIcon>> = { light: Sun, dark: Moon, system: Monitor };

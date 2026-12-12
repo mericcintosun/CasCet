@@ -1,4 +1,4 @@
-import { BANNED_PHRASES, BANNED_PHRASES_TR } from "../site";
+import { BANNED_PHRASES, BANNED_PHRASES_TR } from "../site/constants";
 import type { Lang } from "./config";
 
 /**
@@ -62,8 +62,8 @@ const OWN: Record<Lang, readonly string[]> = {
 };
 
 /**
- * OWN plus lib/site.ts's BANNED_PHRASES (en) and BANNED_PHRASES_TR (tr), so the two lists cannot drift.
- * lib/gateways.ts is not scanned with it: its stCSPR venue text names a validator commission.
+ * OWN plus lib/site/constants.ts's BANNED_PHRASES (en) and BANNED_PHRASES_TR (tr), so the two lists cannot drift.
+ * lib/gateways/registry.ts is not scanned with it: its stCSPR venue text names a validator commission.
  */
 export const BANNED: Record<Lang, readonly string[]> = {
   en: [...new Set([...OWN.en, ...BANNED_PHRASES])],

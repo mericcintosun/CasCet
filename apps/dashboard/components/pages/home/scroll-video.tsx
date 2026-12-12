@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { REDUCED_MOTION_QUERY } from "@/lib/hero-media";
-import { beatStyle, clipTime, createSeeker, easeToward, trackProgress } from "@/lib/scroll-scrub";
-import { matchesMedia, useMediaQuery } from "@/lib/use-media-query";
+import { REDUCED_MOTION_QUERY } from "@/lib/home/hero-media";
+import { beatStyle, clipTime, createSeeker, easeToward, trackProgress } from "@/lib/home/scroll-scrub";
+import { matchesMedia, useMediaQuery } from "@/lib/shared/use-media-query";
 import { HeroMedia } from "./hero-media";
 
 /**
@@ -16,7 +16,7 @@ const STAGE_TOP = "var(--site-header-h, 65px)";
 /**
  * The homepage's scroll-scrubbed intro: a section heightVh tall whose stage (the hero media plus the captions) is
  * pinned under the header while the visitor scrolls through it. The clip's playhead and the caption beats follow the
- * scroll, eased by a rAF loop that writes styles directly (no per-frame React render). The math is lib/scroll-scrub.ts.
+ * scroll, eased by a rAF loop that writes styles directly (no per-frame React render). The math is lib/home/scroll-scrub.ts.
  *
  * Everything that takes space is set by CSS in the server HTML (section height, stage size, the media box), so
  * nothing changes size after hydration. The loop runs only while the section is on screen and the playhead is still

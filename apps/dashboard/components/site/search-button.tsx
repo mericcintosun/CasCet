@@ -4,7 +4,7 @@ import * as React from "react";
 import { Search } from "lucide-react";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { Kbd } from "@/components/ui/kbd";
-import { ARIA_KEYSHORTCUTS, isApplePlatform, shortcutCap } from "@/lib/command-palette";
+import { ARIA_KEYSHORTCUTS, isApplePlatform, shortcutCap } from "@/lib/site/command-palette";
 import { cn } from "@/lib/utils";
 import { openCommandPalette } from "./palette-events";
 

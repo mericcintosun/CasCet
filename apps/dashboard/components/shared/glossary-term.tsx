@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import type { GlossaryKey } from "@/lib/glossary";
+import type { GlossaryKey } from "@/lib/shared/glossary";
 import type { GlossaryDictionary } from "@/lib/i18n/en/glossary";
 import { cn } from "@/lib/utils";
 import { HoverPopover } from "./hover-popover";

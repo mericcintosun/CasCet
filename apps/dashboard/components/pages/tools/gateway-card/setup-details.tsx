@@ -1,12 +1,12 @@
 "use client";
 
-import { CopyButton } from "@/components/copy-button";
+import { CopyButton } from "@/components/shared/copy-button";
 import { LiveDot } from "@/components/shared/live-dot";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import type { Lang } from "@/lib/i18n/config";
 import type { ToolsDictionary } from "@/lib/i18n/en/tools";
-import { CHECK_TONE } from "@/lib/tools-health";
-import type { CheckRowView, GatewayView } from "@/lib/tools-view";
+import { CHECK_TONE } from "@/lib/tools/health";
+import type { CheckRowView, GatewayView } from "@/lib/tools/view";
 import { cn } from "@/lib/utils";
 import { useLiveReport } from "../live-report";
 import { ProgramText } from "../program-text";

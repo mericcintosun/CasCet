@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { rich } from "@/components/i18n/rich";
-import { ExternalLink } from "@/components/links";
+import { ExternalLink } from "@/components/shared/links";
 import { MediaFrame } from "@/components/motion/media-frame";
 import { Reveal } from "@/components/motion/reveal";
 import { renderTerm } from "@/components/shared/render-term";
 import { Button } from "@/components/ui/button";
-import { HOME_IDS, type HomeView } from "@/lib/home-view";
+import { HOME_IDS, type HomeView } from "@/lib/home/view";
 import { localizedHref } from "@/lib/i18n/paths";
-import { GITHUB_URL, SET_LIMITS_HREF, X_URL } from "@/lib/site";
+import { GITHUB_URL, SET_LIMITS_HREF, X_URL } from "@/lib/site/constants";
 
 const LINK =
   "rounded-sm text-stage-foreground underline decoration-stage-border underline-offset-4 transition-colors duration-micro hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-stage";

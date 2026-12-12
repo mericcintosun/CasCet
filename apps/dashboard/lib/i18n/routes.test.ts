@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { SITE_ROUTES } from "../site";
+import { SITE_ROUTES } from "../site/constants";
 import { NOT_FOUND_PATH } from "./paths";
 
 const langDir = join(new URL("../..", import.meta.url).pathname, "app", "[lang]");

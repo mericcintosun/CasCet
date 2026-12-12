@@ -2,7 +2,7 @@ import { SectionHeading } from "@/components/shared/section-heading";
 import type { Lang } from "@/lib/i18n/config";
 import type { CommonDictionary } from "@/lib/i18n/en/common";
 import type { ToolsDictionary } from "@/lib/i18n/en/tools";
-import { networkHeadingText, type CheckRowView, type GatewayView } from "@/lib/tools-view";
+import { networkHeadingText, type CheckRowView, type GatewayView } from "@/lib/tools/view";
 import { GatewayCard } from "./gateway-card";
 
 export interface TestnetSectionProps {

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { parseTermSpec } from "@/lib/glossary";
+import { parseTermSpec } from "@/lib/shared/glossary";
 import { GlossaryTerm } from "./glossary-term";
 
 /**

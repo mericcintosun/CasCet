@@ -3,19 +3,20 @@ import { LiveReportProvider } from "@/components/pages/tools/live-report";
 import { MainnetSection } from "@/components/pages/tools/mainnet-section";
 import { TestnetSection } from "@/components/pages/tools/testnet-section";
 import { ToolsHeader } from "@/components/pages/tools/tools-header";
-import { getGatewayPrices } from "@/lib/gateway-prices";
-import { GATEWAYS } from "@/lib/gateways";
+import { getGatewayPrices } from "@/lib/gateways/prices";
+import { GATEWAYS } from "@/lib/gateways/registry";
 import { readLang } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { pageMetadata } from "@/lib/i18n/metadata";
-import { CHECK_IDS, STATUS_TTL_MS } from "@/lib/status";
-import { toolsPageView } from "@/lib/tools-view";
+import { STATUS_TTL_MS } from "@/lib/status/check";
+import { CHECK_IDS } from "@/lib/status/report";
+import { toolsPageView } from "@/lib/tools/view";
 
 /**
  * /tools and /tr/tools: what an agent can pay for right now, in plain words. The title block with the live
  * status beside it, #testnet with one card per gateway (the public test gateway keeps id="public-test-gateway",
  * the /status 308 target; its developer details sit behind one disclosure), and #mainnet as one roadmap row.
- * Prices are read on the server and cached for two minutes (lib/gateway-prices.ts); the live checks are read in
+ * Prices are read on the server and cached for two minutes (lib/gateways/prices.ts); the live checks are read in
  * the browser from /api/status by one shared poller, so the page stays static in between.
  */
 export const dynamicParams = false;

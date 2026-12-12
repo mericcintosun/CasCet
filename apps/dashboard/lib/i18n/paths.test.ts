@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SITE_ROUTES } from "../site";
+import { SITE_ROUTES } from "../site/constants";
 import { NOT_FOUND_PATH, isPagePath, languageAlternates, localizedHref, routeOf, stripLang } from "./paths";
 
 test("localizedHref prefixes Turkish pages and leaves everything else alone", () => {

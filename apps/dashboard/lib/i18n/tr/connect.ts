@@ -46,7 +46,6 @@ export const connect: ConnectDictionary = {
 
   names: {
     testnet: "Casper test ağı",
-    mainnet: "Casper ana ağı",
     wcsprTestnet: "Wrapped CSPR (test ağı)",
     wcsprMainnet: "Wrapped CSPR (resmî)",
     cx402: "CX402 (CasCet test token'ı)",

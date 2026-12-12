@@ -17,7 +17,7 @@ import {
 } from "./account-hash";
 
 const H = "fcf6bc94cef41aab24599669d62e919f0c65382a1bb734ae5e57706b997093ca";
-// Real testnet payee from lib/casper/constants.ts: this ed25519 key hashes to H.
+// A real testnet account: this ed25519 key hashes to H.
 const ED_KEY = "01dd710d5083920b20c706a92d742c7bf9162d09c96fa373bd0a67b0bf51d3f183";
 const SECP_KEY = "0203865a0caf734d1620e8b938c0f086f2ab4c459e461bb0f9254d10d8ca5a05c172";
 const SECP_HASH = "a88a12ab6f3f7942ec3f9ddcc4c5fcc552a535604942f46cf712ddcdb40f903f";

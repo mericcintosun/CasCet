@@ -17,8 +17,8 @@ import {
   shouldLoadHeroClip,
   type HeroCodec,
   type HeroRendition,
-} from "@/lib/hero-media";
-import { matchesMedia, useMediaQuery } from "@/lib/use-media-query";
+} from "@/lib/home/hero-media";
+import { matchesMedia, useMediaQuery } from "@/lib/shared/use-media-query";
 import { cn } from "@/lib/utils";
 
 const PICTURE = heroPicture();

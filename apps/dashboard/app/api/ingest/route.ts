@@ -1,6 +1,6 @@
 import { isCascetEvent } from "@cascet/core";
-import { ingest } from "@/lib/store";
-import { BodyTooLargeError, checkIngestAuth, readBodyCapped } from "@/lib/ingest-auth";
+import { ingest } from "@/lib/api/store";
+import { BodyTooLargeError, checkIngestAuth, readBodyCapped } from "@/lib/api/ingest-auth";
 
 export const dynamic = "force-dynamic";
 

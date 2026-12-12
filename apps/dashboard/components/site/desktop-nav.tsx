@@ -5,7 +5,7 @@ import Link from "next/link";
 import * as m from "motion/react-m";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { useRoute } from "@/components/i18n/use-route";
-import { ExternalLink } from "@/components/links";
+import { ExternalLink } from "@/components/shared/links";
 import { LogoMark } from "@/components/site/logo";
 import {
   NavigationMenu,
@@ -20,8 +20,8 @@ import type { CommonDictionary } from "@/lib/i18n/en/common";
 import { localizedHref } from "@/lib/i18n/paths";
 import { DURATION, EASE, SPRING } from "@/lib/motion/tokens";
 import { useReducedMotionAfterMount } from "@/lib/motion/use-reduced-motion";
-import { DOCS_URL, SET_LIMITS_HREF } from "@/lib/site";
-import { PRODUCT_LINKS, SELL_HREF, isCurrentPage } from "@/lib/site-nav";
+import { DOCS_URL, SET_LIMITS_HREF } from "@/lib/site/constants";
+import { PRODUCT_LINKS, SELL_HREF, isCurrentPage } from "@/lib/site/nav";
 import { cn } from "@/lib/utils";
 import { ForwardArrow, OutArrow, TextWithArrow } from "./link-arrows";
 

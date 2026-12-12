@@ -1,5 +1,5 @@
 import { buildPaymentGraph } from "@cascet/core";
-import { getStore } from "@/lib/store";
+import { getStore } from "@/lib/api/store";
 
 export const dynamic = "force-dynamic";
 

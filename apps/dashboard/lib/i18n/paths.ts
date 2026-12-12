@@ -1,4 +1,4 @@
-import { SITE_ROUTES } from "../site";
+import { SITE_ROUTES } from "../site/constants";
 import { DEFAULT_LANG, LANGS, isLang, type Lang } from "./config";
 
 /**
@@ -30,7 +30,7 @@ export function stripLang(pathname: string): { lang: Lang; path: string } {
 export const NOT_FOUND_PATH = "/page-not-found";
 const PAGE_PATHS: ReadonlySet<string> = new Set(SITE_ROUTES);
 
-/** True for the pages of lib/site.ts SITE_ROUTES ("/", "/connect"…), the only paths that are not a 404. */
+/** True for the pages of lib/site/constants.ts SITE_ROUTES ("/", "/connect"…), the only paths that are not a 404. */
 export function isPagePath(path: string): boolean {
   return PAGE_PATHS.has(path);
 }
