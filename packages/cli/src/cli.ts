@@ -47,6 +47,12 @@ async function main(args: ParsedArgs): Promise<void> {
       checkArgs(args, {}, 1);
       accountHash(args.positionals[0]);
       return;
+    case "cloud":
+      await (await import("./cloud/index.js")).runCloud(args);
+      return;
+    case "team":
+      await (await import("./cloud/team-agent.js")).runTeam(args);
+      return;
     default:
       throw new CliError(`unknown command "${args.command}" (see cascet --help)`);
   }
@@ -148,6 +154,8 @@ usage:
   cascet wrap [config]                start the paid gateway (default: ./cascet.config.json)
   cascet connect <mcp-url> [flags]    stdio bridge for MCP hosts; pays per call within your limits
   cascet account-hash <public-key>    print the payTo value ("00" + account hash) for a public key
+  cascet cloud <command>              CasCet Cloud account, plans, hosted gateways, teams (testnet preview)
+  cascet team <command>               join a CasCet Cloud team with this agent's key (testnet preview)
   cascet --version | --help
 
 wrap env vars:

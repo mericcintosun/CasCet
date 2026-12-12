@@ -1,0 +1,29 @@
+{
+  "name": "@cascet/cloud",
+  "version": "0.0.0",
+  "private": true,
+  "description": "CasCet Cloud: hosted gateways, team control panel, setup and support, sold through CasCet's own x402 paywall (testnet first)",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=24" },
+  "bin": { "cascet-cloud": "./dist/bin.js" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@cascet/client": "workspace:*",
+    "@cascet/core": "workspace:*",
+    "@cascet/gateway": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "casper-js-sdk": "^5.3.1",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.7.6",
+    "undici": "^6.29.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0"
+  }
+}

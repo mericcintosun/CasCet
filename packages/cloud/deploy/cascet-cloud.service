@@ -1,0 +1,60 @@
+# CasCet Cloud (testnet). Install: /etc/systemd/system/cascet-cloud.service (see DEPLOY.md).
+# Placeholders: /opt/cascet-cloud/app = a checkout of the CasCet repo, built, readable by the cascet-cloud user.
+[Unit]
+Description=CasCet Cloud (hosted gateways, team panel, support orders; testnet)
+After=network-online.target cascet-facilitator.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cascet-cloud
+Group=cascet-cloud
+WorkingDirectory=/opt/cascet-cloud/app
+Environment=NODE_ENV=production
+Environment=CASCET_CLOUD_CONFIG=/etc/cascet-cloud/cloud.json
+# Optional env file (0600, root-owned) for ${NAME} references in the config, e.g. a facilitator API key.
+EnvironmentFile=-/etc/cascet-cloud/cloud.env
+# The KEK for hosted-gateway secrets: encrypted with systemd-creds, visible only to this unit
+# as $CREDENTIALS_DIRECTORY/kek. Never put the plain KEK on disk.
+LoadCredentialEncrypted=kek:/etc/cascet-cloud/kek.cred
+ExecStart=/usr/bin/node packages/cloud/dist/bin.js serve
+Restart=on-failure
+RestartSec=5
+# Drain in-flight paid calls (about 190 s) before systemd kills the process.
+KillSignal=SIGTERM
+TimeoutStopSec=210
+
+# Data: /var/lib/cascet-cloud (config dataDir must point here).
+StateDirectory=cascet-cloud
+StateDirectoryMode=0700
+UMask=0077
+
+# Sandbox.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/cascet-cloud
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# MemoryDenyWriteExecute stays off: the V8 JIT needs writable+executable pages.
+MemoryMax=600M
+TasksMax=256
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target
