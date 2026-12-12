@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { homeView } from "../home-view";
+import { homeView } from "../home/view";
 import type { SimDecision } from "./policy-sim";
 import { PLAYGROUND_CALLS, PLAYGROUND_DEFAULTS, type PlaygroundCall, type PlaygroundControls } from "./scenario";
 import {

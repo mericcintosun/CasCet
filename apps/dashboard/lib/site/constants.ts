@@ -1,0 +1,144 @@
+/**
+ * Site-wide constants: the origin, the routes, the navigation, the shared links
+ * and the wording that waits for an owner decision. Pages read them from here
+ * instead of hard-coding them, so one edit changes the whole site. Plain data
+ * with no imports, so server and client components can both use this module.
+ *
+ * Decision ids (D4, CHAIN-2, ...) refer to the maintainer's internal review of
+ * 2026-12-11, which is kept outside the repository. The owner confirmed every
+ * one of them on 2026-12-11.
+ */
+
+// ── Origin and routes ────────────────────────────────────────────────────
+
+/** Public origin of the site, for metadata, robots.txt and the sitemap. */
+export const SITE_URL = "https://cascet.vercel.app";
+
+/** Every page, for the sitemap. Retired routes answer 308 (next.config.mjs) and are not listed. */
+export const SITE_ROUTES = ["/", "/connect", "/tools", "/sell"] as const;
+export type SiteRoute = (typeof SITE_ROUTES)[number];
+
+// ── Links ────────────────────────────────────────────────────────────────
+
+/** A link with its visible text. */
+export interface TextLink {
+  text: string;
+  href: string;
+}
+
+/** G6-2 official links (the source repository): owner decision 2026-12-11. */
+export const GITHUB_URL = "https://github.com/mericcintosun/CasCet";
+/** REPO-8 docs index by audience (docs/README.md, created by another PR): owner decision 2026-12-11. */
+export const DOCS_URL = "https://github.com/mericcintosun/CasCet/blob/main/docs/README.md";
+/** G6-2 official links (the CLI package page): owner decision 2026-12-11. */
+export const NPM_CLI_URL = "https://www.npmjs.com/package/@cascet/cli";
+/** G6-1/G6-3 the one official X account: owner decision 2026-12-11, moved to @cascet_app the same day. */
+export const X_URL = "https://x.com/cascet_app";
+/** The handle of X_URL ("@cascet_app"), for twitter:site, the footer and the command palette. */
+export const X_HANDLE = `@${new URL(X_URL).pathname.split("/").filter(Boolean)[0]}`;
+
+/** Files and pages in the repository, derived from GITHUB_URL. */
+export const GITHUB_ISSUES_URL = `${GITHUB_URL}/issues`;
+/**
+ * The GitHub release page of one version's tag ("0.1.1" → …/releases/tag/v0.1.1).
+ * It shows the tag until the release notes are published, then the notes. The
+ * releases list itself stays empty until the first release is published.
+ */
+export function githubReleaseUrl(version: string): string {
+  return `${GITHUB_URL}/releases/tag/v${encodeURIComponent(version)}`;
+}
+export const SECURITY_POLICY_URL = `${GITHUB_URL}/blob/main/SECURITY.md`;
+export const X402_MCP_SPEC_URL = `${GITHUB_URL}/blob/main/docs/x402-mcp-spec.md`;
+export const ONCHAIN_DOC_URL = `${GITHUB_URL}/blob/main/docs/onchain.md`;
+
+// ── Owner decisions (2026-12-11) ─────────────────────────────────────────
+// Always use these constants; never copy their text into a page.
+
+// X for now; an email address comes later. Render the link with
+// SmartLink (components/shared/links.tsx), so a mailto: or /path value works without a page edit.
+/** D4 partner contact channel and reply time: owner decision 2026-12-11. */
+export const PARTNER_CONTACT = {
+  label: "Become a design partner",
+  href: X_URL,
+  replyTime: "We reply within two business days.",
+} as const;
+
+/** D5 test-token channel (an issue form; the maintainer sends a small amount by hand): owner decision 2026-12-11. */
+export const TEST_TOKENS_URL = "https://github.com/mericcintosun/CasCet/issues/new?template=testnet_tokens.yml";
+
+/** D6 credential (cohort), null to hide it everywhere: owner decision 2026-12-11. */
+export const COHORT: TextLink | null = { text: "Casper Forward · Cohort 1", href: "https://forward.casper.network/teams" };
+/** D6 credential (buildathon result, DoraHacks winners page, no prize amount), null to hide it: owner decision 2026-12-11. */
+export const BUILDATHON: TextLink | null = {
+  text: "2nd place, Casper Agentic Buildathon 2026",
+  href: "https://dorahacks.io/hackathon/casper-agentic-buildathon-finals/winner",
+};
+
+/** D7 the only public wording on fees: no permanent "free" or "no fee" promise, and nothing about a take-rate: owner decision 2026-12-11. */
+export const FEE_LINE = "No fees during the pilot: payments go straight from the buyer to the seller.";
+
+/** D7 offer wording: how many design partners the site names: owner decision 2026-12-11. */
+export const PARTNER_COUNT_TEXT = "three";
+
+/**
+ * CHAIN-2 mainnet wording until the first official Wrapped CSPR payment on mainnet is recorded in docs/onchain.md.
+ * Owner decision 2026-12-11 (evening): no date at all, no "soon", no quarter; say that mainnet is not live yet.
+ * The name is kept so older imports keep compiling.
+ */
+export const MAINNET_PLANNED_TEXT = "Mainnet not live yet";
+/** CHAIN-2 the one status line (README, /sell): testnet today, mainnet not live yet, no date. Never a pill on the site. */
+export const STATUS_LINE = `Live on Casper testnet · ${MAINNET_PLANNED_TEXT}`;
+
+/**
+ * Words the site must never show (positioning rules of 2026-12-11), matched
+ * case-insensitively; "8dd4f1aa" is CasCet's own mainnet token package, which
+ * must never be suggested. lib/site/constants.test.ts checks every constant of this
+ * module and of lib/gateways/registry.ts against the list; page tests can reuse it.
+ */
+export const BANNED_PHRASES = [
+  "Stripe for MCP",
+  "stripe-for-mcp",
+  "Payments that cascade",
+  "first on Casper",
+  "live on Casper mainnet",
+  "live on mainnet",
+  "real funds",
+  "Not a demo",
+  "full security review",
+  "Mainnet opens",
+  "8dd4f1aa",
+  "takes no fee",
+  "take-rate",
+  "take rate",
+  "Discord",
+  "externally audited by",
+  "audit planned",
+  "five minutes",
+] as const;
+
+/**
+ * The Turkish counterpart of BANNED_PHRASES, for the Turkish dictionaries (matched
+ * case-insensitively with toLocaleLowerCase("tr")). Product names and the 8dd4f1aa
+ * hash are covered by BANNED_PHRASES, which Turkish text is checked against too.
+ */
+export const BANNED_PHRASES_TR = [
+  "mainnet'te canlı",
+  "mainnet'te yayında",
+  "demo değil",
+  "gerçek fon",
+  "Casper'da ilk",
+  "komisyon",
+  "ücretsiz",
+  "denetlendi",
+  "denetimden geçti",
+  "beş dakika",
+  "5 dakika",
+] as const;
+
+// ── Navigation ───────────────────────────────────────────────────────────
+
+/**
+ * Where every "Set your agent's limits" button goes: /connect with the public test gateway filled in (lib/gateways/registry.ts).
+ * Its label is common.cta.setLimits; the header, the menu and the command palette read their links from lib/site/nav.ts.
+ */
+export const SET_LIMITS_HREF = "/connect?preset=public-test";

@@ -6,7 +6,7 @@
  *
  * Honesty rule (design-v5.md): a simulation never shows anything that looks like a real account, token,
  * transaction hash or balance. The payees and token hashes below never reach the page, and they are visibly
- * synthetic, one byte repeated; scenario.test.ts checks that none of them is a key or hash of lib/gateways.ts.
+ * synthetic, one byte repeated; scenario.test.ts checks that none of them is a key or hash of lib/gateways/registry.ts.
  */
 import type { SimLimits } from "./policy-sim";
 

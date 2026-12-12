@@ -89,7 +89,6 @@ export const common: CommonDictionary = {
     securityLine: "İç güvenlik incelemeleri yapıldı; bağımsız bir denetim yapılmadı",
     testToken: "CX402 (CasCet test token'ı)",
     csprUsdLine: "csprUSD hâlâ geliştiriliyor; ana ağ için kesinleşmiş bir çıkış tarihi ya da takvimi yok.",
-    partners: "Üç tasarım ortağı arıyoruz.",
     becomePartner: "Tasarım ortağımız ol",
     replyTime: "İki iş günü içinde yanıt veriyoruz.",
     requestTestTokens: "Test token'ı iste",
@@ -142,14 +141,6 @@ export const common: CommonDictionary = {
       unavailable: "Kopyalanamıyor: {what}",
       copied: "Kopyalandı: {what}",
       blocked: "Kopyalama engellendi; metni seçip kendin kopyala",
-    },
-    gatewayStatus: {
-      checking: "Kontrol ediliyor",
-      unavailable: "Durum alınamadı",
-      operational: "Canlı",
-      degraded: "Sorunlu",
-      down: "Çalışmıyor",
-      checkedAt: "kontrol: {time}",
     },
     notFound: {
       title: "Sayfa bulunamadı",

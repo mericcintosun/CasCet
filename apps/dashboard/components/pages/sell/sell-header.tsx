@@ -4,7 +4,7 @@ import { rich } from "@/components/i18n/rich";
 import { MediaFrame } from "@/components/motion/media-frame";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import type { SellPageView } from "@/lib/sell-page";
+import type { SellPageView } from "@/lib/sell/page";
 import { EarningsEstimator } from "./earnings-estimator";
 
 /** sellers.webp (design-v5.md §5): filaments converging on one orb, many agents paying one seller. */

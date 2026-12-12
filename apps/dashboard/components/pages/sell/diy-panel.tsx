@@ -4,7 +4,7 @@ import * as React from "react";
 import { Loader2 } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import type { SellDictionary } from "@/lib/i18n/en/sell";
-import type { LiveRates } from "@/lib/sell-setup";
+import type { LiveRates } from "@/lib/sell/setup";
 import { useHashTarget } from "./use-hash-target";
 
 // The form is large and only some visitors open it: its code loads when the panel opens.
@@ -13,7 +13,7 @@ const BuildWizard = React.lazy(() => import("./build-wizard").then((m) => ({ def
 const ITEM = "setup";
 
 export interface DiyPanelProps {
-  /** The id of the section around it (DIY_ID of lib/sell-content.ts): opening the page there opens the panel. */
+  /** The id of the section around it (DIY_ID of lib/sell/content.ts): opening the page there opens the panel. */
   anchorId: string;
   /** sell.diy: the disclosure's label ("Show setup details") and its loading line. */
   t: Pick<SellDictionary["diy"], "trigger" | "loading">;

@@ -2,7 +2,7 @@
  * Home page strings in English: the source of HomeDictionary. Owner rule of 2026-12-11 22:30: no technical details,
  * plain words a non-developer can follow, one short sentence per idea. No env names, raw amounts, protocol names or
  * dates. Markup: <em> = the quiet second half of a two-tone heading (the h1's is the one gradient phrase),
- * <term>key|shown text</term> = a glossary word (lib/glossary.ts), used at most once on the page.
+ * <term>key|shown text</term> = a glossary word (lib/shared/glossary.ts), used at most once on the page.
  */
 export const home = {
   meta: {
@@ -29,8 +29,6 @@ export const home = {
   how: {
     title: "Three steps. <em>You stay in charge.</em>",
     lead: "You set the limits once. CasCet checks every payment against them.",
-    tagYou: "You",
-    tagAgent: "Your agent",
     /** The captions of the flow diagram, in order (plain text). */
     steps: {
       limits: { title: "Set your limits", body: "Choose who your agent can pay and how much." },

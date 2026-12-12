@@ -1,6 +1,6 @@
 import * as React from "react";
 import { SectionHeading } from "@/components/shared/section-heading";
-import type { SellPageView } from "@/lib/sell-page";
+import type { SellPageView } from "@/lib/sell/page";
 import { FaqAccordion } from "./faq-accordion";
 
 export interface SellFaqProps {

@@ -49,10 +49,9 @@ export const connect = {
     },
   },
 
-  /** Names the page shows for registry values (lib/gateways.ts keeps the English originals). */
+  /** Names the page shows for registry values (lib/gateways/registry.ts keeps the English originals). */
   names: {
     testnet: "Casper test network",
-    mainnet: "Casper mainnet",
     wcsprTestnet: "Wrapped CSPR (test)",
     wcsprMainnet: "Wrapped CSPR",
     cx402: "CX402 (CasCet test token)",
@@ -253,7 +252,7 @@ export const connect = {
     docs: "Read the setup guide on GitHub",
   },
 
-  /** Notes under the setup, worded for people; lib/connect-config.ts keeps the developer wording. */
+  /** Notes under the setup, worded for people; lib/connect/warnings.ts keeps the developer wording. */
   warnings: {
     noSellers: "Add who your agent can pay, or turn off that check in the setup details.",
     noSellersOptedOut: "Any seller: your agent pays whoever asks.",

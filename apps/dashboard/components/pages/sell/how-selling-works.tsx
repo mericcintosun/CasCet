@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Reveal } from "@/components/motion/reveal";
 import { SectionHeading } from "@/components/shared/section-heading";
-import type { SellPageView } from "@/lib/sell-page";
+import type { SellPageView } from "@/lib/sell/page";
 import { SellWalkthrough } from "./walkthrough";
 
 export interface HowSellingWorksProps {

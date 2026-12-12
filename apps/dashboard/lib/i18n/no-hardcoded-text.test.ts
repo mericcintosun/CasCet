@@ -9,16 +9,14 @@ import { join, relative } from "node:path";
  * component. Words that are the same in every language (product names, codes) are allowed; a reviewed
  * exception carries `// i18n-ignore` on its line.
  *
- * CHECKED lists what the new site renders. components/site is the shared old-look kit and components/pages/<page>
- * holds each page's own components, so a new page component is checked without editing this list. An older
- * component a page keeps using in place can still be added here (the old components no page renders are not checked).
+ * CHECKED lists what the site renders: the routes and every component folder except components/ui (shadcn
+ * primitives take their labels as props). A new component in one of these folders is checked without editing
+ * this list.
  */
 const root = new URL("../..", import.meta.url).pathname;
 const CHECKED = [
   "app",
   "components/i18n",
-  "components/links.tsx",
-  "components/copy-button.tsx",
   "components/site",
   "components/pages",
   "components/motion",

@@ -4,7 +4,7 @@
 //
 // Needs ffmpeg (libx264, libsvtav1, lut3d) and cwebp on PATH (or FFMPEG / CWEBP). The outputs are committed, so the
 // build never runs this script. Each file name carries the first 8 hex digits of its SHA-256: next.config.mjs serves
-// /media/* as immutable, so a new encode must get a new name (lib/hero-media.test.ts checks the hashes).
+// /media/* as immutable, so a new encode must get a new name (lib/home/hero-media.test.ts checks the hashes).
 //
 // Per rendition:
 // 1. Grade the source toward the brand with a 3D LUT made here: the sage haze becomes the near-black stage, luminance
@@ -14,7 +14,7 @@
 // 2. H.264 High@4.0, yuv420p, CRF 28, a keyframe every 12 frames and no B-frames: a scroll seek decodes at most 11
 //    frames, measured to land within one display frame in Chromium. +faststart puts the index first.
 // 3. AV1 in WebM (CRF 44, the same keyframe interval, low-delay prediction, index first): about a third smaller at
-//    the same quality, served only where the browser reports power-efficient AV1 decoding (lib/hero-media.ts).
+//    the same quality, served only where the browser reports power-efficient AV1 decoding (lib/home/hero-media.ts).
 // 4. The poster is frame 0 of the H.264 file, decoded with the BT.709 matrix the browser uses, as WebP (quality 75:
 //    39 dB from that frame, 19% smaller than quality 82; it is the hero's first paint): the video fades in over the
 //    same picture.

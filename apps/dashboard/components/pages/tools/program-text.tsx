@@ -1,8 +1,8 @@
 import * as React from "react";
-import { softWrapChunks } from "@/lib/soft-wrap";
+import { softWrapChunks } from "@/lib/shared/soft-wrap";
 
 /**
- * Program text that wraps only after a space or a slash (lib/soft-wrap.ts), so a narrow column never splits
+ * Program text that wraps only after a space or a slash (lib/shared/soft-wrap.ts), so a narrow column never splits
  * "/.well-known/" at its hyphen. Put it inside the element that sets the font and lang="en".
  */
 export function ProgramText({ text }: { text: string }) {

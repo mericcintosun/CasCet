@@ -1,7 +1,7 @@
 import { Reveal } from "@/components/motion/reveal";
 import { SectionHeading } from "@/components/shared/section-heading";
-import { HOW_IT_WORKS_ID } from "@/lib/site-nav";
-import type { HomeView } from "@/lib/home-view";
+import { HOW_IT_WORKS_ID } from "@/lib/site/nav";
+import type { HomeView } from "@/lib/home/view";
 import type { FlowDictionary } from "@/lib/i18n/en/flow";
 import { FlowDiagram } from "./flow";
 import { HomeSection } from "./home-section";

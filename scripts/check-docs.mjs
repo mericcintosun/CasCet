@@ -73,7 +73,7 @@ const PENDING = [];
  */
 const PHRASE_LISTS = [
   {
-    file: "apps/dashboard/lib/site.ts",
+    file: "apps/dashboard/lib/site/constants.ts",
     why: "BANNED_PHRASES, the list the website's tests search its constants and pages for",
   },
   {
@@ -81,11 +81,11 @@ const PHRASE_LISTS = [
     why: "the list the website's tests search every English and Turkish string for",
   },
   {
-    file: "apps/dashboard/lib/home-view.test.ts",
+    file: "apps/dashboard/lib/home/view.test.ts",
     why: "asserts that the home page's strings contain none of the phrases",
   },
   {
-    file: "apps/dashboard/lib/sell-page.test.ts",
+    file: "apps/dashboard/lib/sell/page.test.ts",
     why: "asserts that the /sell strings contain none of the phrases",
   },
 ];

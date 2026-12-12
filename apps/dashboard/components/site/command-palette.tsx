@@ -9,12 +9,12 @@ import { LogoMark } from "@/components/site/logo";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
-import { KEY_CAPS, buildPalette, isTypingTarget, paletteFilter, paletteKeyAction, type PaletteItem } from "@/lib/command-palette";
+import { KEY_CAPS, buildPalette, isTypingTarget, paletteFilter, paletteKeyAction, type PaletteItem } from "@/lib/site/command-palette";
 import type { CommonDictionary } from "@/lib/i18n/en/common";
 import { format } from "@/lib/i18n/format";
 import { languageHref } from "@/lib/i18n/language-href";
 import { localizedHref } from "@/lib/i18n/paths";
-import { FAQ_SECTION_ID, sectionsOf } from "@/lib/site-nav";
+import { FAQ_SECTION_ID, sectionsOf } from "@/lib/site/nav";
 import { OPEN_PALETTE_EVENT } from "./palette-events";
 import { THEME_ICONS, useThemeMode } from "./theme-mode";
 
@@ -25,7 +25,7 @@ interface PageScan {
 const EMPTY_SCAN: PageScan = { present: new Set(), questions: [] };
 
 /**
- * What the open page holds, read from the DOM when the palette opens: which of its sections (lib/site-nav.ts) are
+ * What the open page holds, read from the DOM when the palette opens: which of its sections (lib/site/nav.ts) are
  * rendered, and every FAQ answer with an id inside its FAQ section, named by the text of its accordion trigger.
  */
 function scanPage(path: string): PageScan {
@@ -91,7 +91,7 @@ function ItemIcon({ item }: { item: PaletteItem }) {
 /**
  * The site's command palette (design-v5.md §9 Chrome): ⌘K / Ctrl+K from anywhere and "/" when not typing, or any
  * button that calls openCommandPalette(). It goes to the four pages, to the sections and FAQ answers of the open
- * page, switches the language or the theme, and opens the docs, GitHub and X. The list comes from lib/command-palette.ts; cmdk filters it and moves with the arrow keys.
+ * page, switches the language or the theme, and opens the docs, GitHub and X. The list comes from lib/site/command-palette.ts; cmdk filters it and moves with the arrow keys.
  */
 export function CommandPalette({ t }: { t: CommonDictionary["palette"] }) {
   const { lang, ui } = useI18n();

@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { SmartLink } from "@/components/links";
+import { SmartLink } from "@/components/shared/links";
 import { Button } from "@/components/ui/button";
 import type { Lang } from "@/lib/i18n/config";
 import type { CommonDictionary } from "@/lib/i18n/en/common";
 import type { ToolsDictionary } from "@/lib/i18n/en/tools";
 import { format } from "@/lib/i18n/format";
 import { localizedHref } from "@/lib/i18n/paths";
-import { TEST_TOKENS_URL } from "@/lib/site";
-import type { CheckRowView, GatewayView } from "@/lib/tools-view";
+import { TEST_TOKENS_URL } from "@/lib/site/constants";
+import type { CheckRowView, GatewayView } from "@/lib/tools/view";
 import { SetupDetails } from "./setup-details";
 import { ToolList } from "./tool-list";
 

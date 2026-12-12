@@ -5,17 +5,17 @@ import { CornerDownRight, KeyRound } from "lucide-react";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { ConnectWarning } from "@/lib/connect-config";
-import { FIELD_INPUT_ID, isSetupOutput, SETUP_OUTPUTS, type SetupOutput } from "@/lib/connect-form";
-import { setupOutputText } from "@/lib/connect-preview";
-import { warningText, type ConnectText } from "@/lib/connect-text";
-import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways";
+import type { ConnectWarning } from "@/lib/connect/warnings";
+import { FIELD_INPUT_ID, isSetupOutput, SETUP_OUTPUTS, type SetupOutput } from "@/lib/connect/form";
+import { setupOutputText } from "@/lib/connect/preview";
+import { summaryRows } from "@/lib/connect/summary";
+import { warningText, type ConnectText } from "@/lib/connect/text";
+import { PUBLIC_TEST_GATEWAY } from "@/lib/gateways/registry";
 import { cn } from "@/lib/utils";
 import { CopyButton } from "../copy-button";
 import { Note, SEGMENT_ON, type NoteVariant } from "./field";
 import { PartHeading } from "./part-heading";
 import { CLAUDE_CODE, DEFAULT_TOOL_PINS } from "./program-text";
-import { summaryRows } from "./summary";
 import type { ConnectFormState } from "./use-connect-form";
 
 /** The id of the box that holds the setup to copy. */

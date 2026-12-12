@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import type { PanelHealth } from "@/lib/tools-health";
-import { LIVE_CHECKS_POLL_MS, readLiveReport, type LiveReport } from "@/lib/tools-status";
+import type { PanelHealth } from "@/lib/tools/health";
+import { LIVE_CHECKS_POLL_MS, readLiveReport, type LiveReport } from "@/lib/tools/status";
 
 export interface LiveReportState {
   /** The last report read, or null before the first answer. */
@@ -21,7 +21,7 @@ const LiveReportContext = React.createContext<LiveReportState | null>(null);
 let kept: { at: number; report: LiveReport } | undefined;
 
 export interface LiveReportProviderProps {
-  /** The check ids the page knows (lib/status.ts CHECK_IDS); anything else in the report is dropped. */
+  /** The check ids the page knows (lib/status/report.ts CHECK_IDS); anything else in the report is dropped. */
   ids: readonly string[];
   /** How long the server reuses a report (STATUS_TTL_MS): a kept report younger than this is shown as is. */
   ttlMs: number;

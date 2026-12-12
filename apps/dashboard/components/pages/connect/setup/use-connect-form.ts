@@ -1,14 +1,7 @@
 "use client";
 
 import * as React from "react";
-import {
-  connectNetworkOf,
-  type ConnectNetwork,
-  type ConnectStart,
-  type GatewayQuote,
-  type GatewayTab,
-  type LimitValues,
-} from "@/lib/connect-config";
+import { connectNetworkOf, type ConnectNetwork } from "@/lib/connect/config";
 import {
   deriveConnectForm,
   INITIAL_SHARED,
@@ -16,11 +9,13 @@ import {
   sellerPublicKeys,
   type SetupOutput,
   type SharedSettings,
-} from "@/lib/connect-form";
-import { useAccountHashes } from "@/lib/use-account-hashes";
+} from "@/lib/connect/form";
+import type { GatewayQuote } from "@/lib/connect/quote";
+import type { ConnectStart, GatewayTab, LimitValues } from "@/lib/connect/start";
+import { useAccountHashes } from "@/lib/casper/use-account-hashes";
 
 /**
- * The state of the /connect setup and everything derived from it (lib/connect-form.ts). The query decides where
+ * The state of the /connect setup and everything derived from it (lib/connect/form.ts). The query decides where
  * the form starts (readConnectStart): a reviewed preset fills in the listed gateway without a warning; a link's
  * other parameters fill in "Another gateway" under one; nothing selects mainnet.
  */

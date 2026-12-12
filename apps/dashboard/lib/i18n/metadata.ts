@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SITE_URL, X_HANDLE, type SiteRoute } from "../site";
+import { SITE_URL, X_HANDLE, type SiteRoute } from "../site/constants";
 import { LANGS, OG_LOCALE, type Lang } from "./config";
 import { getDictionary } from "./dictionaries";
 import { languageAlternates, localizedHref } from "./paths";

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { changedLines } from "@/lib/connect-preview";
+import { changedLines } from "@/lib/connect/preview";
 import { cn } from "@/lib/utils";
 
 /** The lime of the stage terminals: the values. */
@@ -20,7 +20,7 @@ interface LineDiff {
   version: number;
 }
 
-/** Which lines changed since the last text (lib/connect-preview.ts), kept from render to render. */
+/** Which lines changed since the last text (lib/connect/preview.ts), kept from render to render. */
 function useLineDiff(text: string): LineDiff {
   const [diff, setDiff] = React.useState<LineDiff>(() => {
     const lines = text.split("\n");

@@ -24,8 +24,6 @@ export const home: HomeDictionary = {
   how: {
     title: "Üç adım. <em>Kontrol hep sende.</em>",
     lead: "Limitleri bir kez belirlersin. CasCet her ödemeyi onlara göre kontrol eder.",
-    tagYou: "Sen",
-    tagAgent: "Ajanın",
     steps: {
       limits: { title: "Limitlerini belirle", body: "Ajanının kime ve ne kadar ödeyebileceğini seç." },
       ask: { title: "Ajanın ücretli bir araç bulur", body: "Bazı araçlar her kullanımda birkaç sent alır." },

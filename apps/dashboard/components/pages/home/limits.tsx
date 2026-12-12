@@ -1,7 +1,7 @@
 import { MediaFrame } from "@/components/motion/media-frame";
 import { Reveal } from "@/components/motion/reveal";
 import { SectionHeading } from "@/components/shared/section-heading";
-import { HOME_IDS, type HomeView } from "@/lib/home-view";
+import { HOME_IDS, type HomeView } from "@/lib/home/view";
 import type { PlaygroundDictionary } from "@/lib/i18n/en/playground";
 import { HomeSection } from "./home-section";
 import { LimitsPlayground } from "./playground";

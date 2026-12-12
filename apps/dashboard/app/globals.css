@@ -86,10 +86,6 @@
     --stage-foreground: 60 9% 96%;
     --stage-muted: 228 9% 66%; /* 8.1:1 on the stage */
     --stage-border: 228 10% 17%;
-
-    /* v5 motion twins of lib/motion/tokens.ts, for CSS transitions */
-    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-    --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
   }
 
   .dark {
@@ -147,29 +143,6 @@
 }
 
 @layer components {
-  /* Glass surface (WCAG-safe: real content sits on solid cards, not the glass). */
-  .glass {
-    background: hsl(var(--card) / 0.62);
-    backdrop-filter: blur(14px) saturate(140%);
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
-  }
-
-  /* Faint technical grid backdrop. */
-  .grid-bg {
-    background-image:
-      linear-gradient(hsl(var(--border) / 0.4) 1px, transparent 1px),
-      linear-gradient(90deg, hsl(var(--border) / 0.4) 1px, transparent 1px);
-    background-size: 26px 26px;
-  }
-
-  /* Hero aurora: soft lime + teal radial glow behind the fold. */
-  .aurora {
-    background:
-      radial-gradient(60% 55% at 18% 12%, hsl(var(--primary) / 0.16), transparent 60%),
-      radial-gradient(50% 50% at 88% 8%, hsl(var(--flow) / 0.14), transparent 62%),
-      radial-gradient(60% 60% at 60% 100%, hsl(var(--primary) / 0.08), transparent 60%);
-  }
-
   /* Fine film grain to kill banding on dark gradients. */
   .grain::before {
     content: "";
@@ -186,30 +159,6 @@
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-  }
-
-  .glow-primary {
-    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.4), 0 0 40px -8px hsl(var(--primary) / 0.5);
-  }
-
-  /* Scroll-reveal. Content renders visible (no JS, failed hydration and crawlers see it, L100); the Reveal
-     component arms only elements still below the fold once it runs, and .in flips them in. */
-  .reveal {
-    transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .reveal.reveal-armed:not(.in) {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-
-  /* Card that lifts + edge-lights on hover. */
-  .card-lift {
-    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
-  }
-  .card-lift:hover {
-    transform: translateY(-3px);
-    border-color: hsl(var(--primary) / 0.4);
-    box-shadow: 0 12px 40px -18px hsl(var(--primary) / 0.35);
   }
 
   /* ── v5 layout (design-v5.md §3) ───────────────────────────────────── */
@@ -263,7 +212,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .reveal,
-  .reveal.reveal-armed:not(.in) { opacity: 1; transform: none; transition: none; }
   * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; }
 }

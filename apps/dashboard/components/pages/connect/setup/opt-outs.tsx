@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import type { ConnectText } from "@/lib/connect-text";
+import type { ConnectText } from "@/lib/connect/text";
 import { cn } from "@/lib/utils";
 import type { ConnectFormState } from "./use-connect-form";
 

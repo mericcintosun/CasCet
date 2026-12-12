@@ -20,7 +20,7 @@ export const tools = {
     mainnet: "Casper mainnet",
   },
 
-  /** Gateway names on this page, keyed by the registry's gateway ids (lib/gateways.ts). */
+  /** Gateway names on this page, keyed by the registry's gateway ids (lib/gateways/registry.ts). */
   gatewayNames: {
     "public-test-gateway": "CasCet's test tools",
   } as Record<string, string>,
@@ -74,7 +74,7 @@ export const tools = {
     addToAgent: "Add to my agent",
   },
 
-  /** Plain names of the registry's tools, keyed by tool id (lib/gateways.ts). A tool without one shows its id. */
+  /** Plain names of the registry's tools, keyed by tool id (lib/gateways/registry.ts). A tool without one shows its id. */
   toolNames: {
     get_cspr_market_data: "CSPR market data",
     get_rwa_price: "Gold and treasury prices",

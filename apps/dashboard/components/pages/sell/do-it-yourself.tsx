@@ -1,13 +1,13 @@
 import * as React from "react";
 import { SectionHeading } from "@/components/shared/section-heading";
-import type { SellPageView } from "@/lib/sell-page";
-import type { LiveRates } from "@/lib/sell-setup";
+import type { SellPageView } from "@/lib/sell/page";
+import type { LiveRates } from "@/lib/sell/setup";
 import { DiyPanel } from "./diy-panel";
 
 export interface DoItYourselfProps {
   id: string;
   view: Pick<SellPageView, "diy" | "wizard" | "tokens">;
-  /** The public test gateway's live rates (liveRatesOf of lib/sell-setup.ts), for the form. */
+  /** The public test gateway's live rates (liveRatesOf of lib/sell/setup.ts), for the form. */
   rates: LiveRates | null;
 }
 
