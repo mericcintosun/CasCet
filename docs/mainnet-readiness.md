@@ -33,7 +33,7 @@ code:
 | C4 | MEDIUM | Channel `expiration = block_time + duration_ms` could `u64`-overflow into the past; zero/dust durations. | `checked_add` + `MIN_CHANNEL_DURATION_MS`. |
 | C6 | LOW | ReceiptRegistry had no ownership transfer → lost key freezes recorder mgmt. | Added `transfer_ownership`. |
 | D1 | HIGH | `/api/ingest` was unauthenticated → anyone could poison the displayed economy and crash every viewer via `BigInt("x")`. | Bearer-token auth (loopback allowed in dev), strict receipt validation in `isCascetEvent` (`amountRaw` must match `^\d+$`), and safe `toBigIntSafe` on the client. |
-| D2 | MEDIUM | `/api/revenue/submit` relayed any client tx. | Validates entry point is `release` and the tx targets the RevenueSplit package before broadcasting. |
+| D2 | MEDIUM | `/api/revenue/submit` relayed any client tx. | Validated that the entry point was `release` and that the tx targeted the RevenueSplit package before broadcasting. The route was removed in December 2026 with the withdraw page that used it. |
 | O5 | MEDIUM | `usdPriceToTokenUnits` used float math (precision loss / round-to-0 for high-decimal tokens). | Exact BigInt/decimal math; throws on a 0 result. |
 
 As of that pass: no command injection or SSRF (stdio spawn is `shell:false`, all
