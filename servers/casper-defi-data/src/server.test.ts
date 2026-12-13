@@ -124,6 +124,7 @@ describe("casper-defi-data tools", { timeout: 15_000 }, () => {
         priceUsd: 3400.5,
         change24hPct: 1.5,
         source: "coingecko(live)",
+        attribution: "Data provided by CoinGecko (https://www.coingecko.com)",
       });
       now += 30_000;
       assert.equal((await gold()).source, "coingecko(live)");
@@ -134,12 +135,33 @@ describe("casper-defi-data tools", { timeout: 15_000 }, () => {
       const cached = await gold();
       assert.equal(cached.priceUsd, 3400.5);
       assert.equal(cached.source, "coingecko(cached, 5 min old)");
+      assert.equal((cached as { attribution?: string }).attribution, "Data provided by CoinGecko (https://www.coingecko.com)");
       assert.equal(calls, 2);
 
       now += 15 * 60_000;
       const snapshot = await gold();
       assert.equal(snapshot.priceUsd, 3312.4);
       assert.equal(snapshot.source, "snapshot(2026-07-07)");
+      assert.equal("attribution" in snapshot, false, "the built-in snapshot is not CoinGecko data");
+    } finally {
+      await h.close();
+    }
+  });
+
+  it("names CoinGecko where its data is used, and says in every description that this is not advice", async () => {
+    const h = await connect({ fetchImpl: offline, env: {} });
+    try {
+      const { tools } = await h.client.listTools();
+      const description = (name: string) => tools.find(tool => tool.name === name)?.description ?? "";
+      assert.deepEqual(tools.map(tool => tool.name).sort(), ["get_cspr_market_data", "get_defi_yields", "get_rwa_price"]);
+      for (const tool of tools) {
+        assert.ok(tool.description?.endsWith("Information only, not investment advice."), tool.name);
+      }
+      for (const name of ["get_cspr_market_data", "get_rwa_price"]) {
+        assert.ok(description(name).includes("Data provided by CoinGecko (https://www.coingecko.com)."), name);
+      }
+      // The yields come from cspr.cloud and a built-in snapshot, not from CoinGecko.
+      assert.equal(description("get_defi_yields").includes("CoinGecko"), false);
     } finally {
       await h.close();
     }
