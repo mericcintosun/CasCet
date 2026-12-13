@@ -138,7 +138,7 @@ const INSTALLER = /\b(?:npm\s+(?:i|install|add|update|up)|pnpm\s+(?:add|i|instal
 const SPEC = /@cascet\/(core|client|gateway|cli)(?:@([^\s"'`,)\]}]+))?/g;
 // A CLI spec followed by a subcommand: "@cascet/cli@0.1.0 connect".
 const SPEC_THEN_SUBCOMMAND = /@cascet\/cli(?:@([^\s"'`,)\]}]+))?["'`]?[ \t]+(?:init|wrap|connect|account-hash)\b/g;
-// An args array entry followed by a subcommand: ["-y", "@cascet/cli@0.1.1", "connect", …].
+// An args array entry followed by a subcommand: ["-y", "@cascet/cli@0.1.2", "connect", …].
 const ARGS_ENTRY = /["']@cascet\/cli(?:@([^"'\s]*))?["']\s*,\s*["'](?:init|wrap|connect|account-hash)["']/g;
 
 function lineStarts(text) {

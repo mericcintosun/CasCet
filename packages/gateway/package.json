@@ -1,7 +1,7 @@
 {
   "name": "@cascet/gateway",
-  "version": "0.1.1",
-  "description": "CasCet gateway — wrap any MCP server and charge x402 micropayments per tool call, settled on Casper",
+  "version": "0.1.2",
+  "description": "CasCet gateway: agent payments for MCP tools on Casper (x402), under spending limits. Puts a per-call price in front of an MCP server, with no code changes",
   "type": "module",
   "license": "Apache-2.0",
   "homepage": "https://cascet.vercel.app",
@@ -10,15 +10,16 @@
     "url": "git+https://github.com/mericcintosun/CasCet.git",
     "directory": "packages/gateway"
   },
-  "keywords": ["mcp", "x402", "casper", "micropayments", "ai-agents", "gateway"],
-  "engines": { "node": ">=20" },
+  "keywords": ["mcp", "model-context-protocol", "x402", "casper", "agent-payments", "spending-limits", "gateway"],
+  "engines": { "node": ">=22.12" },
   "publishConfig": { "access": "public" },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     }
   },
   "files": ["dist"],

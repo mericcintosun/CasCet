@@ -22,11 +22,11 @@ demos: not in the payment path, not audited.
 ## Install
 
 ```bash
-npm install @cascet/client@0.1.1
+npm install @cascet/client@0.1.2
 ```
 
 Pin the exact version: 0.1.0 is deprecated and unsupported. The package is an
-ES module (use `import`, not `require`); the project uses Node.js 22 or newer.
+ES module (use `import`, not `require`) and needs Node.js 22.12 or newer.
 
 ## Example: a payment the limits refuse
 

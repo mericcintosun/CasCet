@@ -154,7 +154,7 @@ test("the /sell strings keep the honesty rules", () => {
   assert.match(enSell.estimator.caption, /estimate/i);
   assert.match(enSell.estimator.caption, /no value/);
   assert.match(trSell.estimator.caption, /değeri yok/);
-  // No command is typed in a dictionary: they come from cliCommand(), pinned to 0.1.1.
+  // No command is typed in a dictionary: they come from cliCommand(), pinned to CLI_VERSION.
   for (const text of [...strings(enSell), ...strings(trSell)]) assert.doesNotMatch(text, /npx |@cascet\/cli@/, text);
 });
 

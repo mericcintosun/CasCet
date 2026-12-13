@@ -186,7 +186,7 @@ export const isAbsolutePath = (p: string): boolean => p.startsWith("/") || /^[A-
 /**
  * Why the JSON config cannot use this key path, or null when it can. Cursor,
  * Claude Desktop and other MCP hosts start the bridge in a folder of their own
- * and expand no ~, and @cascet/cli 0.1.1 does not expand ~ in CASCET_KEY_PATH:
+ * and expand no ~, and @cascet/cli 0.1.2 does not expand ~ in CASCET_KEY_PATH:
  * with anything but a full path, the bridge does not start. /connect then shows
  * this instead of the JSON.
  */

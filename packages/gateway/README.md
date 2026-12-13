@@ -1,8 +1,11 @@
 # @cascet/gateway
 
-Wrap any MCP server and charge x402 micropayments per tool call, settled on
-Casper. The gateway speaks MCP (tools subset, JSON over Streamable HTTP) to
-buyers on `POST /mcp` and forwards calls to the upstream MCP server it wraps.
+The seller side of [CasCet](https://github.com/mericcintosun/CasCet): agent
+payments for MCP tools on Casper, under spending limits. The gateway puts a
+paywall in front of an MCP server, with no code changes: you set a price per
+tool, and buyers' agents pay per call over x402, straight to your account. It
+speaks MCP (tools subset, JSON over Streamable HTTP) to buyers on `POST /mcp`
+and forwards calls to the upstream MCP server it wraps.
 
 ```ts
 import { cascetConfigSchema } from "@cascet/core";
@@ -15,10 +18,9 @@ const gateway = await startGateway(cascetConfigSchema.parse(config));
 Or from the command line, with [@cascet/cli](https://www.npmjs.com/package/@cascet/cli):
 `cascet wrap cascet.config.json`.
 
-**(0.1.2, not yet published)** This README describes the next release; the latest
-on npm is 0.1.1. The
+This README describes version 0.1.2, which needs Node.js 22.12 or newer. The
 [changelog](https://github.com/mericcintosun/CasCet/blob/main/CHANGELOG.md) lists
-what changes and what to do when you upgrade.
+what changed since 0.1.1 and what to do when you upgrade.
 
 ## Configuration (gateway fields)
 
@@ -360,7 +362,7 @@ Wrapped CSPR).
   systemd service, set `KillMode=mixed`, so only the main process gets the
   stop signal (neither npm's forwarded copy nor a stdio upstream that
   receives it then cuts the drain), and run an installed exact version
-  (`npm i -g @cascet/cli@0.1.1`, then the `cascet wrap` it installs in
+  (`npm i -g @cascet/cli@0.1.2`, then the `cascet wrap` it installs in
   `ExecStart=`) rather than npx.
 - `cascet wrap` prints at start-up what each tool costs in each token it
   accepts, such as `get_price: $0.01 = 5.85 WCSPR (5850000000 raw) at 585

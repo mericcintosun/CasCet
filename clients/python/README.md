@@ -121,7 +121,7 @@ requires (`requirements-lock.txt` pins 2.8). In an environment with an older
 urllib3 the deadline is only checked between chunks.
 
 `PayingClient.from_env()` reads the same environment variables as
-`cascet connect` (`npx -y @cascet/cli@0.1.1 connect`), and reports an invalid
+`cascet connect` (`npx -y @cascet/cli@0.1.2 connect`), and reports an invalid
 value with the name of its variable:
 
 | Variable | Meaning |
@@ -134,8 +134,9 @@ value with the name of its variable:
 | `CASCET_MAX_PER_CALL`, `CASCET_MAX_SESSION` | Raw token units, greater than 0. Required unless `CASCET_ALLOW_UNLIMITED_BUDGET` is `1`, `true` or `yes`. |
 | `CASCET_TIMEOUT_MS` | Deadline per call in milliseconds. Default: `200000`, as for `cascet connect` (the constructor's own default is 30 s): a paid call includes the on-chain settlement, and a call given up after its payment was sent may still settle. |
 
-`CASCET_TOOL_PINS` and `--accept-tool-changes` belong to the stdio bridge of
-`cascet connect` and do not apply here.
+`CASCET_TOOL_PINS`, `--accept-tool-changes` and the team mode variables
+(`CASCET_TEAM_*`) belong to the stdio bridge of `cascet connect` and do not
+apply here.
 
 [`example_gateway.py`](example_gateway.py) uses `from_env()`. With
 `--asset legacy` (CX402, CasCet's test token, testnet only) or `--asset wcspr`
@@ -159,7 +160,7 @@ a new authorization and can pay twice.
 
 To get a seller's payTo from their public key, run
 `clients/python/venv/bin/python clients/python/cascet_x402.py account-hash <public-key>`.
-It prints the same value as `npx -y @cascet/cli@0.1.1 account-hash`.
+It prints the same value as `npx -y @cascet/cli@0.1.2 account-hash`.
 
 ## Protocol building blocks (no budget)
 

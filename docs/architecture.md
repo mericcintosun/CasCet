@@ -178,7 +178,7 @@ with Odra 2.12.0 for the contracts.
 ## Roadmap
 
 - **Now (December 2026).** Live on Casper testnet, with a public test gateway listed in the
-  official MCP Registry. `@cascet/cli` and its libraries are at 0.1.1 on npm, published with
+  official MCP Registry. `@cascet/cli` and its libraries are at 0.1.2 on npm, published with
   provenance.
 - **Next.** Mainnet with invited design partners, on the x402 payment
   path only: buyers pay sellers in official Wrapped CSPR, and a facilitator settles. CasCet's
@@ -187,5 +187,4 @@ with Odra 2.12.0 for the contracts.
 - **After the design-partner period.** With each partner's OK, the results are published
   together.
 - **Later (ideas, not scheduled).** Paying over x402's MCP transport as well as HTTP; a
-  spending limit that survives a restart; reading gateway secrets from environment variables
-  instead of the config file.
+  spending limit that survives a restart.

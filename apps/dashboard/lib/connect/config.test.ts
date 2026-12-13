@@ -233,7 +233,7 @@ test("the preset's Claude Code line is the README's: four limits, the key under 
       "  -e CASCET_ALLOWED_ASSETS=3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e \\",
       "  -e CASCET_MAX_PER_CALL=1000000000 \\",
       "  -e CASCET_MAX_SESSION=60000000000 \\",
-      "  -- npx -y @cascet/cli@0.1.1 connect https://cascet.mericcintosun.com/mcp",
+      "  -- npx -y @cascet/cli@0.1.2 connect https://cascet.mericcintosun.com/mcp",
     ].join("\n"),
   );
   assert.equal(buildShellCommand(s).split("\n")[0], 'CASCET_KEY_PATH="$HOME/.cascet/agent.pem" \\');

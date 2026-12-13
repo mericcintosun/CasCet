@@ -201,7 +201,7 @@ test("the /connect page, its components and dictionaries stay honest", () => {
     // A filled-in value may hold "<" (--accept-tool-changes=<sha256>): markup is parsed before values go in (richFormat).
     assert.ok(!text.includes("rich(format("), `${file}: use richFormat(template, values, renderers)`);
   }
-  assert.equal(CLI_VERSION, "0.1.1");
+  assert.equal(CLI_VERSION, "0.1.2");
   // The pin note shows the pinned spec in both languages.
   for (const t of [en, tr]) assert.match(t.details.pinNote, /\{version\}/);
 });

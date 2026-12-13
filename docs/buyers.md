@@ -16,7 +16,7 @@ A few terms, explained once:
 - **Raw units**: a token's smallest unit. Wrapped CSPR (WCSPR) has 9 decimals, so
   1 WCSPR = 1000000000 raw units. Every amount you set is in raw units.
 
-You need Node.js 22 or later (CI tests Node 24). It works on macOS and Linux; on Windows,
+You need Node.js 22.12 or later (CI tests Node 24). It works on macOS and Linux; on Windows,
 use WSL.
 
 ## Make a key
@@ -36,7 +36,7 @@ open it: `ls -ld ~/.cascet` should show `drwx------`; if not, run `chmod 700 ~/.
 Casper identifies an account in token balances by its account hash. To see yours:
 
 ```sh
-npx -y @cascet/cli@0.1.1 account-hash <your public key>
+npx -y @cascet/cli@0.1.2 account-hash <your public key>
 ```
 
 To use a Casper key you already have, point `CASCET_KEY_PATH` at its PEM file, and set
@@ -129,7 +129,7 @@ claude mcp add cascet \
   -e CASCET_ALLOWED_ASSETS=3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e \
   -e CASCET_MAX_PER_CALL=12000000000 \
   -e CASCET_MAX_SESSION=60000000000 \
-  -- npx -y @cascet/cli@0.1.1 connect https://cascet.mericcintosun.com/mcp
+  -- npx -y @cascet/cli@0.1.2 connect https://cascet.mericcintosun.com/mcp
 ```
 
 `claude mcp add` saves the server for the folder you run it in, so start `claude` there. Add
@@ -148,7 +148,7 @@ folder):
   "mcpServers": {
     "cascet": {
       "command": "npx",
-      "args": ["-y", "@cascet/cli@0.1.1", "connect", "https://cascet.mericcintosun.com/mcp"],
+      "args": ["-y", "@cascet/cli@0.1.2", "connect", "https://cascet.mericcintosun.com/mcp"],
       "env": {
         "CASCET_KEY_PATH": "/home/you/.cascet/agent.pem",
         "CASCET_NETWORK": "casper:casper-test",
@@ -225,9 +225,10 @@ They do:
   new text and its sha256 to its log. After you read it, you accept that exact version by
   starting the bridge once with `--accept-tool-changes=<sha256>`, as
   [When a tool is held back](#when-a-tool-is-held-back) shows. The fingerprint covers the
-  tool's name, title, description, input and output schemas, and annotations. A CasCet
-  gateway writes each tool's USD price into its description, so a new USD price also holds
-  the tool back.
+  tool's name, title, description, input and output schemas, and annotations, but not its
+  price. A CasCet gateway ends each paid tool's description with a price note, such as
+  `[PAID: $0.01 per call via x402/Casper]`, and the bridge leaves that price out, so a new
+  price alone does not hold the tool back. Every price is still checked against your limits.
 
 They do not:
 
@@ -243,9 +244,9 @@ reason, and the bridge also writes it to its log (standard error).
 
 ## When a tool is held back
 
-When a seller changes a tool, for example its price, the bridge holds that tool back. The
-agent sees only a note that the tool is quarantined, and the bridge will not call it or pay
-for it. To review the change and accept it:
+When a seller changes a tool, for example its description or its inputs, the bridge holds
+that tool back. The agent sees only a note that the tool is quarantined, and the bridge will
+not call it or pay for it. To review the change and accept it:
 
 1. Run the bridge once in a terminal, with the same settings and gateway URL as in your MCP
    host (including `CASCET_TOOL_PINS`, if you set it there), and send it one request for
@@ -259,7 +260,7 @@ for it. To review the change and accept it:
      CASCET_ALLOWED_ASSETS=3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e \
      CASCET_MAX_PER_CALL=12000000000 \
      CASCET_MAX_SESSION=60000000000 \
-     npx -y @cascet/cli@0.1.1 connect https://cascet.mericcintosun.com/mcp > /dev/null
+     npx -y @cascet/cli@0.1.2 connect https://cascet.mericcintosun.com/mcp > /dev/null
    ```
 
    The bridge signs nothing for this. Its log shows the old and the new text of each tool
