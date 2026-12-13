@@ -142,7 +142,36 @@ export interface GatewayOptions {
    * Default: process.env.
    */
   env?: EnvSource;
+  /**
+   * Called synchronously right after a receipt is written to the log ("add") and after each
+   * later change to it ("update": the anchoring tx hash, a note). A throw is logged and
+   * swallowed: it never breaks the payment path.
+   */
+  onReceipt?: (receipt: PaymentReceipt, change: "add" | "update") => void;
+  /**
+   * Called for every tools/call of a known tool, after the upstream check and before the free
+   * or paid branch. A refusal answers with `httpStatus` and JSON-RPC code -32003, and never
+   * sends PAYMENT-REQUIRED: the buyer is not asked to sign anything.
+   */
+  admission?: (ctx: { tool: string; kind: "free" | "paid" }) => AdmissionDecision;
+  /**
+   * Path prefix the gateway is reached under behind a proxy that strips it (`/g/<slug>`). Only
+   * advertised URLs change (the 402 resource, discovery); routes stay `/mcp`, `/tools/:tool`.
+   */
+  basePath?: string;
+  /** fetch for an http upstream's MCP transport (hosted mode injects an SSRF-safe fetch). */
+  upstreamFetch?: typeof fetch;
 }
+
+/** Answer of GatewayOptions.admission. */
+export type AdmissionDecision =
+  | { ok: true }
+  | { ok: false; httpStatus: 403 | 429 | 503; message: string; retryAfterS?: number; status?: string };
+
+/** JSON-RPC error code of an admission refusal. */
+export const RPC_ADMISSION_REFUSED = -32003;
+
+const BASE_PATH_PATTERN = /^(\/[a-z0-9][a-z0-9-]{0,62})+$/;
 
 export interface GatewayHealth {
   /** ok | degraded (anchoring paused) | unavailable (upstream down; HTTP 503). */
@@ -246,6 +275,10 @@ interface PaidCall {
  */
 export async function startGateway(config: CascetConfig, options: GatewayOptions = {}): Promise<RunningGateway> {
   const env = options.env ?? process.env;
+  const basePath = options.basePath;
+  if (basePath !== undefined && !BASE_PATH_PATTERN.test(basePath)) {
+    throw new Error(`basePath must look like /g/my-slug (lower-case letters, digits, hyphens): got ${JSON.stringify(basePath)}`);
+  }
   // From here on the config holds the secrets it references: no log line or error message may show them.
   const cfg = resolveConfigEnv(config, env);
   // GET /receipts answers only this token's bearer, and is off without one.
@@ -321,7 +354,7 @@ export async function startGateway(config: CascetConfig, options: GatewayOptions
 
   const upstream = new UpstreamSupervisor(
     {
-      createTransport: options.createUpstreamTransport ?? (() => createUpstreamTransport(cfg.upstream)),
+      createTransport: options.createUpstreamTransport ?? (() => createUpstreamTransport(cfg.upstream, { fetch: options.upstreamFetch })),
       timeoutMs: cfg.timeouts.upstreamMs,
       reconnect: options.reconnect,
       healthCheck: options.upstreamHealthCheck,
@@ -393,6 +426,13 @@ export async function startGateway(config: CascetConfig, options: GatewayOptions
     } catch (err) {
       log.error(`[receipts] could not write receipt ${logSafe(receipt.id)} to the receipt log (${logSafe(err)}); kept in memory only`);
     }
+    if (options.onReceipt) {
+      try {
+        options.onReceipt(receipt, kind);
+      } catch (err) {
+        log.error(`[receipts] onReceipt hook failed for receipt ${logSafe(receipt.id)}: ${logSafe(err)}`);
+      }
+    }
   }
 
   function recordReceipt(input: {
@@ -455,7 +495,7 @@ export async function startGateway(config: CascetConfig, options: GatewayOptions
   /** A fresh 402 challenge for a priced tool, optionally carrying an error reason. */
   async function challenge(req: Request, snapshot: ToolTable, name: string, error?: string) {
     const processed = await snapshot.http.processHTTPRequest({
-      adapter: withoutPaymentHeader(expressAdapter(req, cfg.publicUrl)),
+      adapter: withoutPaymentHeader(expressAdapter(req, cfg.publicUrl, basePath)),
       path: snapshot.routeFor(name),
       method: "POST",
     });
@@ -889,6 +929,22 @@ export async function startGateway(config: CascetConfig, options: GatewayOptions
       res.status(503).json(rpcError(id, RPC_INTERNAL_ERROR, "upstream MCP server is unavailable; nothing was charged"));
       return;
     }
+    if (options.admission) {
+      let decision: AdmissionDecision;
+      try {
+        decision = options.admission({ tool: name, kind: policy.kind });
+      } catch (err) {
+        log.error(`[admission] hook failed for ${logSafe(name, 80)}: ${logSafe(err)}`);
+        decision = { ok: false, httpStatus: 503, message: "this tool is unavailable right now; nothing was charged" };
+      }
+      if (!decision.ok) {
+        if (decision.retryAfterS !== undefined) res.set("retry-after", String(Math.max(0, Math.ceil(decision.retryAfterS))));
+        res
+          .status(decision.httpStatus)
+          .json(rpcError(id, RPC_ADMISSION_REFUSED, decision.message, { cascet: "admission", status: decision.status }));
+        return;
+      }
+    }
 
     if (policy.kind === "free") {
       try {
@@ -921,7 +977,7 @@ export async function startGateway(config: CascetConfig, options: GatewayOptions
     // x402 hands this context to its hooks: that is how the preflight finds the call's hold.
     const context: HTTPRequestContext = withPaymentHold(
       {
-        adapter: expressAdapter(req, cfg.publicUrl),
+        adapter: expressAdapter(req, cfg.publicUrl, basePath),
         path: snapshot.routeFor(name),
         method: "POST",
         paymentHeader: req.get(HEADER_PAYMENT_SIGNATURE) ?? undefined,
@@ -1223,7 +1279,7 @@ export async function startGateway(config: CascetConfig, options: GatewayOptions
 
   // x402 Bazaar-compatible discovery so agents can find these paid tools.
   const discoveryHandler = (req: Request, res: Response): void => {
-    const baseUrl = cfg.publicUrl ?? `${req.protocol}://${req.get("host") ?? `localhost:${cfg.port}`}`;
+    const baseUrl = `${cfg.publicUrl ?? `${req.protocol}://${req.get("host") ?? `localhost:${cfg.port}`}`}${basePath ?? ""}`;
     res.json(buildDiscovery(cfg, rail, table, baseUrl, new Date().toISOString()));
   };
   app.get("/.well-known/x402.json", discoveryHandler);

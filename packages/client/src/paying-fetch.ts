@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { wrapFetchWithPayment, x402Client, x402HTTPClient } from "@x402/fetch";
 import { x402Version } from "@x402/core";
 import type { PaymentPolicy, SpendControlAsset, SpendControls } from "@x402/core/client";
@@ -192,6 +193,45 @@ export interface PaymentInfo {
    * `extra.authorizationStyle`. Absent when neither is known.
    */
   authorizationStyle?: AuthorizationStyle;
+  /** Payer ("00" + account hash), from the signed authorization. Reported only when team gates are configured. */
+  payer?: string;
+  /** The authorization's nonce (hex). Reported only when team gates are configured. */
+  nonce?: string;
+  /** Unix seconds before which the authorization can be settled. Reported only when team gates are configured. */
+  validBefore?: string;
+}
+
+/** One payment a gate is asked about, after the local spending policy accepted and reserved it. */
+export interface TeamGateRequest {
+  network: string;
+  /** "00" + account hash, lower case. */
+  payTo: string;
+  /** Bare package hash, lower case. */
+  asset: string;
+  amountRaw: string;
+  /** The MCP tool being called, when known. */
+  tool?: string;
+  /** The gateway URL without its query, when known. */
+  gateway?: string;
+}
+
+export type TeamGateDecision =
+  | {
+      ok: true;
+      /** The payment was signed: record it. */
+      commit(info: PaymentInfo): void;
+      /** Nothing was signed: give back what the gate reserved. */
+      release(): void;
+    }
+  | { ok: false; reason: string };
+
+/**
+ * An extra check run before each payment is signed, after the local spending
+ * policy accepted it (such as the team gate of `cascet connect`). It can only
+ * refuse: a refused payment is never signed and its local reservation is given back.
+ */
+export interface TeamGateLike {
+  check(request: TeamGateRequest): Promise<TeamGateDecision>;
 }
 
 export interface PayingFetchOptions {
@@ -260,6 +300,12 @@ export interface PayingFetchOptions {
   maxAuthorizationSeconds?: number;
   /** Receives warnings (default: console.error, i.e. stderr). */
   logger?: (message: string) => void;
+  /**
+   * Extra checks run before each payment is signed, after the local limits
+   * accepted it (such as the team gate). Each can only refuse; a refusal or an
+   * error means nothing is signed.
+   */
+  gates?: TeamGateLike[];
 }
 
 export interface PayingFetch {
@@ -291,6 +337,7 @@ const OPTION_KEYS = new Set<string>([
   "timeoutMs",
   "maxAuthorizationSeconds",
   "logger",
+  "gates",
 ]);
 const BUDGET_KEYS = new Set<string>(["maxPerCallRaw", "maxSessionRaw"]);
 
@@ -308,6 +355,62 @@ export interface PaymentClientOptions {
   onPayment?: (info: PaymentInfo) => void;
   /** Receives warnings (default: console.error). */
   log?: (message: string) => void;
+  /** Extra checks after the local policy (see PayingFetchOptions.gates). */
+  gates?: readonly TeamGateLike[];
+}
+
+/** The tool and gateway of the paid call in progress, set by createPayingFetch around each call. */
+interface CallContext {
+  gateway?: string;
+  tool?: string;
+}
+const callContext = new AsyncLocalStorage<CallContext>();
+
+/** The gateway URL without query and the tool name of a call, for the gates. */
+function callContextOf(input: Parameters<typeof fetch>[0], init?: RequestInit): CallContext {
+  const out: CallContext = {};
+  try {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    out.gateway = `${url.origin}${url.pathname}`;
+    const fromPath = /\/tools\/([^/]+)$/.exec(url.pathname);
+    if (fromPath) out.tool = decodeURIComponent(fromPath[1]!);
+  } catch {
+    // not a URL: no context
+  }
+  const body = init?.body;
+  if (typeof body === "string" && body.length <= 1_000_000) {
+    try {
+      const message = JSON.parse(body) as { method?: unknown; params?: { name?: unknown } };
+      if (message?.method === "tools/call" && typeof message.params?.name === "string") out.tool = message.params.name;
+    } catch {
+      // not JSON-RPC
+    }
+  }
+  if (out.tool !== undefined) out.tool = out.tool.slice(0, 128).replace(/[\r\n]/g, " ");
+  return out;
+}
+
+/** payer, nonce and validBefore of a signed Casper payment payload, when present. */
+function authorizationFields(paymentPayload: unknown): Pick<PaymentInfo, "payer" | "nonce" | "validBefore"> {
+  const payload = (paymentPayload as { payload?: { authorization?: Record<string, unknown> } } | undefined)?.payload;
+  const auth = payload?.authorization;
+  const out: Pick<PaymentInfo, "payer" | "nonce" | "validBefore"> = {};
+  if (typeof auth?.from === "string") out.payer = auth.from;
+  if (typeof auth?.nonce === "string") out.nonce = auth.nonce;
+  if (typeof auth?.validBefore === "string" || typeof auth?.validBefore === "number") out.validBefore = String(auth.validBefore);
+  return out;
+}
+
+type GateOk = Extract<TeamGateDecision, { ok: true }>;
+
+function releaseGates(passed: readonly GateOk[] | undefined, log: (message: string) => void): void {
+  for (const gate of passed ?? []) {
+    try {
+      gate.release();
+    } catch (err) {
+      log(`[cascet] gate release threw: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
 }
 
 /**
@@ -401,6 +504,7 @@ function checkedPaymentRequired(policy: Pick<SpendPolicy, "check" | "networks">,
  */
 function configurePaymentClient(client: x402Client, opts: PaymentClientOptions): x402Client {
   const { policy, onPayment } = opts;
+  const gates = opts.gates && opts.gates.length > 0 ? opts.gates : undefined;
   const preferStyles = normalizePreferStyles(opts.preferStyles);
   const log = opts.log ?? defaultLogger;
   // @x402/casper signs both authorization styles the same way (one EIP-712 message), and each
@@ -426,6 +530,8 @@ function configurePaymentClient(client: x402Client, opts: PaymentClientOptions):
 
   // Budget reserved by the policy for each payment being signed, handed back if signing fails.
   const reservations = new PendingReservations<Extract<SpendDecision, { ok: true }>>();
+  // What each gate reserved for a payment being signed, committed or released with it.
+  const gateReservations = new PendingReservations<GateOk[]>();
   client
     .onBeforePaymentCreation(async ctx => {
       // The binding decision and the atomic reservation: @x402/core 2.29 calls this first hook
@@ -441,23 +547,73 @@ function configurePaymentClient(client: x402Client, opts: PaymentClientOptions):
         releaseUnsettled.delete(paymentRequired);
         const reserved = reservations.take(selectedRequirements);
         if (reserved) policy.release(reserved.asset, reserved.amount);
+        if (gates) releaseGates(gateReservations.take(selectedRequirements), log);
       });
+      if (!gates) return undefined;
+      // The gates run after the local reservation, so the local budget stays atomic; each can only refuse.
+      const call = callContext.getStore();
+      const passed: GateOk[] = [];
+      let refusal: string | undefined;
+      for (const gate of gates) {
+        let result: TeamGateDecision;
+        try {
+          result = await gate.check({
+            network: decision.network,
+            payTo: decision.payTo.toLowerCase(),
+            asset: decision.asset.toLowerCase(),
+            amountRaw: decision.amount.toString(),
+            ...(call?.tool !== undefined ? { tool: call.tool } : {}),
+            ...(call?.gateway !== undefined ? { gateway: call.gateway } : {}),
+          });
+        } catch (err) {
+          result = { ok: false, reason: `team rules unavailable (${err instanceof Error ? err.message : String(err)}); nothing was paid` };
+        }
+        if (!result.ok) {
+          refusal = result.reason;
+          break;
+        }
+        passed.push(result);
+      }
+      if (refusal !== undefined) {
+        releaseGates(passed, log);
+        releaseUnsettled.delete(paymentRequired);
+        const reserved = reservations.take(selectedRequirements);
+        if (reserved) policy.release(reserved.asset, reserved.amount);
+        return { abort: true as const, reason: refusal };
+      }
+      gateReservations.add(selectedRequirements, passed);
       return undefined;
     })
     .onAfterPaymentCreation(async ctx => {
       releaseUnsettled.delete(ctx.paymentRequired);
       const reserved = reservations.take(ctx.selectedRequirements);
-      if (!reserved || !onPayment) return;
+      const passed = gates ? gateReservations.take(ctx.selectedRequirements) : undefined;
+      if (!reserved) {
+        releaseGates(passed, log);
+        return;
+      }
+      if (!onPayment && !passed) return;
       // What this client knows about the token comes before the gateway's label.
       const authorizationStyle = knownTokenStyle(reserved.network, reserved.asset) ?? reserved.authorizationStyle;
+      const info: PaymentInfo = {
+        amountRaw: reserved.amount.toString(),
+        payTo: reserved.payTo,
+        network: reserved.network,
+        asset: reserved.asset,
+        ...(authorizationStyle ? { authorizationStyle } : {}),
+        ...(gates ? authorizationFields(ctx.paymentPayload) : {}),
+      };
+      // Signed: the gates record it (never released after signing).
+      for (const gate of passed ?? []) {
+        try {
+          gate.commit(info);
+        } catch (err) {
+          log(`[cascet] gate commit threw: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+      if (!onPayment) return;
       try {
-        onPayment({
-          amountRaw: reserved.amount.toString(),
-          payTo: reserved.payTo,
-          network: reserved.network,
-          asset: reserved.asset,
-          ...(authorizationStyle ? { authorizationStyle } : {}),
-        });
+        onPayment(info);
       } catch (err) {
         log(`[cascet] onPayment callback threw: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -467,6 +623,7 @@ function configurePaymentClient(client: x402Client, opts: PaymentClientOptions):
       releaseUnsettled.delete(ctx.paymentRequired);
       const reserved = reservations.take(ctx.selectedRequirements);
       if (reserved) policy.release(reserved.asset, reserved.amount);
+      if (gates) releaseGates(gateReservations.take(ctx.selectedRequirements), log);
       return undefined;
     });
   return client;
@@ -522,6 +679,11 @@ export async function createPayingFetch(opts: PayingFetchOptions): Promise<Payin
     );
   }
 
+  if (opts.gates !== undefined && (!Array.isArray(opts.gates) || opts.gates.some(gate => typeof gate?.check !== "function"))) {
+    throw new Error("createPayingFetch: gates must be an array of objects with a check() method");
+  }
+  const withGates = opts.gates !== undefined && opts.gates.length > 0;
+
   const signer = await loadClientSigner(opts.privateKeyPath, opts.keyAlgorithm ?? "ed25519");
   // createPaymentClient's client without its own 402 check: paidFetch checks and filters each 402
   // itself before x402 reads it, and @x402/fetch would turn a refusal of that check into a plain Error.
@@ -531,6 +693,7 @@ export async function createPayingFetch(opts: PayingFetchOptions): Promise<Payin
     ...(preferStyles ? { preferStyles } : {}),
     ...(opts.onPayment ? { onPayment: opts.onPayment } : {}),
     log,
+    ...(withGates ? { gates: opts.gates } : {}),
   });
   const httpClient = new x402HTTPClient(client);
 
@@ -605,6 +768,7 @@ export async function createPayingFetch(opts: PayingFetchOptions): Promise<Payin
       return pay(i, n);
     };
     try {
+      if (withGates) return await callContext.run(callContextOf(input, init), () => withDeadline(deadlined, timeoutMs)(input, init));
       return await withDeadline(deadlined, timeoutMs)(input, init);
     } catch (err) {
       throw explainPaymentError(err, offered, policy);

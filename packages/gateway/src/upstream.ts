@@ -32,7 +32,7 @@ export function upstreamEnvironment(upstreamEnv: Record<string, string> | undefi
  * only over https or to this machine, and a redirect is followed only within
  * the upstream's origin, so they never reach another host.
  */
-export function createUpstreamTransport(upstream: Upstream): Transport {
+export function createUpstreamTransport(upstream: Upstream, opts: { fetch?: typeof fetch } = {}): Transport {
   if (upstream.type === "stdio") {
     return new StdioClientTransport({
       command: upstream.command,
@@ -47,7 +47,11 @@ export function createUpstreamTransport(upstream: Upstream): Transport {
   if (Object.keys(headers).length > 0 && url.protocol !== "https:" && !isLoopbackHostname(url.hostname)) {
     throw new Error(`upstream.headers are only sent over https or to this machine: use an https:// upstream.url instead of ${url.protocol}//${url.host}`);
   }
-  return new StreamableHTTPClientTransport(url, { requestInit: { headers }, redirectPolicy: "same-origin" });
+  return new StreamableHTTPClientTransport(url, {
+    requestInit: { headers },
+    redirectPolicy: "same-origin",
+    ...(opts.fetch ? { fetch: opts.fetch } : {}),
+  });
 }
 
 /** Upper bound on tools/list pages, so a misbehaving upstream cannot keep the gateway paging forever. */

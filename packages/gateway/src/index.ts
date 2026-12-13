@@ -1,4 +1,11 @@
-export { startGateway, type GatewayHealth, type GatewayOptions, type RunningGateway } from "./server.js";
+export {
+  RPC_ADMISSION_REFUSED,
+  startGateway,
+  type AdmissionDecision,
+  type GatewayHealth,
+  type GatewayOptions,
+  type RunningGateway,
+} from "./server.js";
 export {
   gatewayProcessHooks,
   REPEAT_SIGNAL_WINDOW_MS,

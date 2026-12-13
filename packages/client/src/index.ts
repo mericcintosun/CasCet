@@ -68,3 +68,53 @@ export {
   RequestTimeoutError,
   ResponseTooLargeError,
 } from "./http.js";
+export {
+  AGENT_HEADERS,
+  AGENT_REQUEST_TITLE,
+  agentRequestText,
+  CASPER_MESSAGE_PREFIX,
+  GRANT_TITLE,
+  grantText,
+  policySha256,
+  publicKeyFromPem,
+  sha256Hex,
+  SIGN_IN_NOTICE,
+  SIGN_IN_TITLE,
+  signAgentRequest,
+  signCasperText,
+  signInText,
+  TEAM_POLICY_TITLE,
+  teamPolicyText,
+  verifyCasperText,
+  type AgentRequestFields,
+  type CloudKeyAlgorithm,
+  type GrantV1,
+  type SignAgentRequestInput,
+  type SignInFields,
+  type TeamPolicyTextFields,
+  type TeamPolicyV1,
+  PAYTO_CLAIM_TITLE,
+  payToClaimText,
+  type PayToClaimFields,
+} from "./cloud-protocol.js";
+export { canonicalJson } from "./tool-pins.js";
+export type { TeamGateDecision, TeamGateLike, TeamGateRequest } from "./paying-fetch.js";
+export { createTeamGate, type TeamGate, type TeamGateOptions, type TeamGateStatus } from "./team/gate.js";
+export {
+  acceptPolicy,
+  effectiveLimits,
+  policyShapeError,
+  type AcceptPolicyOptions,
+  type AcceptPolicyResult,
+  type EffectiveLimits,
+  type LocalLimits,
+  type SignedTeamPolicy,
+} from "./team/policy.js";
+export { TeamLedger, type LedgerCaps } from "./team/ledger.js";
+export {
+  PanelClient,
+  PanelUnavailableError,
+  panelErrorMessage,
+  type PanelClientOptions,
+  type PanelResponse,
+} from "./team/panel-client.js";

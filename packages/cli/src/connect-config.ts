@@ -3,6 +3,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { NETWORK_CASPER_MAINNET, NETWORK_CASPER_TESTNET } from "@cascet/core";
 import {
   ACCEPT_TOOL_CHANGES_FLAG,
+  createTeamGate,
   keyFileWarnings,
   normalizeAcceptDigests,
   normalizeAllowedPayTo,
@@ -119,7 +120,9 @@ export function resolveConnectConfig(input: ConnectInputs): ConnectConfig {
   // tokens; it only orders the options the allowlists and budgets accept.
   const preferStyles = asCliError(() => normalizePreferStyles(list(env.CASCET_PREFER_STYLES), "CASCET_PREFER_STYLES"));
 
-  const timeoutMs = parseTimeout(env.CASCET_TIMEOUT_MS);
+  // Optional team mode: a signed team policy, checked by this bridge, can only make the limits above stricter.
+  const team = resolveTeam(env, input.cwd, input.home);
+  const timeoutMs = parseTimeout(env.CASCET_TIMEOUT_MS, team ? TEAM_DEADLINE_EXTRA_MS : 0);
   const acceptDigests = parseAcceptDigests(flags);
   const pinsSetting = value(env.CASCET_TOOL_PINS);
   const pinsPath = pinsSetting ? expandPath(pinsSetting, input.cwd, input.home) : join(input.home, ".cascet", "tool-pins.json");
@@ -161,13 +164,35 @@ export function resolveConnectConfig(input: ConnectInputs): ConnectConfig {
     },
     timeoutMs,
   };
+  if (team) {
+    // The gate reads no file and makes no request until the first payment (or `cascet team status`).
+    paying.gates = [
+      createTeamGate({
+        url: team.url,
+        team: team.id,
+        pinnedKeys: team.keys,
+        dir: team.dir,
+        keyPath,
+        keyAlgorithm,
+        ...(team.minVersion !== undefined ? { minVersion: team.minVersion } : {}),
+        ...(team.strict ? { strict: true } : {}),
+        local: {
+          networks,
+          ...(allowedPayTo ? { allowedPayTo: allowedPayTo.map(payTo => normalizeAllowedPayTo(payTo)) } : {}),
+          ...(allowedAssets ? { allowedAssets: allowedAssets.map(asset => normalizeAssetHash(asset)) } : {}),
+          ...(maxPerCallRaw !== undefined ? { maxPerCallRaw: BigInt(maxPerCallRaw) } : {}),
+        },
+      }),
+    ];
+  }
   const summary =
     `[cascet] bridge up → ${url} | key ${keyPath} | networks ${networks.join(", ")} | ` +
     `payTo ${allowedPayTo ? `${allowedPayTo.length} allowlisted` : "ANY"} | assets ${allowedAssets ? `${allowedAssets.length} allowlisted` : "ANY"} | ` +
     (preferStyles ? `prefer ${preferStyles.join(" > ")} | ` : "") +
     `budget per-call=${maxPerCallRaw ?? "unlimited"}, per-run=${maxSessionRaw ?? "unlimited"} (per asset) | ` +
     `timeout ${timeoutMs} ms | tool pins ${pinsPath}` +
-    (acceptDigests.length > 0 ? ` (accepting ${acceptDigests.length} reviewed definition(s))` : "");
+    (acceptDigests.length > 0 ? ` (accepting ${acceptDigests.length} reviewed definition(s))` : "") +
+    (team ? ` | team ${team.id} (policy checked by this bridge; stricter only)` : "");
 
   return { url, paying, bridge: { timeoutMs, toolPins: { path: pinsPath, acceptDigests } }, notices, summary };
 }
@@ -228,9 +253,74 @@ function asCliError<T>(run: () => T, prefix = ""): T {
   }
 }
 
-function parseTimeout(raw: string | undefined): number {
+/** Extra default deadline in team mode: an approval or claim call can take up to 3 s before signing. */
+export const TEAM_DEADLINE_EXTRA_MS = 3_000;
+
+const TEAM_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const PUBLIC_KEY = /^(01[0-9a-f]{64}|02[0-9a-f]{66})$/;
+
+export interface TeamSettings {
+  url: string;
+  id: string;
+  keys: string[];
+  dir: string;
+  /** CASCET_TEAM_MIN_VERSION: refuse policies older than this, even on a fresh install. */
+  minVersion?: number;
+  /** CASCET_TEAM_STRICT=1: only the pinned keys may sign a policy. */
+  strict?: boolean;
+}
+
+/**
+ * CASCET_TEAM_URL, CASCET_TEAM_ID and CASCET_TEAM_KEYS: all three or none.
+ * CASCET_TEAM_DIR is optional (default ~/.cascet/team).
+ */
+export function resolveTeam(env: ConnectInputs["env"], cwd: string, home: string): TeamSettings | undefined {
+  const rawUrl = value(env.CASCET_TEAM_URL);
+  const id = value(env.CASCET_TEAM_ID);
+  const keys = list(env.CASCET_TEAM_KEYS);
+  const set = [rawUrl, id, keys].filter(item => item !== undefined).length;
+  if (set === 0) {
+    if (value(env.CASCET_TEAM_DIR)) throw new CliError("CASCET_TEAM_DIR is set but CASCET_TEAM_URL, CASCET_TEAM_ID and CASCET_TEAM_KEYS are not");
+    return undefined;
+  }
+  if (set < 3) {
+    throw new CliError(
+      "team mode needs all of CASCET_TEAM_URL, CASCET_TEAM_ID and CASCET_TEAM_KEYS (the team admin public keys you trust), or none of them",
+    );
+  }
+  let url: URL;
+  try {
+    url = new URL(checkGatewayUrl(rawUrl!));
+  } catch (err) {
+    throw new CliError(`CASCET_TEAM_URL: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (url.search || url.hash) throw new CliError("CASCET_TEAM_URL must not carry a query or fragment");
+  if (!TEAM_ID.test(id!)) throw new CliError("CASCET_TEAM_ID must be 1-64 letters, digits, '-' or '_'");
+  const normalized = keys!.map(key => key.toLowerCase());
+  for (const key of normalized) {
+    if (!PUBLIC_KEY.test(key)) {
+      throw new CliError(`CASCET_TEAM_KEYS: ${JSON.stringify(key.slice(0, 80))} is not a Casper public key ("01" + 64 hex or "02" + 66 hex)`);
+    }
+  }
+  const dirSetting = value(env.CASCET_TEAM_DIR);
+  const dir = dirSetting ? expandPath(dirSetting, cwd, home) : join(home, ".cascet", "team");
+  const minRaw = value(env.CASCET_TEAM_MIN_VERSION);
+  if (minRaw !== undefined && !/^[0-9]{1,9}$/.test(minRaw)) throw new CliError("CASCET_TEAM_MIN_VERSION must be a whole number (the lowest team policy version to accept)");
+  const strictRaw = value(env.CASCET_TEAM_STRICT);
+  if (strictRaw !== undefined && strictRaw !== "0" && strictRaw !== "1") throw new CliError("CASCET_TEAM_STRICT must be 1 (pinned keys only) or 0");
+  return {
+    url: url.href.replace(/\/+$/, ""),
+    id: id!,
+    keys: [...new Set(normalized)],
+    dir,
+    ...(minRaw !== undefined ? { minVersion: Number(minRaw) } : {}),
+    ...(strictRaw === "1" ? { strict: true } : {}),
+  };
+}
+
+function parseTimeout(raw: string | undefined, extraDefaultMs = 0): number {
   const text = value(raw);
-  if (text === undefined) return DEFAULT_CONNECT_TIMEOUT_MS;
+  if (text === undefined) return DEFAULT_CONNECT_TIMEOUT_MS + extraDefaultMs;
   const ms = /^[0-9]{1,10}$/.test(text) ? Number(text) : Number.NaN;
   if (!Number.isSafeInteger(ms) || ms <= 0 || ms > 2_147_483_647) {
     throw new CliError(`CASCET_TIMEOUT_MS must be a whole number of milliseconds (e.g. 200000); got "${text}"`);
