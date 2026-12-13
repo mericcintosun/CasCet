@@ -21,6 +21,11 @@ const APY_METHOD =
   "APY = annual_staking_rewards_issuance × total_supply ÷ one era's bonded stake " +
   "(cspr.cloud total_active_era_stake ÷ 2: it sums the current and the next era); liquid = native × (1 − 0.10)";
 
+/** CoinGecko's attribution for data from its public API: in the description and in each answer that uses it. */
+export const COINGECKO_ATTRIBUTION = "Data provided by CoinGecko (https://www.coingecko.com)";
+/** Ends every tool description: these tools give data, not advice. */
+export const NOT_ADVICE = "Information only, not investment advice.";
+
 /** CoinGecko refreshes /simple/price about once a minute. */
 const QUOTE_TTL_MS = 60_000;
 const QUOTE_MAX_STALE_MS = 15 * 60_000;
@@ -55,11 +60,18 @@ export function createDataServer(opts: DataServerOptions = {}): McpServer {
   const quotes = new UpstreamCache<Quote>({ ttlMs: QUOTE_TTL_MS, maxStaleMs: QUOTE_MAX_STALE_MS, now: opts.now });
   const stakingApy = new UpstreamCache<LiveStakingApy>({ ttlMs: APY_TTL_MS, maxStaleMs: APY_MAX_STALE_MS, now: opts.now });
 
-  /** The live (or recently cached) CoinGecko quote with its provenance, else the snapshot. */
-  async function quote(id: string, snapshot: Quote): Promise<{ quote: Quote; source: string }> {
+  /**
+   * The live (or recently cached) CoinGecko quote with its provenance, else the snapshot.
+   * A CoinGecko quote carries CoinGecko's attribution line; the built-in snapshot does not.
+   */
+  async function quote(id: string, snapshot: Quote): Promise<{ quote: Quote; source: string; attribution?: string }> {
     const hit = await quotes.get(id, () => fetchCoingeckoQuote(id, fetchImpl));
     if (!hit) return { quote: snapshot, source: SNAPSHOT };
-    return { quote: hit.value, source: hit.stale ? `coingecko(cached, ${formatAge(hit.ageMs)} old)` : "coingecko(live)" };
+    return {
+      quote: hit.value,
+      source: hit.stale ? `coingecko(cached, ${formatAge(hit.ageMs)} old)` : "coingecko(live)",
+      attribution: COINGECKO_ATTRIBUTION,
+    };
   }
 
   const server = new McpServer(
@@ -71,17 +83,18 @@ export function createDataServer(opts: DataServerOptions = {}): McpServer {
     "get_cspr_market_data",
     {
       title: "CSPR market data",
-      description: "Live CSPR price, 24h volume and change (USD).",
+      description: `Live CSPR price, 24h volume and change (USD). ${COINGECKO_ATTRIBUTION}. ${NOT_ADVICE}`,
       inputSchema: {},
     },
     safeTool("get_cspr_market_data", log, async () => {
-      const { quote: q, source } = await quote("casper-network", { usd: 0.0231, usd_24h_vol: 11_842_113, usd_24h_change: -1.42 });
+      const { quote: q, source, attribution } = await quote("casper-network", { usd: 0.0231, usd_24h_vol: 11_842_113, usd_24h_change: -1.42 });
       return jsonResult({
         asset: "CSPR",
         priceUsd: q.usd,
         volume24hUsd: q.usd_24h_vol,
         change24hPct: q.usd_24h_change,
         source,
+        ...(attribution ? { attribution } : {}),
       });
     }),
   );
@@ -90,19 +103,20 @@ export function createDataServer(opts: DataServerOptions = {}): McpServer {
     "get_rwa_price",
     {
       title: "Tokenized RWA price",
-      description: "Price of a tokenized real-world asset: gold (PAXG) or US treasuries (OUSG proxy).",
+      description: `Price of a tokenized real-world asset: gold (PAXG) or US treasuries (OUSG proxy). ${COINGECKO_ATTRIBUTION}. ${NOT_ADVICE}`,
       inputSchema: { asset: z.enum(["gold", "treasury"]) },
     },
     safeTool("get_rwa_price", log, async ({ asset }: { asset: "gold" | "treasury" }) => {
       const id = asset === "gold" ? "pax-gold" : "ousg";
       const snapshot = asset === "gold" ? { usd: 3312.4, usd_24h_change: 0.35 } : { usd: 112.9, usd_24h_change: 0.02 };
-      const { quote: q, source } = await quote(id, { ...snapshot, usd_24h_vol: 0 });
+      const { quote: q, source, attribution } = await quote(id, { ...snapshot, usd_24h_vol: 0 });
       return jsonResult({
         asset,
         proxyToken: id,
         priceUsd: q.usd,
         change24hPct: q.usd_24h_change,
         source,
+        ...(attribution ? { attribution } : {}),
       });
     }),
   );
@@ -111,7 +125,7 @@ export function createDataServer(opts: DataServerOptions = {}): McpServer {
     "get_defi_yields",
     {
       title: "Casper DeFi yields",
-      description: "Current yield opportunities on Casper: native staking, liquid staking and DEX LP estimates.",
+      description: `Current yield opportunities on Casper: native staking, liquid staking and DEX LP estimates. ${NOT_ADVICE}`,
       inputSchema: {},
     },
     safeTool("get_defi_yields", log, async () => {
