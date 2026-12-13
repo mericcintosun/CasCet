@@ -29,7 +29,7 @@ audited ([SECURITY.md](SECURITY.md)).
 
 ## Try it on testnet
 
-See your limit refuse a payment before you fund anything. You need Node.js 22 or later and
+See your limit refuse a payment before you fund anything. You need Node.js 22.12 or later and
 Claude Code, on macOS or Linux (on Windows, use WSL). MCP, the Model Context Protocol, is
 how AI apps such as Claude Code connect to tools.
 
@@ -53,7 +53,7 @@ claude mcp add cascet \
   -e CASCET_ALLOWED_ASSETS=3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e \
   -e CASCET_MAX_PER_CALL=1000000000 \
   -e CASCET_MAX_SESSION=60000000000 \
-  -- npx -y @cascet/cli@0.1.1 connect https://cascet.mericcintosun.com/mcp
+  -- npx -y @cascet/cli@0.1.2 connect https://cascet.mericcintosun.com/mcp
 ```
 
 **3. Start `claude` in this folder** (restart it if it is already open), and ask: "What is
@@ -157,7 +157,7 @@ How to build, test and open a pull request, and the maintainer demos, are in
 CasCet has had an internal security review. It is not externally audited, and no external
 audit is planned. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) explains.
 
-Official channels: this repository, the `@cascet` packages on npm (version 0.1.1 is
+Official channels: this repository, the `@cascet` packages on npm (0.1.1 and later are
 published with npm provenance; 0.1.0 is deprecated), [cascet.vercel.app](https://cascet.vercel.app),
 the test gateway at `cascet.mericcintosun.com`, and [@cascet_app](https://x.com/cascet_app)
 on X. CasCet has no Discord or Telegram community.

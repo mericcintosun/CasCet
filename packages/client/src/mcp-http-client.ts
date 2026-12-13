@@ -128,7 +128,7 @@ export class PaidMcpHttpClient {
       {
         protocolVersion: "2025-06-18",
         capabilities: {},
-        clientInfo: { name: "cascet-client", version: "0.1.1" },
+        clientInfo: { name: "cascet-client", version: "0.1.2" },
       },
       call,
     );

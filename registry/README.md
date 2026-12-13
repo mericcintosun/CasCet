@@ -23,12 +23,12 @@ remote URL can belong to only one server name.
 1. On the host, clone this repository and build it
    (`pnpm install --frozen-lockfile && pnpm build`): the data server and the
    self-hosted facilitator run from the clone. Run the CLI pinned to an exact
-   version, `npx -y @cascet/cli@0.1.1`. Never use 0.1.0: it is deprecated and
+   version, `npx -y @cascet/cli@0.1.2`. Never use 0.1.0: it is deprecated and
    unsupported, and its gateway serves every unpriced tool for free on all
    interfaces (see [`SECURITY.md`](../SECURITY.md#supported-versions)).
 2. Copy [`casper-defi-data.config.json`](casper-defi-data.config.json), set
    `payTo` to the seller's account hash
-   (`npx -y @cascet/cli@0.1.1 account-hash <seller-public-key-hex>`, which
+   (`npx -y @cascet/cli@0.1.2 account-hash <seller-public-key-hex>`, which
    prints `00` + 64 hex), and fund the accounts as described in
    [`examples/wrap-third-party`](../examples/wrap-third-party/README.md#funding-testnet).
    For a live staking APY in `get_defi_yields`, also add
@@ -81,7 +81,7 @@ remote URL can belong to only one server name.
 4. Start the gateway from the repository root. It stays on 127.0.0.1:4402:
 
    ```bash
-   npx -y @cascet/cli@0.1.1 wrap path/to/your/casper-defi-data.config.json
+   npx -y @cascet/cli@0.1.2 wrap path/to/your/casper-defi-data.config.json
    ```
 
 5. Put an HTTPS reverse proxy or tunnel in front of it, for example

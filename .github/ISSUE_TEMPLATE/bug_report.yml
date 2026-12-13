@@ -22,7 +22,7 @@ body:
       label: Steps to reproduce
       description: The exact commands or actions that trigger the bug.
       placeholder: |
-        1. npx -y @cascet/cli@0.1.1 connect https://…/mcp (with your CASCET_* settings; leave out the key file's contents)
+        1. npx -y @cascet/cli@0.1.2 connect https://…/mcp (with your CASCET_* settings; leave out the key file's contents)
         2. ...
     validations:
       required: true
@@ -47,7 +47,7 @@ body:
     attributes:
       label: Environment
       description: OS, Node version, pnpm version, @cascet/* versions, network (testnet or mainnet), and (if relevant) Rust version.
-      placeholder: macOS 15, Node 22.14, pnpm 10.20.0, @cascet/cli 0.1.1
+      placeholder: macOS 15, Node 22.14, pnpm 10.20.0, @cascet/cli 0.1.2
     validations:
       required: false
   - type: textarea

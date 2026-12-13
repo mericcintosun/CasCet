@@ -23,11 +23,11 @@ demos: not in the payment path, not audited.
 ## Install
 
 ```bash
-npm install @cascet/core@0.1.1
+npm install @cascet/core@0.1.2
 ```
 
 Pin the exact version. The package is an ES module (use `import`, not
-`require`); the project uses Node.js 22 or newer.
+`require`) and needs Node.js 22.12 or newer.
 
 ## Example
 

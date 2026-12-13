@@ -5,15 +5,15 @@
 
 export const CLI_PACKAGE = "@cascet/cli";
 /**
- * The exact @cascet/cli release every command on this site runs: the first
- * one that enforces CASCET_NETWORK, the payee and token allowlists, the
- * budgets and tool pins, and has `account-hash` (SECURITY.md: 0.1.0 is
- * unsupported, and npm marks it deprecated). Never "latest" or an open range:
- * 0.1.0 silently ignores those settings, and an MCP host runs this command with
- * the wallet key at every start, so it must not float to whatever is published
+ * The exact @cascet/cli release every command on this site runs. Since 0.1.1
+ * the CLI enforces CASCET_NETWORK, the payee and token allowlists, the budgets
+ * and tool pins, and has `account-hash` (SECURITY.md: 0.1.0 is unsupported,
+ * and npm marks it deprecated). Never "latest" or an open range: 0.1.0
+ * silently ignores those settings, and an MCP host runs this command with the
+ * wallet key at every start, so it must not float to whatever is published
  * next. Raise it on purpose, together with README.md and SECURITY.md.
  */
-export const CLI_VERSION = "0.1.1";
+export const CLI_VERSION = "0.1.2";
 export const CLI_SPEC = `${CLI_PACKAGE}@${CLI_VERSION}`;
 
 /**

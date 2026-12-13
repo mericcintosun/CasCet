@@ -12,20 +12,19 @@ limits: a payment request outside them is refused before anything is signed. `ca
 puts a paywall in front of an MCP server, so agents pay per tool call.
 
 ```bash
-npx -y @cascet/cli@0.1.1 connect <url>              # stdio bridge: let any MCP host pay, within your limits
-npx -y @cascet/cli@0.1.1 init                       # write a starter cascet.config.json (Casper Testnet)
-npx -y @cascet/cli@0.1.1 account-hash <public-key>  # the payTo value for a Casper public key
-npx -y @cascet/cli@0.1.1 wrap                       # put a paywall in front of your MCP server (no code changes)
+npx -y @cascet/cli@0.1.2 connect <url>              # stdio bridge: let any MCP host pay, within your limits
+npx -y @cascet/cli@0.1.2 init                       # write a starter cascet.config.json (Casper Testnet)
+npx -y @cascet/cli@0.1.2 account-hash <public-key>  # the payTo value for a Casper public key
+npx -y @cascet/cli@0.1.2 wrap                       # put a paywall in front of your MCP server (no code changes)
 ```
 
 Pin an exact version, as above, and raise it on purpose: without a version, npx
 can run any published release, and 0.1.0 is unsupported and ignores the allowlists and caps.
-Installing globally (`npm i -g @cascet/cli@0.1.1`) exposes the command as `cascet`.
+Installing globally (`npm i -g @cascet/cli@0.1.2`) exposes the command as `cascet`.
 
-Parts marked **(0.1.2, not yet published)** describe the next release: 0.1.1, the
-version above, does not have them. The
+This README describes version 0.1.2, which needs Node.js 22.12 or newer. The
 [changelog](https://github.com/mericcintosun/CasCet/blob/main/CHANGELOG.md) lists
-every change and what to do when you upgrade.
+every change since 0.1.1 and what to do when you upgrade.
 
 ## Commands
 
@@ -43,7 +42,7 @@ CASCET_ALLOWED_PAYTO=00<seller account hash> \
 CASCET_ALLOWED_ASSETS=hash-<token package hash> \
 CASCET_MAX_PER_CALL=1000000000 \
 CASCET_MAX_SESSION=5000000000 \
-npx -y @cascet/cli@0.1.1 connect http://localhost:4402/mcp
+npx -y @cascet/cli@0.1.2 connect http://localhost:4402/mcp
 ```
 
 The same in an MCP host config:
@@ -53,7 +52,7 @@ The same in an MCP host config:
   "mcpServers": {
     "cascet": {
       "command": "npx",
-      "args": ["-y", "@cascet/cli@0.1.1", "connect", "https://gateway.example.com/mcp"],
+      "args": ["-y", "@cascet/cli@0.1.2", "connect", "https://gateway.example.com/mcp"],
       "env": {
         "CASCET_KEY_PATH": "/absolute/path/agent.pem",
         "CASCET_ALLOWED_PAYTO": "00<seller account hash>",
@@ -123,8 +122,8 @@ balance of the key, so fund it with only what you are willing to spend.
 
 #### Keep the key away from the agent
 Store the PEM outside every project folder, for example `~/.cascet/agent.pem`, readable
-only by you (`chmod 600`). At start-up `connect` **(0.1.2, not yet published)** prints
-a warning, and still starts, when:
+only by you (`chmod 600`). At start-up `connect` prints a warning, and still starts,
+when:
 
 - `CASCET_KEY_PATH` is inside the current working directory or a folder below it (symbolic links are followed both ways), where a coding agent's file reads or a commit can reach it. A working directory that is `/` (MCP hosts may start servers there), your home folder or a folder above it is not checked;
 - group or others can open the key file. The warning prints the `chmod 600` to run, with the path quoted when it needs it.
@@ -140,8 +139,8 @@ full new definition and its sha256 to stderr, withholds it from the model, and
 refuses to call or pay for it; changed or new instructions are withheld the same
 way. The model is only told to ask you to review the `cascet connect` log.
 
-**(0.1.2, not yet published)** A price change alone does not count as a change. A
-CasCet gateway ends each paid tool's description with a price note, such as
+A price change alone does not count as a change. A CasCet gateway ends each paid
+tool's description with a price note, such as
 `[PAID: $0.01 per call via x402/Casper]`. When exactly that note ends the
 description, the pin leaves its price out, so a seller can reprice a tool without
 a quarantine. The price is still checked against your limits on every call.
@@ -161,20 +160,39 @@ flag is still in your MCP host config, so you can remove the flag once the new p
 are saved. `connect` refuses to start when the pin file cannot be read or its
 directory cannot be written.
 
-**(0.1.2, not yet published)** The pin file keeps the format of 0.1.1, so bridges
-of both versions can share it: each pin stores the definition as the gateway served
-it and that definition's digest, which a 0.1.1 bridge compares, and a 0.1.2 bridge
-computes the digest without the price from the stored definition. For a paid tool
-the two versions print different digests, so accept a change with the digest that
-the bridge you restart printed.
+The pin file keeps the format of 0.1.1, so bridges of both versions can share it:
+each pin stores the definition as the gateway served it and that definition's
+digest, which a 0.1.1 bridge compares, and a 0.1.2 bridge computes the digest
+without the price from the stored definition. For a paid tool the two versions
+print different digests, so accept a change with the digest that the bridge you
+restart printed.
+
+**Team mode (testnet preview).** Off unless you set the first three of these
+variables; with only one or two of them, `connect` refuses to start.
+
+| Env var | Meaning |
+|---|---|
+| `CASCET_TEAM_URL` | Address of the team's control panel, a CasCet Cloud service (`https://`; plain `http://` only on loopback). |
+| `CASCET_TEAM_ID` | The team's id. |
+| `CASCET_TEAM_KEYS` | Comma-separated public keys of the team admins you trust to sign the team's policy. |
+| `CASCET_TEAM_DIR` | Optional. Folder for the bridge's team state: the policy it accepted, the day and month totals, reports waiting to be sent. Default `~/.cascet/team`. |
+| `CASCET_TEAM_MIN_VERSION` | Optional. Refuse a policy older than this version, even on a fresh install. |
+| `CASCET_TEAM_STRICT=1` | Optional. Only the keys in `CASCET_TEAM_KEYS` may sign a policy. Without it, the admins named by a policy the bridge already accepted may sign the next one. |
+
+In team mode the bridge also checks every payment against the team's signed
+policy, after your own limits. The policy can only make those limits stricter:
+it adds day and month caps and an approval step for larger payments. When the
+policy or the team's status cannot be checked, nothing is paid. The bridge
+reports each payment it signs to the panel, and the default `CASCET_TIMEOUT_MS`
+grows by 3 s, to `203000`. CasCet Cloud is not open: its plans are not on sale.
 
 ### `cascet init [name]`
 Writes a starter `cascet.config.json` for Casper Testnet and prints the next steps.
 Every command in them runs the published CLI at exactly the version you ran. `init`
 never overwrites an existing `cascet.config.json`.
 
-**(0.1.2, not yet published)** `cascet init --network mainnet` (or `--network=mainnet`)
-writes a template for Casper Mainnet instead; `--network testnet` is the default.
+`cascet init --network mainnet` (or `--network=mainnet`) writes a template for Casper
+Mainnet instead; `--network testnet` is the default.
 
 **Testnet (the default).**
 
@@ -202,8 +220,8 @@ writes a template for Casper Mainnet instead; `--network testnet` is the default
   The fee-payer key pays the CSPR gas of every settlement; keep it separate from
   your `payTo` account.
 
-**Mainnet (`--network mainnet`) (0.1.2, not yet published).** Buyers pay in the
-official Wrapped CSPR (1 WCSPR = 1 CSPR), and every payment is a mainnet transfer.
+**Mainnet (`--network mainnet`).** Buyers pay in the official Wrapped CSPR
+(1 WCSPR = 1 CSPR), and every payment is a mainnet transfer.
 As of 2026-12-11 no official Wrapped CSPR payment has settled on mainnet through
 CasCet. Start with your smallest price, and ask buyers to start with small caps. No
 CasCet checkout and no fee-payer key are needed:
@@ -266,9 +284,9 @@ hosted facilitator is one of them. A hosted facilitator paired with another toke
 that is not known to be CEP-3009 prints a warning. A contract-package `payTo` prints
 a warning, and then the gateway refuses to start.
 
-**(0.1.2, not yet published)** At start-up `wrap` prints what each tool costs in
-each token, at that token's `tokensPerUsd` (`echo: $0.01 = 6.73 WCSPR (6730000000 raw)
-at 673 tokens/USD`). It warns when a price is below the gas of one settle in a token
+At start-up `wrap` prints what each tool costs in each token, at that token's
+`tokensPerUsd` (`echo: $0.01 = 6.73 WCSPR (6730000000 raw) at 673 tokens/USD`).
+It warns when a price is below the gas of one settle in a token
 that a facilitator other than the hosted one settles (that facilitator's fee payer
 pays the gas), and when a config file that group or others can read holds a value
 written out where a secret goes: a facilitator `apiKey`, an `upstream.headers`
@@ -284,12 +302,12 @@ exits at once. Every config field is in the
 [gateway README](https://github.com/mericcintosun/CasCet/blob/main/packages/gateway/README.md).
 
 To run `wrap` as a service, install an exact version once
-(`npm i -g @cascet/cli@0.1.1`) and start the `cascet` command it installs, not npx.
+(`npm i -g @cascet/cli@0.1.2`) and start the `cascet` command it installs, not npx.
 Under systemd set `KillMode=mixed`, so only the main process gets the stop signal,
 and `TimeoutStopSec` to at least the drain bound `wrap` prints at start-up.
 
-**(0.1.2, not yet published)** Callers without a paying client learn how to pay: an
-unpaid call gets `Payment required: pay per call with cascet connect. Setup: <url>`,
+Callers without a paying client learn how to pay: an unpaid call gets
+`Payment required: pay per call with cascet connect. Setup: <url>`,
 where the URL is `buyerHelpUrl` from the config, or `https://cascet.vercel.app/connect`
 without one. Each paid tool's description ends with
 `[PAID: <price> per call via x402/Casper]`, as in 0.1.1. With `buyerHelpUrl` set, it
@@ -298,6 +316,16 @@ instead: an `https://` URL with a lower-case host and no query or fragment. That
 changes every paid tool's description, so buyers' bridges quarantine those tools
 once (a 0.1.1 bridge even for CasCet's own page): set it when your buyers can
 accept the change.
+
+### `cascet cloud` and `cascet team` (testnet preview)
+Commands for CasCet Cloud, CasCet's hosted service: hosted gateways for sellers,
+a team control panel for buyers, and setup and support orders. CasCet Cloud is not
+open: its plans are not on sale. `cascet cloud` signs in to a CasCet Cloud service
+with a Casper key and manages an account there. `cascet team join` enrolls an
+agent's key in a team, and `cascet team status` shows the team policy the bridge
+would enforce. Both talk only to the address you give them (`--url=<origin>` or
+`CASCET_CLOUD_URL` for `cascet cloud`, the panel URL for `cascet team`): there is
+no default. Run either one without a subcommand to print its usage.
 
 ## How it works
 

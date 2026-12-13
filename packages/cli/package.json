@@ -1,7 +1,7 @@
 {
   "name": "@cascet/cli",
-  "version": "0.1.1",
-  "description": "CasCet CLI — monetize any MCP server with x402 micropayments on Casper (wrap), or connect any MCP host to paid servers (connect)",
+  "version": "0.1.2",
+  "description": "CasCet CLI: agent payments for MCP tools on Casper (x402), under spending limits. cascet connect lets an MCP host pay within the limits you set; cascet wrap puts a per-call price in front of an MCP server",
   "type": "module",
   "license": "Apache-2.0",
   "homepage": "https://cascet.vercel.app",
@@ -10,8 +10,8 @@
     "url": "git+https://github.com/mericcintosun/CasCet.git",
     "directory": "packages/cli"
   },
-  "keywords": ["mcp", "x402", "casper", "micropayments", "ai-agents", "cli", "agent-payments", "spending-limits"],
-  "engines": { "node": ">=20" },
+  "keywords": ["mcp", "model-context-protocol", "x402", "casper", "agent-payments", "spending-limits", "cli"],
+  "engines": { "node": ">=22.12" },
   "publishConfig": { "access": "public" },
   "bin": {
     "cascet": "./dist/cli.js"

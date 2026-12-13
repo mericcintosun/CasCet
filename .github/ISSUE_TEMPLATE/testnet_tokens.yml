@@ -19,7 +19,7 @@ body:
     id: account
     attributes:
       label: Public key or account hash
-      description: The testnet account that should receive the tokens. A public key starts with 01 (Ed25519) or 02 (secp256k1). An account hash is 00 followed by 64 hex characters, as `npx -y @cascet/cli@0.1.1 account-hash <public key>` prints it.
+      description: The testnet account that should receive the tokens. A public key starts with 01 (Ed25519) or 02 (secp256k1). An account hash is 00 followed by 64 hex characters, as `npx -y @cascet/cli@0.1.2 account-hash <public key>` prints it.
       placeholder: 01… or 00…
     validations:
       required: true

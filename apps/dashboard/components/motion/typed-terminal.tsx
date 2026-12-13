@@ -55,7 +55,7 @@ export interface TypedTerminalProps {
  * transcript at once, and reduced motion keeps the finished session. Program text is lang="en" whatever the page
  * language. Keep `lines` stable (useMemo or a module constant): a new array restarts the current step's timer.
  *
- *   <TypedTerminal title={t.title} replayLabel={ui.replay} lines={[{ kind: "input", text: "npx -y @cascet/cli@0.1.1 connect" }, …]} />
+ *   <TypedTerminal title={t.title} replayLabel={ui.replay} lines={[{ kind: "input", text: "npx -y @cascet/cli@0.1.2 connect" }, …]} />
  */
 export function TypedTerminal({ title, lines, replayLabel, cps = 40, loop = false, onLine, className }: TypedTerminalProps) {
   const ref = React.useRef<HTMLDivElement>(null);

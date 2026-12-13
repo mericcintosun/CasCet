@@ -1,6 +1,6 @@
 {
   "name": "@cascet/client",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Spending limits for AI agents that pay for MCP tools: answers x402 payment requests on Casper only for allowed sellers and tokens, within per-call and session budgets",
   "type": "module",
   "license": "Apache-2.0",
@@ -14,14 +14,15 @@
     "url": "https://github.com/mericcintosun/CasCet/issues"
   },
   "keywords": ["mcp", "model-context-protocol", "x402", "casper", "agent-payments", "spending-limits", "ai-agents"],
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=22.12" },
   "publishConfig": { "access": "public" },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     }
   },
   "files": ["dist", "!dist/**/*.test.*"],

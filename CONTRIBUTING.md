@@ -96,7 +96,7 @@ Helpers:
   unless you add `--send`, refuse mainnet, and sign with the operator key unless you pass
   `--key /absolute/path/to/key.pem`. To answer a
   [test-token request](https://github.com/mericcintosun/CasCet/issues/new?template=testnet_tokens.yml):
-  if it gives a public key, `npx -y @cascet/cli@0.1.1 account-hash <public key>` prints the
+  if it gives a public key, `npx -y @cascet/cli@0.1.2 account-hash <public key>` prints the
   account hash. Run `fund-token` once without `--send` to check, then send official testnet
   Wrapped CSPR (the amount is in whole tokens):
   `fund-token 3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e <their account hash> <amount> --send`.

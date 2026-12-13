@@ -4,9 +4,7 @@ Release notes for the npm packages `@cascet/core`, `@cascet/client`,
 `@cascet/gateway` and `@cascet/cli`, which are released together with one
 version. The contracts have their own [changelog](contracts/CHANGELOG.md).
 
-## 0.1.2 (unreleased)
-
-Not on npm yet: the latest release is 0.1.1.
+## 0.1.2 (2026-12-13)
 
 ### Breaking changes, and what to do when you upgrade
 
@@ -61,6 +59,10 @@ Not on npm yet: the latest release is 0.1.1.
     `CASCET_SELLER_ACCOUNT_HASH` and `CASCET_ALLOWED_ASSETS` are set. The
     Python examples need `--asset` on mainnet and pay there only in the
     official Wrapped CSPR: `--asset legacy` (CX402) is testnet only.
+12. **Node.js 22.12 or later.** The four packages now declare
+    `"engines": { "node": ">=22.12" }` (0.1.1 declared `>=20`). On an older
+    Node.js, npm warns when it installs them, and refuses to when
+    `engine-strict` is set.
 
 ### New
 
@@ -83,23 +85,51 @@ Not on npm yet: the latest release is 0.1.1.
 - `cascet connect` warns when the wallet key sits inside the working
   directory, or when group or others can open it.
 - Commands printed for you quote a path that needs it (`chmod 600 '…'`).
+- The `exports` of `@cascet/core`, `@cascet/client` and `@cascet/gateway` have
+  a `default` condition next to `import`, so a resolver that does not set
+  `import` finds the entry point too. On Node.js 22.12 or later that includes
+  `require()`.
+
+### CasCet Cloud preview (testnet)
+
+CasCet Cloud is CasCet's hosted service: hosted gateways for sellers, a team
+control panel for buyers, and setup and support orders. It is not open: its
+plans are not on sale. This release carries its client side as a testnet
+preview, and none of it runs unless you ask for it.
+
+- `cascet cloud` and `cascet team` are new commands. `cascet cloud` signs in
+  to a CasCet Cloud service with a Casper key and manages an account there:
+  plans, hosted gateways, teams and support orders. `cascet team join` enrolls
+  an agent's key in a team, and `cascet team status` shows the team policy
+  the bridge would enforce. Both talk only to the address you give them
+  (`--url` or `CASCET_CLOUD_URL` for `cascet cloud`, the panel URL for
+  `cascet team`): there is no default.
+- Team mode in `cascet connect` and `@cascet/client`. It is off unless
+  `CASCET_TEAM_URL`, `CASCET_TEAM_ID` and `CASCET_TEAM_KEYS` are set (all three
+  or none; `CASCET_TEAM_DIR`, `CASCET_TEAM_MIN_VERSION` and `CASCET_TEAM_STRICT`
+  are optional). The bridge then also checks every payment against a signed
+  team policy. It trusts the admin keys you list in `CASCET_TEAM_KEYS`, and
+  the admins named by a policy it already accepted unless
+  `CASCET_TEAM_STRICT=1`. The policy can only make your own limits stricter:
+  it adds day and month caps and an approval step for larger payments. When
+  the policy or the team's status cannot be checked, nothing is paid. The
+  bridge reports each payment it signs to the team's panel. In
+  `@cascet/client` this is `createTeamGate` and the new `gates` option of
+  `createPayingFetch`.
+- `startGateway` in `@cascet/gateway` takes four optional hooks, for a program
+  that runs gateways inside its own process, as CasCet Cloud does: `onReceipt`
+  (called when a receipt is written or changed), `admission` (may refuse a
+  call before any payment is asked for), `basePath` (the path prefix that a
+  proxy in front of the gateway strips, added to the URLs the gateway
+  advertises) and `upstreamFetch` (the `fetch` that reaches an http
+  upstream). A gateway started without them behaves as before, and
+  `cascet wrap` sets none of them.
 
 ### Mainnet status
 
 As of 2026-12-11 no official Wrapped CSPR payment has settled on mainnet
 through CasCet. Start with your smallest price, and with small buyer caps:
 they are raw units, and at 673 WCSPR per USD a $0.01 call is 6730000000.
-
-### Before this release is published
-
-- Deploy the site's updated `/connect` page first: the unpaid-call message
-  sends every caller there, and the live Mainnet tab still suggests a token
-  other than the official Wrapped CSPR.
-- In the commit that sets every package version to 0.1.2, raise every
-  `@cascet/cli` pin in `packages/cli/README.md` and
-  `packages/gateway/README.md` to 0.1.2 and remove the
-  "(0.1.2, not yet published)" markers; `readme-pins.test.ts` in
-  `packages/cli` fails until both are done.
 
 ### Upgrade
 

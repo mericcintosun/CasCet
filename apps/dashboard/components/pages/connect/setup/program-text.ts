@@ -6,8 +6,8 @@ export const CLAUDE_CODE = "Claude Code";
 export const DEFAULT_TOOL_PINS = "~/.cascet/tool-pins.json";
 export const SCOPE_FLAG = "-s user";
 export const ADD_CMD = "claude mcp add";
-/** The oldest Node.js the pinned CLI runs on. */
-export const NODE_MIN = "20";
+/** The oldest Node.js the pinned CLI supports: `engines.node` of @cascet/cli. */
+export const NODE_MIN = "22.12";
 
 /** Placeholders of the program-text fields: an address, a token package, an account hash. */
 export const GATEWAY_URL_PLACEHOLDER = "https://tools.example.com/mcp";

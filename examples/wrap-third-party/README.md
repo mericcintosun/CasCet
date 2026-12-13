@@ -35,10 +35,10 @@ published. Check the tool list again before you move the pin.
 
 ## What you need
 
-- Node.js 22 or newer, pnpm, and a clone of this repository (the self-hosted
+- Node.js 22.12 or newer, pnpm, and a clone of this repository (the self-hosted
   facilitator lives in `tools/e2e`; it is not published to npm).
-- The CasCet CLI 0.1.1 from npm. Every command below runs it pinned to that
-  exact version, as `npx -y @cascet/cli@0.1.1`; in the clone,
+- The CasCet CLI 0.1.2 from npm. Every command below runs it pinned to that
+  exact version, as `npx -y @cascet/cli@0.1.2`; in the clone,
   `node packages/cli/dist/cli.js` (after `pnpm build`) runs the same code.
   Never run this example with the deprecated 0.1.0: its gateway listens on
   every network interface, allows any website (CORS `*`) and passes every
@@ -80,7 +80,7 @@ All commands run from the repository root.
 pnpm install --frozen-lockfile && pnpm build
 
 # 1. payTo is the seller's account hash ("00" + 64 hex), never a public key.
-npx -y @cascet/cli@0.1.1 account-hash "$(cat tools/e2e/keys/seller-data.pub)"
+npx -y @cascet/cli@0.1.2 account-hash "$(cat tools/e2e/keys/seller-data.pub)"
 #    Paste the printed value into "payTo" in examples/wrap-third-party/cascet.config.json.
 
 # 2. Start the self-hosted facilitator (testnet, 127.0.0.1:4501). It only
@@ -91,7 +91,7 @@ CASCET_SELLER_ACCOUNT_HASH=<the 00... value from step 1> \
 pnpm --filter @cascet/e2e facilitator
 
 # 3. In a second terminal, start the paid gateway (127.0.0.1:4410).
-npx -y @cascet/cli@0.1.1 wrap examples/wrap-third-party/cascet.config.json
+npx -y @cascet/cli@0.1.2 wrap examples/wrap-third-party/cascet.config.json
 
 # 4. Discover the paid tools (x402 Bazaar format).
 curl http://127.0.0.1:4410/.well-known/x402.json
@@ -105,7 +105,7 @@ CASCET_ALLOWED_PAYTO=<the 00... value from step 1> \
 CASCET_ALLOWED_ASSETS=hash-cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3 \
 CASCET_MAX_PER_CALL=2500000000 \
 CASCET_MAX_SESSION=10000000000 \
-npx -y @cascet/cli@0.1.1 connect http://127.0.0.1:4410/mcp
+npx -y @cascet/cli@0.1.2 connect http://127.0.0.1:4410/mcp
 ```
 
 `connect` refuses to start without the payTo and asset allowlists and without
@@ -118,7 +118,10 @@ The facilitator listens on 127.0.0.1 only. To reach it from another machine,
 start it with `CASCET_FACILITATOR_HOST=<address>` and a secret
 `CASCET_FACILITATOR_TOKEN` (for example from `openssl rand -hex 32`; it refuses
 a non-loopback address without one), and put the same token in
-`facilitator.apiKey`; the gateway sends it in the `Authorization` header.
+`facilitator.apiKey`; the gateway sends it in the `Authorization` header. The
+gateway refuses a config that would send an `apiKey` over plain `http://` to
+another host, so put that facilitator behind HTTPS and use an `https://`
+`facilitator.url`.
 
 ## Why the self-hosted facilitator?
 
@@ -143,9 +146,11 @@ payment in Wrapped CSPR through the hosted facilitator, so test this variant
 with a small amount first. The first such payment will be listed in
 [`docs/onchain.md`](../../docs/onchain.md).
 
-- Put your CSPR.cloud access key in `facilitator.apiKey`. The gateway sends it
-  raw in the `Authorization` header (`"authScheme": "raw"`; the hosted
-  facilitator does not take `Bearer `). Keep the filled-in copy out of git.
+- Put your CSPR.cloud access key in `facilitator.apiKey`, as a reference:
+  write `"${CSPR_CLOUD_TOKEN}"` there and set `CSPR_CLOUD_TOKEN` in the
+  gateway's environment, so the key never sits in the file. The gateway sends
+  it raw in the `Authorization` header (`"authScheme": "raw"`; the hosted
+  facilitator does not take `Bearer `).
 - Fill in `payTo` as in step 1 above.
 - Keep `settlement.nodeUrl`: the gateway reads this testnet node before the
   hosted facilitator verifies a payment, and refuses a payment whose nonce is
@@ -164,7 +169,7 @@ with a small amount first. The first such payment will be listed in
   `CASCET_ALLOWED_ASSETS` and set `facilitator` in this file as in
   `cascet.config.json`.
 - In step 3, start the gateway with this file:
-  `npx -y @cascet/cli@0.1.1 wrap examples/wrap-third-party/cascet.wcspr.config.json`.
+  `npx -y @cascet/cli@0.1.2 wrap examples/wrap-third-party/cascet.wcspr.config.json`.
 - Buyers pay in WCSPR, which is testnet CSPR wrapped 1:1. A buyer with testnet
   CSPR from the faucet can wrap it from a clone of this repository (a dry run
   first, then `--send`):

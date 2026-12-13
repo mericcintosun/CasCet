@@ -1,7 +1,7 @@
 # Seller guide (testnet)
 
 This guide shows how to charge per call for an MCP server you run, with `cascet wrap` from
-`@cascet/cli@0.1.1`. It is for Casper testnet. The path through CasCet's self-hosted
+`@cascet/cli@0.1.2`. It is for Casper testnet. The path through CasCet's self-hosted
 facilitator works there today: the public test gateway runs on it, and its payments from
 November 2026 are listed in
 [the on-chain record](onchain.md#payments-to-the-public-test-gateway-november-2026). The
@@ -29,8 +29,8 @@ from the buyer to the seller.
 
 ## What you need
 
-- Node.js 22 or later (CI tests Node 24), on macOS or Linux (on Windows, use WSL).
-- Your account hash: `npx -y @cascet/cli@0.1.1 account-hash <your public key>` prints it.
+- Node.js 22.12 or later (CI tests Node 24), on macOS or Linux (on Windows, use WSL).
+- Your account hash: `npx -y @cascet/cli@0.1.2 account-hash <your public key>` prints it.
   No key yet? Make one with the command in the [buyer guide](buyers.md#make-a-key), with
   another file name, such as `~/.cascet/seller.pem`. Keep that file: it controls the money
   you receive.
@@ -54,25 +54,27 @@ The two testnet tokens:
 ## Start from the template
 
 ```sh
-npx -y @cascet/cli@0.1.1 init my-paid-mcp
+npx -y @cascet/cli@0.1.2 init my-paid-mcp
 ```
 
 This writes `cascet.config.json` and prints the next steps. Know what the template assumes:
 
 - It is paid in CX402 (CasCet test token) and settles through CasCet's self-hosted
   facilitator. So it needs a CasCet checkout and a funded fee-payer key, as shown below.
-- Its `asset.symbol` reads `WCSPR`, but the token is CX402, not Wrapped CSPR. The symbol is
-  only a label that buyers and your receipts show, so change it to `CX402`.
+- It labels the token `CX402` (`asset.symbol`), the label that buyers and your receipts
+  show. On chain the token's symbol reads `WCSPR`, but it is not Wrapped CSPR.
 - Its `payTo` is a placeholder. `cascet wrap` will not start until you put your account
   hash there.
 
 To be paid in official Wrapped CSPR through the hosted facilitator instead, start from
 [`examples/wrap-third-party/cascet.wcspr.config.json`](../examples/wrap-third-party/cascet.wcspr.config.json)
 and read [its notes](../examples/wrap-third-party/README.md#variant-wrapped-cspr-through-the-hosted-facilitator).
-The access key goes in `facilitator.apiKey`, as plain text, so keep that file private and
-out of git. Keep `settlement.nodeUrl` set: the gateway reads a Casper node to check each
-payment before the hosted facilitator verifies it. CasCet has not yet recorded a payment
-through this path, so test it with a small amount first.
+The access key goes in `facilitator.apiKey`. Write it there as a reference,
+`"${CSPR_CLOUD_TOKEN}"`, and set `CSPR_CLOUD_TOKEN` in the gateway's environment: the gateway
+reads it when it starts, so the key never sits in the file. Keep `settlement.nodeUrl` set:
+the gateway reads a Casper node to check each payment before the hosted facilitator verifies
+it. CasCet has not yet recorded a payment through this path, so test it with a small amount
+first.
 
 ## Run the self-hosted facilitator
 
@@ -106,13 +108,17 @@ CASCET_FACILITATOR_STATE_FILE=/absolute/path/facilitator-state.json \
 
 `upstream` says where your MCP server is:
 
-- **A local program (stdio).** `"upstream": { "type": "stdio", "command": "node", "args": ["./server.js"], "env": { "API_KEY": "..." } }`.
+- **A local program (stdio).** `"upstream": { "type": "stdio", "command": "node", "args": ["./server.js"], "env": { "API_KEY": "${API_KEY}" } }`.
   The gateway does not pass its own environment on. Your server sees only a minimal set
   (`HOME`, `LOGNAME`, `PATH`, `SHELL`, `TERM`, `USER`) plus what you list in `env`.
 - **A Streamable HTTP URL.** `"upstream": { "type": "http", "url": "https://example.com/mcp" }`.
-  This form takes a URL only, with no headers, so a remote server that needs an API key in
-  a header is not supported over HTTP yet. If that server also ships as a program, run it
-  locally over stdio, with the key in `upstream.env`.
+  For a remote server that needs an API key, add
+  `"headers": { "Authorization": "Bearer ${API_KEY}" }`. The gateway sends these headers only
+  over `https://`, or over plain http to this machine.
+
+A value written as `${NAME}`, in `env` or in `headers`, is read from the gateway's own
+environment when it starts, so the secret never sits in the config file. The gateway does
+not start while a variable you refer to is unset or empty.
 
 Then price your tools under `pricing`:
 
@@ -135,16 +141,17 @@ Then price your tools under `pricing`:
 Start the gateway from the folder with `cascet.config.json`:
 
 ```sh
-npx -y @cascet/cli@0.1.1 wrap
+npx -y @cascet/cli@0.1.2 wrap
 ```
 
 It listens on `127.0.0.1:4402` by default. For buyers on other machines, put it behind an
 HTTPS reverse proxy, set `host` to the address the proxy reaches, and set `publicUrl` to
 your public origin. Buyers' bridges refuse plain `http://` to a remote host.
 
-A running gateway also serves `GET /health`, `GET /pricing`, `GET /receipts` and its
-catalog at `GET /.well-known/x402.json`. Each paid tool is also served at
-`POST /tools/<tool name>` for plain x402 HTTP clients.
+A running gateway also serves `GET /health`, `GET /pricing` and its catalog at
+`GET /.well-known/x402.json`. Each paid tool is also served at `POST /tools/<tool name>`
+for plain x402 HTTP clients. `GET /receipts` is off unless you turn it on (see
+[Receipts](#receipts)).
 
 ## Pricing
 
@@ -185,12 +192,14 @@ and [a CX402 settle](https://testnet.cspr.live/transaction/9872b4744ce49fc5fec5b
   per-call cap, that buyer's bridge refuses to pay, and the agent gets an error.
 - The gateway writes each tool's USD price into the tool's description, for example
   `[PAID: $0.01 per call via x402/Casper]`. Buyers' bridges remember every tool definition
-  they have seen. When the USD price changes, the description changes, and existing buyers'
-  bridges hold the tool back until the buyer reviews and accepts the new definition.
+  they have seen. A bridge on 0.1.2 or later leaves the price out of what it remembers, so
+  a new USD price alone does not hold the tool back. A bridge on 0.1.1 remembers the whole
+  description: it holds the tool back until the buyer reviews and accepts the new
+  definition.
 - A new `tokensPerUsd` changes the amount in tokens without changing the description, but
   buyers' per-call caps still apply.
 
-So tell your buyers before you change a price, and point them to
+So tell your buyers before you change a price, and point buyers on 0.1.1 to
 [When a tool is held back](buyers.md#when-a-tool-is-held-back).
 
 ## Speed
@@ -205,11 +214,15 @@ The gateway keeps a log at `.cascet/<name>.receipts.jsonl` in the folder you sta
 (`<name>` is your config's `name` in lower case, with dashes for other characters). It holds
 one JSON line per receipt, plus a record of each payment it accepted, which lets it refuse
 the same payment again after a restart. A receipt records the tool, payer, payTo, amount,
-token, USD price, transaction hash, status and latency.
+token, USD price, transaction hash, status and latency. The gateway creates the log
+readable by its owner only.
 
-`GET /receipts` returns every receipt, with no login: anyone who can reach the gateway can
-see which account paid for which tool. Transfers are public on chain anyway, but the tool
-names are not. If that matters to you, block `/receipts` at your proxy.
+`GET /receipts` is off by default and answers 404. Receipts show which account paid for
+which tool: transfers are public on chain anyway, but the tool names are not. To read
+receipts over HTTP, set `"receipts": { "expose": "token" }` in the config and put a secret
+of at least 32 characters in `CASCET_RECEIPTS_TOKEN` in the gateway's environment (for
+example from `openssl rand -hex 32`). The gateway then answers only a request that sends
+`Authorization: Bearer <that secret>`.
 
 ## Mainnet
 

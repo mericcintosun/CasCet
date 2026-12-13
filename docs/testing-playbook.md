@@ -91,20 +91,20 @@ CSPR.cloud access token in `CSPR_CLOUD_TOKEN`; without it they stay empty.
 ## Option C — A real paid call on testnet, with your own keys
 
 Follow [`examples/wrap-third-party`](../examples/wrap-third-party/README.md). It
-runs `@cascet/cli` 0.1.1 from npm (`npx -y @cascet/cli@0.1.1`) and the
+runs `@cascet/cli` 0.1.2 from npm (`npx -y @cascet/cli@0.1.2`) and the
 self-hosted facilitator from a clone of this repository. In short:
 
 1. Make three testnet keys (seller, facilitator fee payer, buyer), fund the fee
    payer from the faucet, and ask for test tokens for the buyer with the
    [Request test tokens](https://github.com/mericcintosun/CasCet/issues/new?template=testnet_tokens.yml)
    form.
-2. `npx -y @cascet/cli@0.1.1 account-hash <seller public key>` gives the
+2. `npx -y @cascet/cli@0.1.2 account-hash <seller public key>` gives the
    `payTo`.
 3. Start the self-hosted facilitator
    (`CASCET_FACILITATOR_KEY=… CASCET_SELLER_ACCOUNT_HASH=… pnpm --filter @cascet/e2e facilitator`),
    then the gateway
-   (`npx -y @cascet/cli@0.1.1 wrap examples/wrap-third-party/cascet.config.json`).
-4. Connect an MCP host with `npx -y @cascet/cli@0.1.1 connect` and the
+   (`npx -y @cascet/cli@0.1.2 wrap examples/wrap-third-party/cascet.config.json`).
+4. Connect an MCP host with `npx -y @cascet/cli@0.1.2 connect` and the
    allowlist, network, budget and timeout variables shown in the example.
 
 Expected:
@@ -338,12 +338,12 @@ deploys and settlements are real.
 ## Monetize your own MCP server (the product surface)
 
 ```bash
-npx -y @cascet/cli@0.1.1 init                                 # writes cascet.config.json
-npx -y @cascet/cli@0.1.1 account-hash <your-public-key-hex>   # your payTo ("00" + account hash)
+npx -y @cascet/cli@0.1.2 init                                 # writes cascet.config.json
+npx -y @cascet/cli@0.1.2 account-hash <your-public-key-hex>   # your payTo ("00" + account hash)
 # edit cascet.config.json: upstream, payTo, asset, facilitator.url, prices,
 # pricing.freeTools and settleBeforeExecute where needed
 # (with the hosted facilitator, also settlement.nodeUrl: see the gateway README)
-npx -y @cascet/cli@0.1.1 wrap                                 # your MCP server is now paid
+npx -y @cascet/cli@0.1.2 wrap                                 # your MCP server is now paid
 ```
 
 Always pin the exact version. 0.1.0 is deprecated and unsupported (see
@@ -360,7 +360,7 @@ CASCET_ALLOWED_PAYTO=00<seller account hash> \
 CASCET_ALLOWED_ASSETS=hash-cb65a928f8e1b7ce172bddd075c10dd0de8bcfd9cf808c799fd409766a1735c3 \
 CASCET_MAX_PER_CALL=1000000000 \
 CASCET_MAX_SESSION=5000000000 \
-npx -y @cascet/cli@0.1.1 connect http://127.0.0.1:4402/mcp
+npx -y @cascet/cli@0.1.2 connect http://127.0.0.1:4402/mcp
 ```
 
 The [seller guide](sellers.md) and the [buyer guide](buyers.md) walk through
