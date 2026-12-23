@@ -17,6 +17,11 @@ packages:
 #    unused on our path — we serve over Express, never the SDK's streamableHttp server
 #  - cross-spawn GHSA-ghv9-86vm-4v8m (command injection on Windows when spawning batch files);
 #    via @modelcontextprotocol/sdk, whose stdio transport starts the upstream MCP server
+#  - hono GHSA-fchq-xxfc-3c5m (Host header path confusion in the AWS Lambda adapters); via
+#    @modelcontextprotocol/sdk, unused on our path — we serve over Express, never on Lambda
+#  - semver GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing); via next>sharp, site only
+#  - postcss-selector-parser GHSA-67xj-gfww-g738 (quadratic selector parsing); via tailwindcss,
+#    site build only
 overrides:
   postcss@<8.5.18: "^8.5.18"
   brace-expansion@<1.1.21: "^1.1.21"
@@ -24,6 +29,9 @@ overrides:
   sharp@<0.35.5: "^0.35.5"
   "@hono/node-server@<2.1.6": "^2.1.6"
   "cross-spawn@>=7.0.0 <7.1.0": "^7.1.0"
+  hono@<4.13.26: "^4.13.26"
+  "semver@>=7.0.0 <7.8.6": "^7.8.6"
+  "postcss-selector-parser@>=6.0.0 <6.1.6": "^6.1.6"
   # zod 3 (GHSA-mrhx-c7xc-m3w5, no patched 3.x) reaches the tree only through
   # @make-software/casper-x402 1.0.0, a test-only reference client; its
   # @x402/core 2.15 runs on zod 4 in the tests that use it.
