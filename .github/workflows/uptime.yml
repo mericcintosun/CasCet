@@ -1,0 +1,59 @@
+name: Uptime
+
+# Every three hours: are the public test gateway and the site up?
+#
+# The first step reads the site's own status report,
+# https://cascet.vercel.app/api/status, the one the Paid tools page shows: is the
+# gateway reachable, does it speak MCP, does it refuse an unpaid call, is its
+# tool server connected, and can its fee payer still pay. It tries three times, a
+# minute apart, so a restart does not fail the run. The second step fails two
+# weeks before the gateway's TLS certificate runs out; Caddy renews it a month
+# before.
+#
+# GitHub e-mails the maintainer when a run fails (Settings -> Notifications ->
+# Actions). No checkout, no secrets, no third-party action.
+
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Public test gateway and site
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Read the status report
+        run: |
+          for attempt in 1 2 3; do
+            report="$(curl -sS -m 30 https://cascet.vercel.app/api/status || true)"
+            overall="$(jq -r '.overall // empty' <<< "$report" 2> /dev/null || true)"
+            echo "attempt $attempt: ${overall:-no readable answer}"
+            if [ "$overall" = "operational" ]; then exit 0; fi
+            if [ "$attempt" != "3" ]; then sleep 60; fi
+          done
+          jq -r '.checks[]? | "\(.id): \(.state) (\(.detail))"' <<< "$report" 2> /dev/null || true
+          echo "::error::The public test gateway is not operational: ${overall:-no readable answer from the site}. See https://cascet.vercel.app/tools#public-test-gateway"
+          exit 1
+
+      - name: Check the gateway's TLS certificate
+        if: ${{ !cancelled() }}
+        run: |
+          host=cascet.mericcintosun.com
+          cert="$(openssl s_client -connect "$host:443" -servername "$host" < /dev/null 2> /dev/null | openssl x509 2> /dev/null || true)"
+          if [ -z "$cert" ]; then
+            echo "::error::Could not read the certificate of $host"
+            exit 1
+          fi
+          openssl x509 -noout -enddate <<< "$cert"
+          if ! openssl x509 -noout -checkend $((14 * 86400)) <<< "$cert" > /dev/null; then
+            echo "::error::The certificate of $host runs out within 14 days: Caddy did not renew it"
+            exit 1
+          fi
