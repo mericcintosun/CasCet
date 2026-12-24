@@ -44,6 +44,7 @@ export {
 export {
   AssetRoutingFacilitatorClient,
   ExtraStrippingFacilitatorClient,
+  Ipv4UrlStrippingFacilitatorClient,
   mergeSupported,
   SETTLEMENT_PENDING,
   UnroutedAssetError,

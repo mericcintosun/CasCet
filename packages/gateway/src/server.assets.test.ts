@@ -178,6 +178,16 @@ describe("a gateway that sells in two tokens, one per authorization style", () =
         h.legacy.calls.map(call => call.authorization),
         ["Bearer self-key", "Bearer self-key", "Bearer self-key"],
       );
+      // Only the hosted facilitator's firewall refuses an IP address: this one still gets the gateway's.
+      assert.match(h.base, /^http:\/\/127\.0\.0\.1:\d+$/);
+      assert.deepEqual(
+        h.legacy.calls.map(call => [call.op, call.body?.paymentPayload?.resource?.url]),
+        [
+          ["supported", undefined],
+          ["verify", `${h.base}/mcp`],
+          ["settle", `${h.base}/mcp`],
+        ],
+      );
       const [receipt] = await receipts(h);
       assert.deepEqual(
         [receipt?.asset, receipt?.assetSymbol, receipt?.amountRaw, receipt?.txHash],

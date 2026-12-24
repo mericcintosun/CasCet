@@ -19,7 +19,7 @@ export interface FacilitatorCall {
   op: "supported" | "verify" | "settle";
   at: number;
   body?: {
-    paymentPayload?: { payload?: { authorization?: Record<string, string> } };
+    paymentPayload?: { resource?: { url?: string }; payload?: { authorization?: Record<string, string> } };
     paymentRequirements?: Record<string, unknown>;
   };
   authorization?: string;

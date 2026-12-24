@@ -240,15 +240,15 @@ payer (public key `0202b2d6…`) paid the gas. Test tokens have no value.
 | 0.05 WCSPR | the other one, in the same block | 1.12 CSPR | [`86008408…`](https://testnet.cspr.live/transaction/86008408249a101fc16d26200218b1050c15c6153980af3d4a93eca75e23ed81) |
 | 0.05 WCSPR | a payment without x402's optional `resource` field | 1.12 CSPR | [`c7a14530…`](https://testnet.cspr.live/transaction/c7a145309edc311b46bce4e3e450206df5f79f39955676e2eb77f21d7c24073c) |
 
-Nothing was charged where nothing should be: for a payment presented a second
+Four other calls were not charged, as intended: a payment presented a second
 time (`duplicate_payment`), a buyer without Wrapped CSPR (`insufficient_funds`),
 a call above the buyer's own limit, and a paid tool that failed.
 
-One thing did go wrong. The firewall in front of the hosted facilitator answers
-any request that holds a URL with an IPv4 address with HTTP 403, so the first
-two payments, to a gateway opened as `http://127.0.0.1:4411/mcp`, were refused.
-The same gateway opened as `http://localhost:4411/mcp` worked. Gateways newer than
-0.1.2 leave such an address out of what they send.
+One thing went wrong at first. The firewall in front of the hosted facilitator
+refuses any request that contains a URL with an IPv4 address (HTTP 403). So the
+first two payments, to a gateway opened as `http://127.0.0.1:4411/mcp`, were
+refused and not charged. The same gateway opened as `http://localhost:4411/mcp`
+worked. The next release after 0.1.2 leaves such an address out of what it sends.
 
 ## Why CasCet runs its own x402 facilitator
 

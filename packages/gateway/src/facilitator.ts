@@ -249,17 +249,23 @@ function describeFetchError(err: unknown, timeoutMs: number): string {
 }
 
 /**
- * A facilitator's answer in one line, for messages. An HTML page is named as
- * what it is instead of quoted: no facilitator answers with one.
+ * An answer in one line, for messages. Of an HTML page only the text is quoted:
+ * a firewall or proxy sent it, or a web server's default error page.
  */
 function excerpt(text: string, max = 200): string {
+  const shorten = (line: string): string => (line.length > max ? `${line.slice(0, max - 1)}…` : line);
   const compact = text.trim().replace(/\s+/g, " ");
   if (!compact) return "<empty response>";
-  if (/^<(?:!doctype html|html)\b/i.test(compact)) {
-    const title = /<title>([^<]{1,80})<\/title>/i.exec(compact)?.[1]?.trim();
-    return `an HTML page${title ? ` ("${title}")` : ""}: a proxy or firewall answered, not the facilitator`;
-  }
-  return compact.length > max ? `${compact.slice(0, max - 1)}…` : compact;
+  if (!/^<(?:!doctype html|html)\b/i.test(compact)) return shorten(compact);
+  const words = shorten(htmlText(compact));
+  return `an HTML page instead of JSON${words ? `, "${words}"` : ""}`;
+}
+
+/** The text of an HTML page: its body's, or the whole page's (a title) when the body has none. */
+function htmlText(html: string): string {
+  const textOf = (part: string): string => part.slice(0, 2_000).replace(/<[^<>]*>/g, " ").replace(/\s+/g, " ").trim();
+  const body = html.search(/<body\b/i);
+  return (body >= 0 && textOf(html.slice(body))) || textOf(html);
 }
 
 /** How a settle that the facilitator reported as unsuccessful should be recorded. */

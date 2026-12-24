@@ -65,14 +65,19 @@ describe("TimeoutFacilitatorClient.verify", () => {
     await assert.rejects(client(respond(200, "not json")).verify(payload, requirements), /invalid answer/);
   });
 
-  it("names an HTML page as what it is instead of quoting it", async () => {
-    const page = "<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n<center><h1>403 Forbidden</h1></center>\r\n</body>\r\n</html>";
-    for (const [body, message] of [
-      [page, 'facilitator verify failed with HTTP 403: an HTML page ("403 Forbidden"): a proxy or firewall answered, not the facilitator'],
-      ["<!DOCTYPE html><p>no", "facilitator verify failed with HTTP 403: an HTML page: a proxy or firewall answered, not the facilitator"],
-      ["<htmlish>", "facilitator verify failed with HTTP 403: <htmlish>"],
+  it("says when the answer is an HTML page, and quotes only its text", async () => {
+    const firewall = "<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n<center><h1>403 Forbidden</h1></center>\r\n</body>\r\n</html>";
+    // What Express answers by default, for a wrong path in the facilitator's url for example.
+    const express = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot POST /v1/verify</pre>\n</body>\n</html>\n`;
+    for (const [body, answer] of [
+      [firewall, 'an HTML page instead of JSON, "403 Forbidden"'],
+      [express, 'an HTML page instead of JSON, "Cannot POST /v1/verify"'],
+      ["<html><head><title>One moment</title></head><body></body></html>", 'an HTML page instead of JSON, "One moment"'],
+      [`<html><body><p>${"x".repeat(5_000)}</p></body></html>`, `an HTML page instead of JSON, "${"x".repeat(199)}…"`],
+      ["<!doctype html>", "an HTML page instead of JSON"],
+      ["<htmlish>", "<htmlish>"],
     ] as const) {
-      await assert.rejects(client(respond(403, body)).verify(payload, requirements), { message });
+      await assert.rejects(client(respond(403, body)).verify(payload, requirements), { message: `facilitator verify failed with HTTP 403: ${answer}` });
     }
   });
 });

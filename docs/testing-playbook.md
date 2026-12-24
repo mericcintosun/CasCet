@@ -282,17 +282,16 @@ with `contracts/keys/deployer_secret_key.pem` unless you pass
    **Hosted fee payer (checked 2026-12-11):** the hosted facilitator's
    `/supported` answer names two fee payers under `signers`. Read-only
    `query_balance` calls that day found 675.86 CSPR on testnet for
-   `account-hash-81d557c9…` and 9,976.86 CSPR on mainnet for
-   `account-hash-d8af1dc2…` (each account exists on one network only), well
-   above the 2.5 CSPR a settle needs (Casper's minimum initiator balance, and
-   the hosted facilitator's gas limit per settle). `demo-real` reads the fee
+   `account-hash-81d557c9…` (641.98 CSPR on 2026-12-24, after five settles that
+   day) and 9,976.86 CSPR on mainnet for `account-hash-d8af1dc2…` (each account
+   exists on one network only), well above the 2.5 CSPR a settle needs (Casper's
+   minimum initiator balance, and the hosted facilitator's gas limit per settle). `demo-real` reads the fee
    payers from `signers` (the network's own list, then `casper:*`, where x402
    v2 lists the signers of every network together), tells them apart on-chain,
    and falls back to `kinds[].extra.feePayer`, which `/supported` no longer
-   has. The testnet one held 641.98 CSPR on 2026-12-24, after five settles that
-   day. Two read-only checks watch this path: `pnpm --filter @cascet/e2e facilitator-watch`
-   (also run every Monday by the Facilitator watch workflow) and
-   `pnpm --filter @cascet/e2e probe-mainnet-wcspr`.
+   has. Two read-only checks watch this path:
+   `pnpm --filter @cascet/e2e facilitator-watch` (also run every Monday by the
+   Facilitator watch workflow) and `pnpm --filter @cascet/e2e probe-mainnet-wcspr`.
 
 4. Measure the settle gas. `demo-real` prints the measured gas of every run.
    The `cep3009-value` limit (`DEFAULT_SETTLE_PAYMENT_MOTES_BY_STYLE`) is

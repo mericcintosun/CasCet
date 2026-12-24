@@ -7,15 +7,15 @@ version. The contracts have their own [changelog](contracts/CHANGELOG.md).
 ## Unreleased
 
 - **Fixed: payments through the hosted facilitator to a gateway opened by its IP
-  address.** The firewall in front of `x402-facilitator.cspr.cloud` answers any
-  request that holds a URL with an IPv4 address with HTTP 403, so every payment
-  to a gateway opened as `http://127.0.0.1:4402/mcp` was refused (nothing was
-  charged). The gateway now leaves such an address out of what it sends to the
-  hosted facilitator. With 0.1.2, open the gateway as
-  `http://localhost:4402/mcp`, or set `publicUrl` to an address with a domain
-  name.
-- When a proxy or firewall answers in place of a facilitator, the error says so
-  instead of quoting its HTML page.
+  address.** The firewall in front of `x402-facilitator.cspr.cloud` refuses any
+  request that contains a URL with an IPv4 address (HTTP 403). Buyers repeat the
+  gateway's address in each payment, so every payment to a gateway opened as
+  `http://127.0.0.1:4402/mcp` was refused; nothing was charged. The gateway now
+  leaves such an address out of what it sends to the hosted facilitator. With
+  0.1.2, open the gateway as `http://localhost:4402/mcp`, or set `publicUrl` to
+  an address with a domain name.
+- When a facilitator's answer is an HTML page, the error says so and quotes only
+  the page's text.
 
 ## 0.1.2 (2026-12-13)
 

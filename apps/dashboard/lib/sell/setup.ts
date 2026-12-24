@@ -251,7 +251,7 @@ export function settlementPreset(settlement: Settlement, rates: LiveRates | null
   };
 }
 
-/** The form as it opens: the self-hosted setup, until a hosted testnet settlement has been re-run. */
+/** The form as it opens: the self-hosted setup, the one `cascet init` writes too. */
 export function initialSetupForm(rates: LiveRates | null): SetupForm {
   return {
     name: "my-paid-mcp",

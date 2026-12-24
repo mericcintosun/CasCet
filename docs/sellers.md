@@ -75,9 +75,11 @@ reads it when it starts, so the key never sits in the file. Keep `settlement.nod
 the gateway reads a Casper node to check each payment before the hosted facilitator verifies
 it.
 
-While you test on your own computer with version 0.1.2, open the gateway by name:
-`http://localhost:4411/mcp`, not `http://127.0.0.1:4411/mcp`. The firewall in front of the
-hosted facilitator refuses a payment that names an IP address: the buyer sees `HTTP 403` and
+When you test on your own computer with version 0.1.2, point your test buyer at
+`http://localhost:4411/mcp` (4411 is the port in the example file). Do not use the address
+the gateway prints when it starts, `http://127.0.0.1:4411/mcp`. Every payment repeats the
+address the buyer used, and the firewall in front of the hosted facilitator refuses one that
+contains an IP address. The call then fails with an error that mentions `HTTP 403`, and
 nothing is charged. A gateway whose `publicUrl` has a domain name is not affected.
 
 ## Run the self-hosted facilitator

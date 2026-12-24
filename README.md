@@ -131,8 +131,9 @@ read the key file or edit its own limits. Keep the key out of its reach, as the
 - On testnet today you need either a CasCet checkout with a funded fee-payer key
   (CasCet's self-hosted facilitator, which the public test gateway uses) or a CSPR.cloud
   access key (the hosted facilitator). Payments have settled both ways on testnet:
-  [the on-chain record](docs/onchain.md#payments-through-the-hosted-facilitator-december-2026) lists them,
-  and the [seller guide](docs/sellers.md) covers both.
+  [through CasCet's own facilitator](docs/onchain.md#payments-to-the-public-test-gateway-november-2026)
+  and [through the hosted one](docs/onchain.md#payments-through-the-hosted-facilitator-december-2026).
+  The [seller guide](docs/sellers.md) covers both.
 
 ## Docs
 

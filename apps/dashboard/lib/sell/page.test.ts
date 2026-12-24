@@ -168,7 +168,7 @@ test("the payTo hint takes a command with angle brackets: the markup is parsed b
   }
 });
 
-test("the folded setup form stays short and honest: no raw units, no version talk, the unproven path says so", () => {
+test("the folded setup form stays short and honest: no raw units, no version talk, the hosted path says how far it is tested", () => {
   for (const t of [enSell, trSell]) {
     const texts = strings(t.wizard);
     // Hints are one or two sentences; the long explanations of the old form are gone.
@@ -180,7 +180,7 @@ test("the folded setup form stays short and honest: no raw units, no version tal
     assert.match(t.wizard.run.getCasCet, /git, Node\.js 22 .*pnpm 10/);
     assert.match(t.wizard.run.fund, /testnet\.cspr\.live/);
   }
-  // CasCet has not recorded a payment through the hosted service: the form says so where that setup is chosen.
-  assert.match(enSell.wizard.settle.hosted1, /not proven yet/);
-  assert.match(trSell.wizard.settle.hosted1, /henüz kanıtlanmadı/);
+  // Only CasCet's own test payments went through the hosted service so far: the form says so where that setup is chosen.
+  assert.match(enSell.wizard.settle.hosted1, /CasCet's own test payments went through it\.$/);
+  assert.match(trSell.wizard.settle.hosted1, /CasCet'in kendi test ödemeleri bu servisten geçti\.$/);
 });

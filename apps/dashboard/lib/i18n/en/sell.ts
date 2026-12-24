@@ -158,7 +158,7 @@ export const sell = {
       wcsprTestnet: "Wrapped CSPR (official, testnet)",
       selfHosted1: "{token} works only with CasCet's own payment service. You run it next to your gateway: Run it has the commands.",
       selfHosted2: "It listens on {url} and pays each payment's network fee from a key you fund with testnet CSPR (see <link>docs/onchain.md</link>).",
-      hosted1: "The hosted payment service (<code>{host}</code>) needs your CSPR.cloud access key. It works with {token}, filled in below, and not with {otherToken}. This path is not proven yet: CasCet has not recorded a payment through it.",
+      hosted1: "The hosted payment service (<code>{host}</code>) needs your CSPR.cloud access key. It works with {token}, filled in below, and not with {otherToken}. CasCet's own test payments went through it.",
       assetHash: "Token package hash",
       assetHashHint: "Casper token with transfer_with_authorization",
       assetName: "Token name",
