@@ -154,7 +154,7 @@ export const sell: SellDictionary = {
       wcsprTestnet: "Wrapped CSPR (resmî, test ağı)",
       selfHosted1: "{token} yalnızca CasCet'in kendi ödeme servisiyle çalışır. Bu servisi gateway'inin yanında sen çalıştırırsın: komutlar Çalıştır kartında.",
       selfHosted2: "{url} adresini dinler ve her ödemenin ağ ücretini, test ağı CSPR'ı yüklediğin bir anahtardan öder (bkz. <link>docs/onchain.md</link>, İngilizce).",
-      hosted1: "Barındırılan ödeme servisi (<code>{host}</code>) için CSPR.cloud erişim anahtarın gerekir. Aşağıda doldurulan {token} ile çalışır, {otherToken} ile çalışmaz. CasCet'in kendi test ödemeleri bu servisten geçti.",
+      hosted1: "Barındırılan ödeme servisi (<code>{host}</code>) için CSPR.cloud erişim anahtarın gerekir. Aşağıda doldurulan {token} ile çalışır, {otherToken} ile çalışmaz. CasCet bu servisi şimdiye kadar yalnızca kendi test ödemeleriyle denedi.",
       assetHash: "Token paket hash'i",
       assetHashHint: "transfer_with_authorization içeren Casper token'ı",
       assetName: "Token adı",

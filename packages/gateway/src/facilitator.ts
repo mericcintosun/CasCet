@@ -249,8 +249,8 @@ function describeFetchError(err: unknown, timeoutMs: number): string {
 }
 
 /**
- * An answer in one line, for messages. Of an HTML page only the text is quoted:
- * a firewall or proxy sent it, or a web server's default error page.
+ * An answer in one line, for messages. An HTML page (a firewall's, a proxy's or
+ * a web server's own error page) is not quoted, only what it says.
  */
 function excerpt(text: string, max = 200): string {
   const shorten = (line: string): string => (line.length > max ? `${line.slice(0, max - 1)}…` : line);
@@ -261,11 +261,15 @@ function excerpt(text: string, max = 200): string {
   return `an HTML page instead of JSON${words ? `, "${words}"` : ""}`;
 }
 
-/** The text of an HTML page: its body's, or the whole page's (a title) when the body has none. */
+/** What an HTML error page says: its title, headings and preformatted text (at most three of them, none twice). */
 function htmlText(html: string): string {
-  const textOf = (part: string): string => part.slice(0, 2_000).replace(/<[^<>]*>/g, " ").replace(/\s+/g, " ").trim();
-  const body = html.search(/<body\b/i);
-  return (body >= 0 && textOf(html.slice(body))) || textOf(html);
+  const parts: string[] = [];
+  for (const match of html.matchAll(/<(?:title|h1|pre)\b[^<>]*>([^<]*)/gi)) {
+    const line = match[1]!.trim();
+    if (line && !parts.some(part => part.includes(line))) parts.push(line);
+    if (parts.length === 3) break;
+  }
+  return parts.join(" - ");
 }
 
 /** How a settle that the facilitator reported as unsuccessful should be recorded. */

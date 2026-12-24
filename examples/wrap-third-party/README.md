@@ -194,13 +194,13 @@ settled on 2026-12-24, some at other prices than in this file, are listed in
 payer (account hash
 `81d557c9dcaadea97c34d79bf7b6af07aa9d760e5dd1aabf78a45fb39e072c3a`, listed under
 `signers` in `https://x402-facilitator.cspr.cloud/supported`) held 641.98 CSPR,
-read with a read-only `query_balance` call. One settle needs 2.5 CSPR in that
-account and costs it 1.46 CSPR: 1.12 CSPR of gas, and a quarter of the unused
-part of the limit, which Casper does not refund. If the balance runs low, hosted
-settlements fail: the gateway answers each paid call with
-`payment settlement failed` instead of the result, and nothing is charged. Check
-the balance on [testnet.cspr.live](https://testnet.cspr.live) before you rely on
-it.
+read with a read-only `query_balance` call. One settle has a gas limit of 2.5
+CSPR, which that account must hold, and costs it 1.46 CSPR: 1.12 CSPR of gas, and
+a quarter of the unused part of the limit, which Casper does not refund. If the
+balance runs low, hosted settlements fail: the gateway answers each paid call
+with `payment settlement failed` instead of the result, and nothing is charged.
+Check the balance on [testnet.cspr.live](https://testnet.cspr.live) before you
+rely on it.
 
 The upstream server is unmodified: CasCet adds the paywall, receipts and
 discovery around it.

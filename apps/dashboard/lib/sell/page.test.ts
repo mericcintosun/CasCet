@@ -180,7 +180,7 @@ test("the folded setup form stays short and honest: no raw units, no version tal
     assert.match(t.wizard.run.getCasCet, /git, Node\.js 22 .*pnpm 10/);
     assert.match(t.wizard.run.fund, /testnet\.cspr\.live/);
   }
-  // Only CasCet's own test payments went through the hosted service so far: the form says so where that setup is chosen.
-  assert.match(enSell.wizard.settle.hosted1, /CasCet's own test payments went through it\.$/);
-  assert.match(trSell.wizard.settle.hosted1, /CasCet'in kendi test ödemeleri bu servisten geçti\.$/);
+  // No customer of CasCet has used the hosted service yet: the form says so where that setup is chosen.
+  assert.match(enSell.wizard.settle.hosted1, /So far CasCet has tried it only with its own test payments\.$/);
+  assert.match(trSell.wizard.settle.hosted1, /CasCet bu servisi şimdiye kadar yalnızca kendi test ödemeleriyle denedi\.$/);
 });

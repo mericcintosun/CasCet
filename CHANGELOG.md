@@ -15,7 +15,7 @@ version. The contracts have their own [changelog](contracts/CHANGELOG.md).
   0.1.2, open the gateway as `http://localhost:4402/mcp`, or set `publicUrl` to
   an address with a domain name.
 - When a facilitator's answer is an HTML page, the error says so and quotes only
-  the page's text.
+  its title and headings.
 
 ## 0.1.2 (2026-12-13)
 
