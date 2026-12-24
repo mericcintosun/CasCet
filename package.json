@@ -14,8 +14,8 @@
     "lint": "pnpm -r lint"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7",
-    "tsx": "^4.21.0",
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.3"
   }
 }
