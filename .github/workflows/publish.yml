@@ -5,13 +5,16 @@ name: Publish to npm
 # token is exchanged for a short-lived npm token at publish time, and every
 # version gets a provenance attestation. No npm token is stored anywhere.
 #
-# Two jobs keep that OIDC credential away from dependency code:
+# Three jobs keep each credential away from dependency code:
 #   build    installs, builds, typechecks, tests and packs. Install scripts,
 #            the build and the tests run third-party code, so this job gets
 #            no id-token.
 #   publish  holds id-token: write but runs no repository or dependency code:
 #            it sets up Node, downloads the packed tarballs and runs
 #            npm publish on them (no checkout, no install, no package scripts).
+#   release  holds contents: write, for a tag only: it creates the GitHub
+#            Release from this version's section of CHANGELOG.md. It installs
+#            nothing.
 #
 # One-time setup on npmjs.com, for EACH of the four packages:
 #   package page -> Settings -> Trusted Publisher -> GitHub Actions
@@ -31,7 +34,8 @@ name: Publish to npm
 # the version of all four packages), or "Run workflow" from main or a v* tag,
 # which is a dry run unless you untick it. Only versions that are not on npm
 # yet are packed and published, in dependency order: core, client, gateway,
-# cli. When every version is already on npm, the publish job is skipped.
+# cli. When every version is already on npm, the publish job is skipped. A tag
+# whose version has no notes in CHANGELOG.md fails before anything is published.
 
 on:
   push:
@@ -96,6 +100,8 @@ jobs:
               exit 1
             fi
           done
+          # The release job turns these notes into the GitHub Release.
+          node scripts/release-notes.mjs "$GITHUB_REF_NAME" > /dev/null
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -232,3 +238,36 @@ jobs:
               npm publish "./$tgz" --provenance --access public --ignore-scripts
             fi
           done < publish-order.txt
+
+  release:
+    name: Create the GitHub Release
+    needs: [build, publish]
+    # Only for a tag, and only once its versions are on npm: published by this
+    # run, or there already (publish is then skipped), so that a new run on the
+    # tag adds a release that is missing.
+    if: >-
+      !cancelled() && github.ref_type == 'tag' && !inputs.dry_run
+      && needs.build.result == 'success'
+      && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create the release from CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "::notice::$GITHUB_REF_NAME already has a release; nothing to do."
+            exit 0
+          fi
+          node scripts/release-notes.mjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

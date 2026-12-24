@@ -206,7 +206,9 @@ checks the hosted facilitator (see `facilitator-watch` under Maintainer demos).
 The maintainer releases by pushing a `v*` tag whose version matches all four public
 packages. The [publish workflow](.github/workflows/publish.yml) builds, tests and
 publishes them with npm trusted publishing and provenance; no npm token is
-involved.
+involved. It then creates the GitHub Release from that version's section of
+[`CHANGELOG.md`](CHANGELOG.md), so write the notes first: without them the tag
+fails before anything is published.
 
 ## Reporting bugs, asking questions, requesting features
 
