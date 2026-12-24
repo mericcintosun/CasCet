@@ -15,6 +15,7 @@ import { SettlementIndeterminateError } from "./facilitator.js";
 import {
   AssetRoutingFacilitatorClient,
   ExtraStrippingFacilitatorClient,
+  Ipv4UrlStrippingFacilitatorClient,
   mergeSupported,
   UnroutedAssetError,
   type AssetRoute,
@@ -318,6 +319,50 @@ describe("ExtraStrippingFacilitatorClient", () => {
     await stripping.verify(original, reqs);
     assert.equal(inner.calls[0]?.requirements, reqs);
     assert.equal(inner.calls[0]?.payload, original);
+  });
+});
+
+describe("Ipv4UrlStrippingFacilitatorClient", () => {
+  const reqs = requirements(WCSPR);
+
+  it("leaves out the optional parts that hold a URL with an IPv4 address, and nothing else", async () => {
+    const resource = { url: "http://127.0.0.1:4402/mcp", description: "Paid MCP tool: echo" };
+    const named = { url: "https://mcp.example.com/mcp", description: "Paid MCP tool: echo" };
+    const cases: Array<[Partial<PaymentPayload>, Partial<PaymentPayload>]> = [
+      [{ resource }, {}],
+      [{ resource: { url: "https://203.0.113.7/mcp" } }, {}],
+      [{ resource: { ...named, description: "Reads http://10.0.0.5/prices" } }, {}],
+      [{ resource, extensions: { note: { info: "kept" } } }, { extensions: { note: { info: "kept" } } }],
+      [{ resource: named, extensions: { note: { info: "http://10.0.0.5" } } }, { resource: named }],
+    ];
+    for (const [parts, left] of cases) {
+      const inner = recorder("hosted");
+      const client = new Ipv4UrlStrippingFacilitatorClient(inner.client);
+      const original: PaymentPayload = { ...payload(reqs), ...parts };
+      const before = structuredClone(original);
+      assert.equal((await client.verify(original, reqs)).isValid, true);
+      assert.equal((await client.settle(original, reqs)).success, true);
+      assert.deepEqual(inner.ops(), ["verify", "settle"]);
+      for (const call of inner.calls) {
+        assert.deepEqual(call.payload, { ...payload(reqs), ...left });
+        assert.equal(call.payload?.payload, original.payload, "the signed payload is forwarded as is");
+        assert.equal(call.requirements, reqs);
+      }
+      assert.deepEqual(original, before, "the caller's payment is not modified");
+    }
+  });
+
+  it("forwards the very same payment when no URL has an IPv4 address", async () => {
+    const urls = ["http://localhost:4402/mcp", "https://mcp.example.com/mcp", "http://[::1]:4402/mcp", "https://mcp.example.com/v1.2.3.4"];
+    for (const part of [{}, ...urls.map(url => ({ resource: { url } }))]) {
+      const inner = recorder("hosted");
+      const client = new Ipv4UrlStrippingFacilitatorClient(inner.client);
+      const original: PaymentPayload = { ...payload(reqs), ...part };
+      await client.verify(original, reqs);
+      await client.settle(original, reqs);
+      assert.deepEqual(inner.calls.map(call => call.payload === original), [true, true]);
+      assert.deepEqual(await client.getSupported(), supportedOn(NETWORK));
+    }
   });
 });
 

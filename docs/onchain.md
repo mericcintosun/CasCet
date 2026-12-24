@@ -223,6 +223,33 @@ the gas. Test tokens have no value.
 | 2026-11-20 | 5.85 testnet Wrapped CSPR | another account | 1.12 CSPR | [`2c41d4b8…`](https://testnet.cspr.live/transaction/2c41d4b801ce84aa7040dcd3018c1dcaa19a7fa3b5f527be40fc49e26492c470) |
 | 2026-11-23 | 5.85 testnet Wrapped CSPR | another account | 1.12 CSPR | [`11ac5e9d…`](https://testnet.cspr.live/transaction/11ac5e9d46bdcd2bfa9ea838d6d2464b6fac5048bbc1b2ad3b54f2a16373951d) |
 
+### Payments through the hosted facilitator (December 2026)
+
+On 2026-12-24 a test gateway (`@cascet/cli@0.1.2`) sold three tools of the MCP project's
+reference server for testnet Wrapped CSPR, and the hosted CSPR.cloud facilitator
+(`x402-facilitator.cspr.cloud`) settled the payments. They are CasCet's first
+payments in official Wrapped CSPR through it. The buyer (`65190126…`) and the
+seller (`881cae32…`) are both CasCet's own test accounts, and the hosted fee
+payer (public key `0202b2d6…`) paid the gas. Test tokens have no value.
+
+| Paid | What it shows | Gas consumed | Transaction |
+| --- | --- | --- | --- |
+| 0.05 WCSPR | the tool runs, then the payment settles | 1.12 CSPR | [`cecd1bd2…`](https://testnet.cspr.live/transaction/cecd1bd29c20c1794d7468cdca5396e0ef6f4feba6f96eee0c72c3734d845d24) |
+| 0.1 WCSPR | the payment settles before the tool starts (`settleBeforeExecute`) | 1.12 CSPR | [`12b3c4ac…`](https://testnet.cspr.live/transaction/12b3c4ac2a00911a7b852d39cdedb691fb4b93ad87e0363d9c5cea0e08125006) |
+| 0.1 WCSPR | one of two payments the buyer made at the same time | 1.12 CSPR | [`3013083d…`](https://testnet.cspr.live/transaction/3013083d15e9d8ef306f7e2dffa58b18dec863f5768d221cfb1fc02db1ef577d) |
+| 0.05 WCSPR | the other one, in the same block | 1.12 CSPR | [`86008408…`](https://testnet.cspr.live/transaction/86008408249a101fc16d26200218b1050c15c6153980af3d4a93eca75e23ed81) |
+| 0.05 WCSPR | a payment without x402's optional `resource` field | 1.12 CSPR | [`c7a14530…`](https://testnet.cspr.live/transaction/c7a145309edc311b46bce4e3e450206df5f79f39955676e2eb77f21d7c24073c) |
+
+Four other calls were not charged, as intended: a payment presented a second
+time (`duplicate_payment`), a buyer without Wrapped CSPR (`insufficient_funds`),
+a call above the buyer's own limit, and a paid tool that failed.
+
+One thing went wrong at first. The firewall in front of the hosted facilitator
+refuses any request that contains a URL with an IPv4 address (HTTP 403). So the
+first two payments, to a gateway opened as `http://127.0.0.1:4411/mcp`, were
+refused and not charged. The same gateway opened as `http://localhost:4411/mcp`
+worked. The next release after 0.1.2 leaves such an address out of what it sends.
+
 ## Why CasCet runs its own x402 facilitator
 
 A facilitator is the service that checks a signed x402 payment and submits it
@@ -255,8 +282,8 @@ facilitator (`pnpm --filter @cascet/e2e facilitator`; see
 example). The official Wrapped CSPR takes `value`, so a seller who accepts it
 can use either facilitator (see the
 [Wrapped CSPR variant](../examples/wrap-third-party/README.md#variant-wrapped-cspr-through-the-hosted-facilitator)
-of the same example). CasCet has not yet recorded a payment in Wrapped CSPR
-through the hosted facilitator; the first one will be listed here.
+of the same example). Payments settled by the hosted facilitator are listed
+[above](#payments-through-the-hosted-facilitator-december-2026).
 
 ## Build and deploy the contracts
 

@@ -64,6 +64,30 @@ describe("TimeoutFacilitatorClient.verify", () => {
     await assert.rejects(client(respond(500, "<html>")).verify(payload, requirements), /HTTP 500/);
     await assert.rejects(client(respond(200, "not json")).verify(payload, requirements), /invalid answer/);
   });
+
+  it("says when the answer is an HTML page, and quotes only what the page says", async () => {
+    const firewall = "<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n<center><h1>403 Forbidden</h1></center>\r\n</body>\r\n</html>";
+    // What Express answers by default: for a wrong path in the facilitator's url, and for a handler that threw.
+    const express = (text: string) =>
+      `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>${text}</pre>\n</body>\n</html>\n`;
+    // What Next.js answers for an unknown path: styles and scripts around a few words.
+    const next =
+      '<!DOCTYPE html><html><head><link rel="preload" href="/a.css"/><title>404: This page could not be found.</title></head><body>' +
+      "<style>body{color:#000}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}</style>" +
+      '<h1 class="next-error-h1">404</h1><h2>This page could not be found.</h2><script>self.__next_f.push([1,"boot"])</script></body></html>';
+    for (const [body, answer] of [
+      [firewall, 'an HTML page instead of JSON, "403 Forbidden"'],
+      [express("Cannot POST /v1/verify"), 'an HTML page instead of JSON, "Error - Cannot POST /v1/verify"'],
+      [express("TypeError: no node<br> &nbsp; &nbsp;at settle"), 'an HTML page instead of JSON, "Error - TypeError: no node"'],
+      [next, 'an HTML page instead of JSON, "404: This page could not be found."'],
+      [`<html><body><h1>${"x".repeat(5_000)}</h1></body></html>`, `an HTML page instead of JSON, "${"x".repeat(199)}…"`],
+      ["<html><body><style>p{}</style><p>no</p></body></html>", "an HTML page instead of JSON"],
+      ["<!doctype html>", "an HTML page instead of JSON"],
+      ["<htmlish>", "<htmlish>"],
+    ] as const) {
+      await assert.rejects(client(respond(403, body)).verify(payload, requirements), { message: `facilitator verify failed with HTTP 403: ${answer}` });
+    }
+  });
 });
 
 describe("TimeoutFacilitatorClient.settle", () => {

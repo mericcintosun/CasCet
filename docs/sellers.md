@@ -1,13 +1,13 @@
 # Seller guide (testnet)
 
 This guide shows how to charge per call for an MCP server you run, with `cascet wrap` from
-`@cascet/cli@0.1.2`. It is for Casper testnet. The path through CasCet's self-hosted
-facilitator works there today: the public test gateway runs on it, and its payments from
-November 2026 are listed in
-[the on-chain record](onchain.md#payments-to-the-public-test-gateway-november-2026). The
-path through the hosted CSPR.cloud facilitator is not proven yet: CasCet has not yet
-recorded a payment in official Wrapped CSPR through it. The first one will be listed in
-[the on-chain record](onchain.md).
+`@cascet/cli@0.1.2`. It is for Casper testnet. A payment can settle there in two ways, and
+both work today:
+
+- through CasCet's self-hosted facilitator, which the public test gateway runs on
+  ([its payments from November 2026](onchain.md#payments-to-the-public-test-gateway-november-2026));
+- through the hosted CSPR.cloud facilitator, in official Wrapped CSPR
+  ([CasCet's first payments through it, December 2026](onchain.md#payments-through-the-hosted-facilitator-december-2026)).
 
 Mainnet is not open yet and will start with invited design partners, paid in official
 Wrapped CSPR: [become a design partner](https://cascet.vercel.app/sell#apply).
@@ -73,8 +73,14 @@ The access key goes in `facilitator.apiKey`. Write it there as a reference,
 `"${CSPR_CLOUD_TOKEN}"`, and set `CSPR_CLOUD_TOKEN` in the gateway's environment: the gateway
 reads it when it starts, so the key never sits in the file. Keep `settlement.nodeUrl` set:
 the gateway reads a Casper node to check each payment before the hosted facilitator verifies
-it. CasCet has not yet recorded a payment through this path, so test it with a small amount
-first.
+it.
+
+When you test on your own computer with version 0.1.2, point your test buyer at
+`http://localhost:4411/mcp` (4411 is the port in the example file). Do not use the address
+the gateway prints when it starts, `http://127.0.0.1:4411/mcp`. Every payment repeats the
+address the buyer used, and the firewall in front of the hosted facilitator refuses one that
+contains an IP address. The call then fails with an error that mentions `HTTP 403`, and
+nothing is charged. A gateway whose `publicUrl` has a domain name is not affected.
 
 ## Run the self-hosted facilitator
 

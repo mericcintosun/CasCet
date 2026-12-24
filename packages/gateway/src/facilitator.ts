@@ -248,10 +248,28 @@ function describeFetchError(err: unknown, timeoutMs: number): string {
   return `request failed: ${err instanceof Error ? err.message : String(err)}${cause}`;
 }
 
+/**
+ * An answer in one line, for messages. An HTML page (a firewall's, a proxy's or
+ * a web server's own error page) is not quoted, only what it says.
+ */
 function excerpt(text: string, max = 200): string {
+  const shorten = (line: string): string => (line.length > max ? `${line.slice(0, max - 1)}…` : line);
   const compact = text.trim().replace(/\s+/g, " ");
   if (!compact) return "<empty response>";
-  return compact.length > max ? `${compact.slice(0, max - 1)}…` : compact;
+  if (!/^<(?:!doctype html|html)\b/i.test(compact)) return shorten(compact);
+  const words = shorten(htmlText(compact));
+  return `an HTML page instead of JSON${words ? `, "${words}"` : ""}`;
+}
+
+/** What an HTML error page says: its title, headings and preformatted text (at most three of them, none twice). */
+function htmlText(html: string): string {
+  const parts: string[] = [];
+  for (const match of html.matchAll(/<(?:title|h1|pre)\b[^<>]*>([^<]*)/gi)) {
+    const line = match[1]!.trim();
+    if (line && !parts.some(part => part.includes(line))) parts.push(line);
+    if (parts.length === 3) break;
+  }
+  return parts.join(" - ");
 }
 
 /** How a settle that the facilitator reported as unsuccessful should be recorded. */

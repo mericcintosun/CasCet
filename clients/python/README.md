@@ -148,9 +148,9 @@ CASCET_KEY_PATH=tools/e2e/keys/agent.pem \
 CASCET_ALLOWED_PAYTO=00<seller account hash> CASCET_ALLOWED_ASSETS=hash-<token package hash> \
 CASCET_MAX_PER_CALL=1000000000 CASCET_MAX_SESSION=5000000000 \
 clients/python/venv/bin/python clients/python/example_gateway.py \
-    http://127.0.0.1:4402/mcp get_cspr_market_data '{}'
+    http://localhost:4402/mcp get_cspr_market_data '{}'
 # or, paying in testnet Wrapped CSPR whatever CASCET_ALLOWED_ASSETS says:
-#   clients/python/venv/bin/python clients/python/example_gateway.py --asset wcspr http://127.0.0.1:4402/mcp get_cspr_market_data
+#   clients/python/venv/bin/python clients/python/example_gateway.py --asset wcspr http://localhost:4402/mcp get_cspr_market_data
 ```
 
 It exits with `3` when the payment was authorized but no answer came back

@@ -48,7 +48,11 @@ const CASPER_SETTLE_FAILED = "invalid_exact_casper_facilitator_settle_failed";
 
 /** What the in-memory hosted facilitator receives. */
 interface HostedBody {
-  paymentPayload?: { accepted?: { extra?: Record<string, unknown> }; payload?: { authorization?: { from?: string } } };
+  paymentPayload?: {
+    resource?: { url?: string };
+    accepted?: { extra?: Record<string, unknown> };
+    payload?: { authorization?: { from?: string } };
+  };
   paymentRequirements?: { asset?: string; extra?: Record<string, unknown> };
 }
 
@@ -173,6 +177,16 @@ describe("a gateway that sells in two tokens, one per authorization style", () =
       assert.deepEqual(
         h.legacy.calls.map(call => call.authorization),
         ["Bearer self-key", "Bearer self-key", "Bearer self-key"],
+      );
+      // Only the hosted facilitator's firewall refuses an IP address: this one still gets the gateway's.
+      assert.match(h.base, /^http:\/\/127\.0\.0\.1:\d+$/);
+      assert.deepEqual(
+        h.legacy.calls.map(call => [call.op, call.body?.paymentPayload?.resource?.url]),
+        [
+          ["supported", undefined],
+          ["verify", `${h.base}/mcp`],
+          ["settle", `${h.base}/mcp`],
+        ],
       );
       const [receipt] = await receipts(h);
       assert.deepEqual(
@@ -953,6 +967,36 @@ describe("the hosted facilitator", () => {
       assert.equal(hosted.length, 3, "the legacy payment never reached the hosted facilitator");
     } finally {
       await close();
+    }
+  });
+
+  it("gets payments its firewall lets through: a gateway opened by its IP address is not named, one with a public name is", async () => {
+    // On 2026-12-24 the firewall answered every body that held a URL with an IPv4 address like this.
+    const firewall: HostedScript["answer"] = (_path, body) =>
+      /:\/\/\d+\.\d+\.\d+\.\d+/.test(JSON.stringify(body ?? {}))
+        ? { status: 403, raw: "<html><head><title>403 Forbidden</title></head></html>" }
+        : undefined;
+    for (const [input, asked, sent] of [
+      [{}, /^http:\/\/127\.0\.0\.1:\d+\/mcp$/, undefined],
+      [{ publicUrl: "https://mcp.example.com" }, /^https:\/\/mcp\.example\.com\/mcp$/, "https://mcp.example.com/mcp"],
+    ] as const) {
+      const { hosted, h, close } = await hostedGateway(input, { answer: firewall });
+      try {
+        const unpaid = await h.rpc("tools/call", { name: "paid_tool", arguments: {} });
+        assert.match(challengeOf(unpaid).resource.url, asked, "the 402 names the gateway as the buyer reached it");
+        const { header } = await payInAsset(h, "paid_tool", WCSPR_TOKEN);
+        const res = await callPaid(h, "paid_tool", header);
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.deepEqual(
+          hosted.slice(1).map(call => [call.path, call.body?.paymentPayload?.resource?.url]),
+          [
+            ["/verify", sent],
+            ["/settle", sent],
+          ],
+        );
+      } finally {
+        await close();
+      }
     }
   });
 

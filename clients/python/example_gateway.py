@@ -6,7 +6,7 @@ Call a paid MCP tool on a CasCet gateway from Python and pay its x402 price.
     CASCET_ALLOWED_ASSETS=hash-<CEP-18 package hash> \\
     CASCET_MAX_PER_CALL=1000000000 CASCET_MAX_SESSION=5000000000 \\
     clients/python/venv/bin/python clients/python/example_gateway.py \\
-        http://127.0.0.1:4402/mcp get_cspr_market_data '{}'
+        http://localhost:4402/mcp get_cspr_market_data '{}'
 
 It reads the same environment variables as `npx -y @cascet/cli@0.1.2 connect`:
 CASCET_NETWORK (comma list, default casper:casper-test), CASCET_ALLOWED_PAYTO
@@ -35,7 +35,7 @@ the same), so the client pays in that token or not at all:
     CASCET_KEY_PATH=tools/e2e/keys/agent.pem CASCET_ALLOWED_PAYTO=00<seller account hash> \\
     CASCET_MAX_PER_CALL=1000000000 CASCET_MAX_SESSION=5000000000 \\
     clients/python/venv/bin/python clients/python/example_gateway.py --asset wcspr \\
-        http://127.0.0.1:4402/mcp get_cspr_market_data '{}'
+        http://localhost:4402/mcp get_cspr_market_data '{}'
 """
 from __future__ import annotations
 
@@ -126,7 +126,7 @@ def on_payment(info: Dict[str, str]) -> None:
 def main(argv: Optional[Sequence[str]] = None, env: Optional[Mapping[str, str]] = None) -> int:
     env = os.environ if env is None else env
     parser = argparse.ArgumentParser(prog="example_gateway.py", description="Call a paid MCP tool and pay its x402 price.")
-    parser.add_argument("url", help="the gateway's MCP endpoint, e.g. http://127.0.0.1:4402/mcp")
+    parser.add_argument("url", help="the gateway's MCP endpoint, e.g. http://localhost:4402/mcp")
     parser.add_argument("tool", help="the tool to call")
     parser.add_argument("arguments", nargs="?", default="{}", help="the tool's arguments as JSON (default {})")
     parser.add_argument("--asset", help="pay only in this token: legacy or wcspr (replaces CASCET_ALLOWED_ASSETS)")

@@ -162,6 +162,13 @@ settles CEP-3009 tokens only (`value`); a legacy-amount asset routed to it is
 a config error. It gets the raw access key, and requirements without CasCet's
 own `extra.authorizationStyle`.
 
+Its firewall refuses any request that contains a URL with an IPv4 address: it
+answers HTTP 403 with an HTML page (seen on 2026-12-24). Buyers repeat the
+gateway's address in the payment's `resource`, so with 0.1.2 open the gateway by
+a name: `http://localhost:4402/mcp`, or a `publicUrl` with a domain name. Versions
+after 0.1.2 leave `resource` and `extensions` out of what they send there when
+they contain such a URL. Neither is needed to settle a payment.
+
 Its nonce pre-check (@x402/casper 2.29) does not work: an authorization whose
 nonce was already used on-chain passes its verify, the tool runs, and the
 settle reverts at the hosted fee payer's expense. With `settlement.nodeUrl` (or

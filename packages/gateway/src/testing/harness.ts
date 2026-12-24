@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import casperSdk from "casper-js-sdk";
 import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
-import type { PaymentRequired, PaymentRequirements } from "@x402/core/types";
+import type { PaymentRequired, PaymentRequirements, ResourceInfo } from "@x402/core/types";
 import { cascetConfigSchema, RECEIPTS_TOKEN_ENV, type CascetConfig } from "@cascet/core";
 import { startGateway, type GatewayOptions, type RunningGateway } from "../server.js";
 import { startFakeFacilitator, type FakeFacilitator } from "./fake-facilitator.js";
@@ -246,9 +246,10 @@ export async function payInAsset(
 ): Promise<{ header: string; nonce: string; accepted: PaymentRequirements }> {
   const unpaid = await h.rpc("tools/call", { name: tool, arguments: {} });
   if (unpaid.status !== 402) throw new Error(`expected a 402 challenge for ${tool}, got HTTP ${unpaid.status}`);
-  const accepted = challengeOf(unpaid).accepts.find(entry => entry.asset === asset);
+  const { accepts, resource } = challengeOf(unpaid);
+  const accepted = accepts.find(entry => entry.asset === asset);
   if (!accepted) throw new Error(`the challenge for ${tool} has no entry in ${asset}`);
-  return { ...paymentHeader(accepted, overrides), accepted };
+  return { ...paymentHeader(accepted, { resource, ...overrides }), accepted };
 }
 
 /** Decode the PAYMENT-REQUIRED header of a 402 answer. */
@@ -259,6 +260,8 @@ export function challengeOf(response: RpcResponse): PaymentRequired {
 }
 
 export interface PaymentOverrides {
+  /** What was bought, which real buyers echo from the challenge. */
+  resource?: ResourceInfo;
   signature?: string;
   publicKey?: string;
   from?: string;
@@ -279,6 +282,7 @@ export function paymentHeader(accepted: PaymentRequirements, overrides: PaymentO
   const nonce = overrides.nonce ?? randomBytes(32).toString("hex");
   const header = encodePaymentSignatureHeader({
     x402Version: 2,
+    ...(overrides.resource ? { resource: overrides.resource } : {}),
     accepted,
     payload: {
       signature: overrides.signature ?? `01${"00".repeat(64)}`,

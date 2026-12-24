@@ -141,10 +141,9 @@ tools for the official testnet Wrapped CSPR (WCSPR,
 `hash-3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e`, a
 `cep3009-value` token: its `transfer_with_authorization` takes `value`), settled
 by the hosted CSPR.cloud facilitator, on port 4411. No fee payer of your own is
-needed: the hosted facilitator pays the gas. CasCet has not yet recorded a
-payment in Wrapped CSPR through the hosted facilitator, so test this variant
-with a small amount first. The first such payment will be listed in
-[`docs/onchain.md`](../../docs/onchain.md).
+needed: the hosted facilitator pays the gas. Five testnet payments that it
+settled on 2026-12-24, some at other prices than in this file, are listed in
+[`docs/onchain.md`](../../docs/onchain.md#payments-through-the-hosted-facilitator-december-2026).
 
 - Put your CSPR.cloud access key in `facilitator.apiKey`, as a reference:
   write `"${CSPR_CLOUD_TOKEN}"` there and set `CSPR_CLOUD_TOKEN` in the
@@ -186,13 +185,18 @@ with a small amount first. The first such payment will be listed in
   `contracts/` once (it needs Rust) to download it.
 - In step 5, allow the WCSPR token in the buyer's bridge instead:
   `CASCET_ALLOWED_ASSETS=hash-3d80df21ba4ee4d66a2a1f60c32570dd5685e4b279f6538162a5fd1314847c1e`
-  and connect to `http://127.0.0.1:4411/mcp`.
+  and connect to `http://localhost:4411/mcp`. With version 0.1.2 do not use the
+  address the gateway prints, `http://127.0.0.1:4411/mcp`: the firewall in front
+  of the hosted facilitator refuses a payment that contains an IP address. The
+  call then fails with an error that mentions `HTTP 403`, and nothing is charged.
 
-**Hosted fee payer (checked 2026-12-11):** the hosted facilitator's testnet fee
+**Hosted fee payer (checked 2026-12-24):** the hosted facilitator's testnet fee
 payer (account hash
 `81d557c9dcaadea97c34d79bf7b6af07aa9d760e5dd1aabf78a45fb39e072c3a`, listed under
-`signers` in `https://x402-facilitator.cspr.cloud/supported`) held 675.86 CSPR,
-read with a read-only `query_balance` call; one settle needs 2.5 CSPR. If that
+`signers` in `https://x402-facilitator.cspr.cloud/supported`) held 641.98 CSPR,
+read with a read-only `query_balance` call. One settle has a gas limit of 2.5
+CSPR, which that account must hold, and costs it 1.46 CSPR: 1.12 CSPR of gas, and
+a quarter of the unused part of the limit, which Casper does not refund. If the
 balance runs low, hosted settlements fail: the gateway answers each paid call
 with `payment settlement failed` instead of the result, and nothing is charged.
 Check the balance on [testnet.cspr.live](https://testnet.cspr.live) before you
