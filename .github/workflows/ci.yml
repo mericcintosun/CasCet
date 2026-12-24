@@ -78,6 +78,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/check-docs.mjs
 
+      # The version in packages/*/package.json needs its notes: publish.yml
+      # turns them into the GitHub Release.
+      - name: Check the changelog has notes for this version
+        if: ${{ !cancelled() }}
+        run: node scripts/release-notes.mjs > /dev/null
+
   python:
     name: Python client tests
     runs-on: ubuntu-latest

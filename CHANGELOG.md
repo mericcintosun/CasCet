@@ -136,6 +136,48 @@ they are raw units, and at 673 WCSPR per USD a $0.01 call is 6730000000.
 Change the pinned version to `@cascet/cli@0.1.2` in every MCP host config and
 every service that runs `cascet wrap`, then restart them.
 
-## 0.1.1 and earlier
+## 0.1.1 (2026-11-18)
 
-Not recorded here: see the commit history on GitHub.
+This entry was added on 2026-12-24.
+
+### For buyers (`cascet connect`, `@cascet/client`)
+
+- **Spending limits are required.** You say who the agent may pay
+  (`CASCET_ALLOWED_PAYTO`), in which token (`CASCET_ALLOWED_ASSETS`), how much
+  per call (`CASCET_MAX_PER_CALL`) and how much per session
+  (`CASCET_MAX_SESSION`). A payment outside those limits is refused before
+  anything is signed.
+- **Tool definitions are pinned.** A tool whose definition changes is held back
+  until you accept the new one.
+- A remote gateway must use https. Plain `http://` is accepted only on this
+  machine.
+- The client never pays a contract-package payee, and it checks the network
+  before it signs.
+- A paid call has a deadline, 200 seconds by default in `cascet connect`. It
+  also ends a response that stalls.
+
+### For sellers (`cascet wrap`, `@cascet/gateway`)
+
+- **Sell in several tokens.** Each token is settled by its own facilitator.
+  Wrapped CSPR can settle through the hosted CSPR.cloud facilitator.
+- **The paywall fails closed.** A payment can be used once, and it is saved
+  before the paid tool runs. A settlement that did not answer is recorded as
+  unknown, not as failed, and a restarted gateway keeps counting it.
+- Payments through the hosted facilitator are checked on chain first, and
+  payments still in flight count against the payer's balance.
+- `publicUrl` names the public address of a gateway behind a reverse proxy.
+  Each discovery resource is also served at `POST /tools/<name>`.
+- A local (stdio) upstream server runs with its own environment instead of the
+  gateway's.
+
+### Under the hood
+
+- Payments use `@x402/core`, `@x402/fetch` and `@x402/casper` 2.29.0.
+  `@make-software/casper-x402` is only used in tests.
+- From this version on, GitHub Actions publishes the packages from this
+  repository, with npm provenance.
+
+## 0.1.0 (2026-07-21)
+
+The first version on npm. It is deprecated there and not supported: it is older
+than the payment fixes above.
