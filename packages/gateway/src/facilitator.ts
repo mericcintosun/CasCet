@@ -248,9 +248,17 @@ function describeFetchError(err: unknown, timeoutMs: number): string {
   return `request failed: ${err instanceof Error ? err.message : String(err)}${cause}`;
 }
 
+/**
+ * A facilitator's answer in one line, for messages. An HTML page is named as
+ * what it is instead of quoted: no facilitator answers with one.
+ */
 function excerpt(text: string, max = 200): string {
   const compact = text.trim().replace(/\s+/g, " ");
   if (!compact) return "<empty response>";
+  if (/^<(?:!doctype html|html)\b/i.test(compact)) {
+    const title = /<title>([^<]{1,80})<\/title>/i.exec(compact)?.[1]?.trim();
+    return `an HTML page${title ? ` ("${title}")` : ""}: a proxy or firewall answered, not the facilitator`;
+  }
   return compact.length > max ? `${compact.slice(0, max - 1)}…` : compact;
 }
 

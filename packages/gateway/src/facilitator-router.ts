@@ -482,6 +482,48 @@ export class ExtraStrippingFacilitatorClient implements FacilitatorClient {
   }
 }
 
+/** A URL whose host is an IPv4 address, such as http://127.0.0.1:4402/mcp. */
+const IPV4_URL = /:\/\/\d{1,3}(?:\.\d{1,3}){3}/;
+
+/** The parts of a payment payload that x402 v2 makes optional. The buyer signs neither of them. */
+const OPTIONAL_PAYLOAD_PARTS = ["resource", "extensions"] as const;
+
+/**
+ * A facilitator client that leaves `resource` and `extensions` out of a payment
+ * payload when they hold a URL whose host is an IPv4 address.
+ *
+ * The firewall in front of the hosted facilitator answers any request with such
+ * a URL anywhere in its body with an HTML page and HTTP 403, before the access
+ * key is looked at (seen on 2026-12-24). Buyers echo the gateway's address in
+ * `resource.url`, so no payment to a gateway opened as http://127.0.0.1:4402/mcp
+ * could be verified. The hosted facilitator verifies and settles a payment that
+ * has no `resource` (testnet, 2026-12-24), and it supports no extensions.
+ */
+export class Ipv4UrlStrippingFacilitatorClient implements FacilitatorClient {
+  constructor(private readonly inner: FacilitatorClient) {}
+
+  verify(paymentPayload: PaymentPayload, paymentRequirements: PaymentRequirements): Promise<VerifyResponse> {
+    return this.inner.verify(withoutIpv4Urls(paymentPayload), paymentRequirements);
+  }
+
+  settle(paymentPayload: PaymentPayload, paymentRequirements: PaymentRequirements): Promise<SettleResponse> {
+    return this.inner.settle(withoutIpv4Urls(paymentPayload), paymentRequirements);
+  }
+
+  getSupported(): Promise<SupportedResponse> {
+    return this.inner.getSupported();
+  }
+}
+
+/** `payload` without the optional parts that hold an IPv4 URL (the same object when there are none). */
+function withoutIpv4Urls(payload: PaymentPayload): PaymentPayload {
+  const refused = OPTIONAL_PAYLOAD_PARTS.filter(part => payload[part] !== undefined && IPV4_URL.test(JSON.stringify(payload[part])));
+  if (refused.length === 0) return payload;
+  const kept = { ...payload };
+  for (const part of refused) delete kept[part];
+  return kept;
+}
+
 /** `value` without `keys` in its `extra` (the same object when there is nothing to remove). */
 function withoutExtraKeys<T extends { extra?: Record<string, unknown> }>(value: T, keys: readonly string[]): T {
   const extra = value.extra;

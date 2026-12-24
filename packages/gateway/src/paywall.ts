@@ -24,7 +24,12 @@ import {
 import { normalizeAccountAddress } from "./authorization.js";
 import { createCasperRpc } from "./casper-rpc.js";
 import { TimeoutFacilitatorClient } from "./facilitator.js";
-import { AssetRoutingFacilitatorClient, ExtraStrippingFacilitatorClient, type AssetRoute } from "./facilitator-router.js";
+import {
+  AssetRoutingFacilitatorClient,
+  ExtraStrippingFacilitatorClient,
+  Ipv4UrlStrippingFacilitatorClient,
+  type AssetRoute,
+} from "./facilitator-router.js";
 import { HOSTED_PREFLIGHT_DEADLINE_MS, hostedPreflightHooks } from "./hosted-preflight.js";
 import { InFlightPayments } from "./in-flight.js";
 import { PREEMPTION_CHECK_TIMEOUT_MS } from "./preemption.js";
@@ -328,8 +333,9 @@ function facilitatorClient(cfg: CascetConfig, settler: FacilitatorConfig, fetchI
     settleTimeoutMs: timeouts.settleMs,
     fetchImpl,
   });
-  // The hosted facilitator gets the requirements without CasCet's own extra field.
-  return isHostedFacilitatorUrl(settler.url) ? new ExtraStrippingFacilitatorClient(client, [AUTHORIZATION_STYLE_EXTRA_KEY]) : client;
+  if (!isHostedFacilitatorUrl(settler.url)) return client;
+  // The hosted facilitator gets the requirements without CasCet's own extra field, and no IPv4 URL, which its firewall refuses.
+  return new ExtraStrippingFacilitatorClient(new Ipv4UrlStrippingFacilitatorClient(client), [AUTHORIZATION_STYLE_EXTRA_KEY]);
 }
 
 /**

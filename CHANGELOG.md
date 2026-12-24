@@ -4,6 +4,19 @@ Release notes for the npm packages `@cascet/core`, `@cascet/client`,
 `@cascet/gateway` and `@cascet/cli`, which are released together with one
 version. The contracts have their own [changelog](contracts/CHANGELOG.md).
 
+## Unreleased
+
+- **Fixed: payments through the hosted facilitator to a gateway opened by its IP
+  address.** The firewall in front of `x402-facilitator.cspr.cloud` answers any
+  request that holds a URL with an IPv4 address with HTTP 403, so every payment
+  to a gateway opened as `http://127.0.0.1:4402/mcp` was refused (nothing was
+  charged). The gateway now leaves such an address out of what it sends to the
+  hosted facilitator. With 0.1.2, open the gateway as
+  `http://localhost:4402/mcp`, or set `publicUrl` to an address with a domain
+  name.
+- When a proxy or firewall answers in place of a facilitator, the error says so
+  instead of quoting its HTML page.
+
 ## 0.1.2 (2026-12-13)
 
 ### Breaking changes, and what to do when you upgrade

@@ -64,6 +64,17 @@ describe("TimeoutFacilitatorClient.verify", () => {
     await assert.rejects(client(respond(500, "<html>")).verify(payload, requirements), /HTTP 500/);
     await assert.rejects(client(respond(200, "not json")).verify(payload, requirements), /invalid answer/);
   });
+
+  it("names an HTML page as what it is instead of quoting it", async () => {
+    const page = "<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n<center><h1>403 Forbidden</h1></center>\r\n</body>\r\n</html>";
+    for (const [body, message] of [
+      [page, 'facilitator verify failed with HTTP 403: an HTML page ("403 Forbidden"): a proxy or firewall answered, not the facilitator'],
+      ["<!DOCTYPE html><p>no", "facilitator verify failed with HTTP 403: an HTML page: a proxy or firewall answered, not the facilitator"],
+      ["<htmlish>", "facilitator verify failed with HTTP 403: <htmlish>"],
+    ] as const) {
+      await assert.rejects(client(respond(403, body)).verify(payload, requirements), { message });
+    }
+  });
 });
 
 describe("TimeoutFacilitatorClient.settle", () => {
