@@ -35,7 +35,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@x402/casper": "2.33.0",
     "@x402/core": "2.33.0",
-    "casper-js-sdk": "^5.3.1",
+    "casper-js-sdk": "^5.4.1",
     "express": "^5.1.0",
     "zod": "^4.6.7"
   },
