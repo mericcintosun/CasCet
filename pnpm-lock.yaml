@@ -158,14 +158,14 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@x402/casper':
-        specifier: 2.33.0
-        version: 2.33.0
+        specifier: 2.34.0
+        version: 2.34.0
       '@x402/core':
-        specifier: 2.33.0
-        version: 2.33.0
+        specifier: 2.34.0
+        version: 2.34.0
       '@x402/fetch':
-        specifier: 2.33.0
-        version: 2.33.0
+        specifier: 2.34.0
+        version: 2.34.0
       casper-js-sdk:
         specifier: ^5.3.1
         version: 5.3.1
@@ -219,11 +219,11 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@x402/casper':
-        specifier: 2.33.0
-        version: 2.33.0
+        specifier: 2.34.0
+        version: 2.34.0
       '@x402/core':
-        specifier: 2.33.0
-        version: 2.33.0
+        specifier: 2.34.0
+        version: 2.34.0
       casper-js-sdk:
         specifier: ^5.3.1
         version: 5.3.1
@@ -285,11 +285,11 @@ importers:
         specifier: workspace:*
         version: link:../../packages/gateway
       '@x402/casper':
-        specifier: 2.33.0
-        version: 2.33.0
+        specifier: 2.34.0
+        version: 2.34.0
       '@x402/core':
-        specifier: 2.33.0
-        version: 2.33.0
+        specifier: 2.34.0
+        version: 2.34.0
       casper-js-sdk:
         specifier: ^5.3.1
         version: 5.3.1
@@ -782,6 +782,10 @@ packages:
 
   '@noble/hashes@1.8.0':
     resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
+    engines: {node: ^14.21.3 || >=16}
+
+  '@noble/hashes@1.8.2':
+    resolution: {integrity: sha512-VikVyIydzTgljeRv24Tm3dC6OlUzV9maz6WNtXgNsXXqSWsLggZ5SiVRjnIOuPIscCxpV/8PszvRW2mpsVgKBA==}
     engines: {node: ^14.21.3 || >=16}
 
   '@noble/secp256k1@1.7.2':
@@ -1323,17 +1327,17 @@ packages:
   '@types/serve-static@2.2.0':
     resolution: {integrity: sha512-8mam4H1NHLtu7nmtalF7eyBH14QyOASmcxHhSfEoRyr0nP/YdoesEtU+uSRvMe96TW/HPTtkoKqQLl53N7UXMQ==}
 
-  '@x402/casper@2.33.0':
-    resolution: {integrity: sha512-6lWpJtDyzDVn+eaQIgNT2Fkc7C4YALz/5qVMBQUDFvlyGlh7bB/I6+aJMkx/2032+NX2BhXjeciPjP7FSRzHug==}
+  '@x402/casper@2.34.0':
+    resolution: {integrity: sha512-q1/AVZR+uTmjIlDKl+FmZ+Hpm7xsEp9E4bgOkKgnc2WFDbq/H1/MXcjbBFHjEYVFlhIEQvku7FYSjsa0lW91Zw==}
 
   '@x402/core@2.15.0':
     resolution: {integrity: sha512-Hwop1cu80sf3H4dpNdiMJt7ay30Jf7JUjgx7dXHxQm/nYqOjTcm71FC/ZhpnIpeg6RSAUt7EI/rFTXx/lafHhw==}
 
-  '@x402/core@2.33.0':
-    resolution: {integrity: sha512-F25PMAxQjcxvqg9ZqpQlyevOhvY2nRRkXBaRIP02wnG2fmVKjEMjChW3t22QBom8HmLolUJf3JfKNW+BmjPqHA==}
+  '@x402/core@2.34.0':
+    resolution: {integrity: sha512-4cOv3NfmNOpiLVMY5H8EYPFOI6OXKds0DMZNlJX5jKkkO+352EoZjyUhsxMqTE0zXa5AQsFhby/a37o5gFJbtg==}
 
-  '@x402/fetch@2.33.0':
-    resolution: {integrity: sha512-jnV0ZE8gQ7/0u6Se2EM7nszVJp0aeL1WwCLOWp/8vAglXLPyPMXJfV/xVaNbBfEiFCMKKW/85TQaKB7z7aPIUA==}
+  '@x402/fetch@2.34.0':
+    resolution: {integrity: sha512-K1aChKjKssj8Zhv3LqH7sER2BiYScHecd3qrSROEO5bXBWPO1566vGc585n6Q+G/nvXhuqI2GgVkAuA3onhUkQ==}
 
   accepts@2.0.0:
     resolution: {integrity: sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==}
@@ -2380,7 +2384,7 @@ snapshots:
   '@casper-ecosystem/casper-eip-712@1.2.1':
     dependencies:
       '@noble/curves': 1.9.7
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 1.8.2
 
   '@casperlabs/ts-results@3.3.5':
     dependencies:
@@ -2694,6 +2698,8 @@ snapshots:
   '@noble/ed25519@1.7.5': {}
 
   '@noble/hashes@1.8.0': {}
+
+  '@noble/hashes@1.8.2': {}
 
   '@noble/secp256k1@1.7.2': {}
 
@@ -3176,12 +3182,12 @@ snapshots:
   '@scure/bip32@1.7.0':
     dependencies:
       '@noble/curves': 1.9.7
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 1.8.2
       '@scure/base': 1.2.6
 
   '@scure/bip39@1.6.0':
     dependencies:
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 1.8.2
       '@scure/base': 1.2.6
 
   '@stablelib/base64@1.0.1': {}
@@ -3239,10 +3245,10 @@ snapshots:
       '@types/http-errors': 2.0.5
       '@types/node': 22.20.7
 
-  '@x402/casper@2.33.0':
+  '@x402/casper@2.34.0':
     dependencies:
       '@casper-ecosystem/casper-eip-712': 1.2.1
-      '@x402/core': 2.33.0
+      '@x402/core': 2.34.0
       casper-js-sdk: 5.1.1
     transitivePeerDependencies:
       - debug
@@ -3252,13 +3258,13 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@x402/core@2.33.0':
+  '@x402/core@2.34.0':
     dependencies:
       zod: 4.6.7
 
-  '@x402/fetch@2.33.0':
+  '@x402/fetch@2.34.0':
     dependencies:
-      '@x402/core': 2.33.0
+      '@x402/core': 2.34.0
 
   accepts@2.0.0:
     dependencies:
@@ -3415,7 +3421,7 @@ snapshots:
       '@ethersproject/constants': 5.8.0
       '@noble/curves': 1.9.7
       '@noble/ed25519': 1.7.5
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 1.8.2
       '@noble/secp256k1': 1.7.2
       asn1.js: 5.4.1
       axios: 1.22.0
