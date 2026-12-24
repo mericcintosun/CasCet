@@ -153,6 +153,44 @@ A running gateway also serves `GET /health`, `GET /pricing` and its catalog at
 for plain x402 HTTP clients. `GET /receipts` is off unless you turn it on (see
 [Receipts](#receipts)).
 
+### If your server already charges
+
+A server that already asks for payment itself, for example over x402 on another network, asks
+the gateway to pay too. Paid calls then fail. The buyer is not charged, because the gateway
+settles only after your tool has succeeded.
+
+Let the gateway through with a key that only the gateway holds. Everyone else keeps paying
+your server as before.
+
+1. Make a key with `openssl rand -hex 32` and put it in the gateway's environment, here as
+   `GATEWAY_KEY`.
+2. Let the gateway send it with every request:
+   `"headers": { "x-gateway-key": "${GATEWAY_KEY}" }` under `upstream`.
+3. Give your server only the key's SHA-256 hash, which
+   `printf %s "$GATEWAY_KEY" | openssl dgst -sha256` prints. The hash is not a secret: nobody
+   can work out 32 random bytes from it.
+4. In your server, skip your own payment check when the key arrives. In a Cloudflare Worker,
+   or any server that gets a standard `Request`:
+
+```js
+const GATEWAY_KEY_SHA256 = "<the hash>";
+
+async function isGateway(request) {
+  const key = request.headers.get("x-gateway-key");
+  if (!key) return false;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return hex === GATEWAY_KEY_SHA256;
+}
+```
+
+Then buy one call of each paid tool yourself and read the answer. Leave `settleBeforeExecute`
+off until that works: with it on, the buyer pays before your server answers, and a refusal is
+not refunded. To shut the gateway out again, remove the hash from your server.
+
+If your server sells API keys or credits instead, you need no code: send a key of your own in
+`headers`, and the calls that come through the gateway use your credits.
+
 ## Pricing
 
 You set prices in USD. Each token has a fixed rate in your config, `tokensPerUsd`, and the
